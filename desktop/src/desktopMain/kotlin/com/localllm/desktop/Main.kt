@@ -107,6 +107,7 @@ fun main() = application {
             onForkFrom = controller::forkConversationFrom,
             onSelectModel = controller::selectModel,
             onSwitchEngine = controller::switchEngine,
+            onInstallEngine = controller::installManagedEngine,
             onSwitchConnectionMode = controller::switchConnectionMode,
             onSelectEndpointFormat = controller::selectEndpointFormat,
             onProbeEndpoint = controller::probeExternalEndpoint,

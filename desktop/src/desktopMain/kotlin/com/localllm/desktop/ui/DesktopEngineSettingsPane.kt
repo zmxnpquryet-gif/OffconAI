@@ -30,11 +30,13 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.localllm.android.ui.glass.GLinearProgress
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.EngineInstallOrigin
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopPreferences
@@ -52,6 +54,7 @@ internal fun DesktopEngineSettingsPane(
     strings: DesktopStrings.Strings,
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
     onSwitchEngine: (DesktopEngineKind) -> Unit,
+    onInstallEngine: (DesktopEngineKind) -> Unit = {},
     onSwitchConnectionMode: (EngineConnectionMode) -> Unit,
     onSelectEndpointFormat: (ApiEndpointFormat) -> Unit,
     onProbeEndpoint: () -> Unit,
@@ -76,7 +79,9 @@ internal fun DesktopEngineSettingsPane(
 
     if (state.prefs.connectionMode == EngineConnectionMode.MANAGED) {
         val active = state.prefs.activeEngine
-        val detectedPath = state.detectedEngines[active]
+        val detected = state.detectedEngines[active]
+        val detectedPath = detected?.binaryPath
+        val installProg = state.engineInstallProgress?.takeIf { it.kind == active }
 
         DesktopSectionGroup(
             title = "추론 엔진 선택",
@@ -92,10 +97,34 @@ internal fun DesktopEngineSettingsPane(
                     selected = active,
                     onSelect = onSwitchEngine
                 )
-                if (detectedPath != null) {
-                    DesktopTag("감지됨", tint = Color(0xFF10B981), background = Color(0x1F10B981))
-                } else {
-                    DesktopTag("경로 필요", tint = Color(0xFFF59E0B), background = Color(0x1FF59E0B))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    when (detected?.origin) {
+                        EngineInstallOrigin.BUNDLED -> DesktopTag("내장됨", tint = Color(0xFF10B981), background = Color(0x1F10B981))
+                        EngineInstallOrigin.MANAGED -> DesktopTag("내장 설치됨", tint = Color(0xFF10B981), background = Color(0x1F10B981))
+                        EngineInstallOrigin.SYSTEM, EngineInstallOrigin.CUSTOM -> DesktopTag("감지됨", tint = Color(0xFF38BDF8), background = Color(0x1F38BDF8))
+                        else -> DesktopTag("미설치", tint = Color(0xFFF59E0B), background = Color(0x1FF59E0B))
+                    }
+                    if (detected?.isAvailable != true) {
+                        DesktopPrimaryButton(
+                            onClick = { onInstallEngine(active) },
+                            enabled = installProg == null || installProg.isFinished
+                        ) {
+                            GText("원클릭 설치", fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+            }
+
+            if (installProg != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    GText(
+                        text = installProg.message,
+                        fontSize = 12.sp,
+                        color = if (installProg.isError) GlassTheme.colors.error else GlassTheme.colors.onSurfaceVariant
+                    )
+                    if (!installProg.isFinished) {
+                        GLinearProgress(progress = installProg.fraction, height = 3.dp)
+                    }
                 }
             }
 

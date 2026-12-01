@@ -3,6 +3,7 @@ package com.localllm.desktop.state
 import com.localllm.android.model.LlmModel
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.DesktopEngineProvisioner
 import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.engine.MultiEngineManager
 import com.localllm.desktop.hardware.DiscoveredLocalModel
@@ -27,8 +28,17 @@ internal class DesktopEngineCoordinator(
     private val engine: MultiEngineManager,
     private val downloader: SharedModelDownloader,
     private val hfResolver: HuggingFaceModelResolver,
+    private val provisioner: DesktopEngineProvisioner = DesktopEngineProvisioner(),
     private val updatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit
 ) {
+    fun installManagedEngine(kind: DesktopEngineKind) {
+        scope.launch {
+            provisioner.install(kind) { prog ->
+                state.update { it.copy(engineInstallProgress = prog) }
+            }
+            state.update { it.copy(detectedEngines = engine.detectInstalledBinaries(it.prefs)) }
+        }
+    }
     fun switchEngine(kind: DesktopEngineKind) {
         updatePrefs { it.copy(activeEngine = kind, connectionMode = EngineConnectionMode.MANAGED) }
         scope.launch {

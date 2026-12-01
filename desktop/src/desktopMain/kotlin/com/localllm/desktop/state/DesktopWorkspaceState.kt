@@ -131,6 +131,7 @@ class DesktopWorkspaceController(
 
     // ---- Multi-engine & Model actions ----
     fun switchEngine(kind: DesktopEngineKind) = engineCoordinator.switchEngine(kind)
+    fun installManagedEngine(kind: DesktopEngineKind) = engineCoordinator.installManagedEngine(kind)
     fun switchConnectionMode(mode: EngineConnectionMode) = engineCoordinator.switchConnectionMode(mode)
     fun selectEndpointFormat(format: ApiEndpointFormat) = engineCoordinator.selectEndpointFormat(format)
     fun probeExternalEndpoint() = engineCoordinator.probeExternalEndpoint()

@@ -42,6 +42,7 @@ import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.EngineInstallOrigin
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopUiState
@@ -191,10 +192,16 @@ private fun TopEngineSwitcher(
                     GText("로컬 엔진 (3종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     DesktopEngineKind.entries.forEach { kind ->
                         val selected = state.prefs.connectionMode == EngineConnectionMode.MANAGED && state.prefs.activeEngine == kind
-                        val installed = state.detectedEngines[kind] != null
+                        val info = state.detectedEngines[kind]
+                        val meta = when (info?.origin) {
+                            EngineInstallOrigin.BUNDLED -> "내장됨"
+                            EngineInstallOrigin.MANAGED -> "설치됨"
+                            EngineInstallOrigin.SYSTEM, EngineInstallOrigin.CUSTOM -> "감지됨"
+                            else -> "미설치"
+                        }
                         SwitcherRow(
                             label = kind.label,
-                            meta = if (installed) "감지됨" else "로컬",
+                            meta = meta,
                             selected = selected,
                             onClick = { expanded = false; onSwitchEngine(kind) }
                         )
