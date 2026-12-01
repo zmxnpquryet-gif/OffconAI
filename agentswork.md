@@ -772,3 +772,22 @@
   - 구 Rust/Slint `desktop/`을 CMP `:desktop`으로 승격 교체하고 `offcon-desktop.iss`, `.github/workflows/release.yml`, `.github/workflows/android.yml`, `README*.md`, `docs/index.html`, `docs/ARCHITECTURE.md`를 CMP 데스크톱 및 실제 스크린샷 기준으로 전환.
 - **최종 검증**:
   - `JAVA_HOME=/home/user/.local/opt/jdk ANDROID_HOME=/home/user/.local/opt/android-sdk bash ./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`:app` 54 suites / 366 tests, `:shared-core` 2 suites / 6 tests, `:desktop` 2 suites / 7 tests, 0 failures, 0 skipped; 5개 Skia 시각 스냅샷 생성·검수 완료; Linux `jpackage` 배포본 생성 확인).
+
+## 2026-12-01 — 데스크톱 모델 관리 고도화 · 설정창 가독성 전면 개편 · UI 바이브코딩 톤 제거
+
+- **배경**: 설치된 데스크톱 앱을 직접 확인한 사용자 피드백("데스크탑버전 모델관리 고도화해. 더 편하고 쉽게. 그리고 설정창 가독성이 너무 나빠. 그리고 바이브코딩티 빼")에 따라 모델 관리 UX, 설정창 정보 계층/대비, 전반적인 데스크톱 시각 언어를 전면 개편함.
+- **신규 생성**:
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/hardware/HuggingFaceModelResolver.kt` (113줄): 사용자가 명시적으로 클릭할 때만 Hugging Face 저장소(`owner/repo`) 또는 `.gguf` 직링크의 파일·양자화·크기·SHA-256을 조회(기본 무통신 유지).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/ui/DesktopControls.kt` (293줄): 과장된 파스텔 대형 버튼/칩 대신 절제된 `32dp` 높이·`7dp` 반경의 `DesktopPrimaryButton`, `DesktopSecondaryButton`, `DesktopSegmentedControl`, 고대비 리세스 입력창 `DesktopInputField`, `DesktopSectionGroup`, `DesktopTag` 구축.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/ui/DesktopModelManagerView.kt` (369줄) & `DesktopModelCatalogTab.kt` (236줄): 전용 모델 관리 화면(`Ctrl+M` / 사이드바 `모델 관리` / 상단 모델 스위처 클릭) — 설치된 모델 테이블(Ollama 매니페스트 실제 모델명 표시·VRAM 적합도·원클릭 로드/언로드·GGUF 가져오기·삭제), 다운로드 탭(HF 저장소 파일 조회 + 검증 6종 카탈로그 + 카테고리 필터 + 진행률/속도), 스캔 폴더 관리 탭.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/ui/DesktopHeaderBar.kt` (145줄): 플랫 고스트 헤더 + 실시간 모델 상태 스위처 + 원클릭 `언로드(Eject)` 버튼.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/i18n/DesktopStringsLocalized.kt` (240줄): KO/ZH 번역 분리(400줄 상한 준수) 및 영문 혼용 제거.
+- **기존 파일 개선**:
+  - `LocalModelScanner.kt` (Ollama `~/.ollama/models/manifests` 파싱 추가해 `sha256-...` 대신 `qwen3.5:4b` 같은 실제 태그명 표시, OffconAI 관리 파일 여부 구분).
+  - `HardwareDetector.kt` (`ModelFitLevel`: VRAM 적합/RAM 공유/메모리 주의 판정 및 6종 데스크톱 카탈로그 확장).
+  - `DesktopModals.kt` (기존 상단 칩 나열 모달을 `820x580` 2단 좌측 레일 + 우측 그룹 카드 설정창으로 전면 재설계해 가독성과 입력 대비 개선).
+  - `DesktopSidebar.kt`, `DesktopEmptyState.kt`, `DesktopChatPane.kt`, `DesktopChatComposer.kt`, `FirstRunWizard.kt`, `InlineDiffCard.kt`, `DesktopWorkspaceScaffold.kt` (마케팅 문구·대형 파스텔 버튼·이모지 제거, 절제된 네이티브 워크스페이스 톤 통일).
+  - `DesktopCoreFeaturesTest.kt` & `DesktopVisualSnapshotTest.kt` (Ollama 매니페스트/HF 리졸버 테스트 및 스냅샷 8종 확장: `06_model_manager_installed.png`, `07_model_manager_catalog.png`, `08_settings_dialog_dark.png`).
+- **검증 및 재설치**:
+  - `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest` — **BUILD SUCCESSFUL** (모든 단위 테스트 + Skia 8종 스냅샷 직접 열람 검수 완료).
+  - `/home/user/.local/opt/offconai-desktop` 최신 배포본 재설치 및 GUI 스모크 구동 확인.
