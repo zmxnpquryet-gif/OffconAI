@@ -4,6 +4,8 @@ import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.LlmModel
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EndpointProbeResult
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HardwareProfile
@@ -31,6 +33,9 @@ data class DesktopUiState(
     val isModelLoaded: Boolean = false,
     val isModelLoading: Boolean = false,
     val engineStatus: String = "",
+    val detectedEngines: Map<DesktopEngineKind, String?> = emptyMap(),
+    val endpointProbe: EndpointProbeResult? = null,
+    val isProbingEndpoint: Boolean = false,
     val remoteLookupResults: List<RemoteGgufEntry> = emptyList(),
     val remoteLookupLoading: Boolean = false,
     val remoteLookupError: String? = null,

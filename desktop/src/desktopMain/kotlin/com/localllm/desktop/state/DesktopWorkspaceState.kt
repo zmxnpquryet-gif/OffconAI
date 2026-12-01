@@ -5,7 +5,10 @@ import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.MessageRole
-import com.localllm.desktop.engine.DesktopLlamaServerEngine
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.MultiEngineManager
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HardwareDetector
 import com.localllm.desktop.hardware.HardwareProfile
@@ -38,8 +41,8 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Cohesive desktop application state coordinator owning persistence, engine lifecycle,
- * model management, folder RAG, stdio MCP, local API server, and opt-in QR LAN P2P.
+ * Thin desktop application state coordinator delegating multi-engine/model management
+ * to [DesktopEngineCoordinator] and inference turns to [DesktopTurnRunner].
  */
 class DesktopWorkspaceController(
     private val dataDir: File = DesktopSettingsStore.defaultConfigDir(),
@@ -49,16 +52,19 @@ class DesktopWorkspaceController(
     private val key = AesGcmCipher.loadOrCreateKeyFile(File(dataDir, "desktop.key"))
     private val settingsStore = DesktopSettingsStore(dataDir, key)
     private val conversationStore = EncryptedConversationStore(File(dataDir, "conversations.db"), key)
-    private val downloader = SharedModelDownloader()
-    private val hfResolver = HuggingFaceModelResolver()
     private val stdioMcp = StdioMcpHost()
 
     private val _state = MutableStateFlow(DesktopUiState())
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
 
-    val engine: DesktopLlamaServerEngine = DesktopLlamaServerEngine(
-        binaryPathProvider = { _state.value.prefs.llamaServerBinaryPath },
-        backendProvider = { _state.value.prefs.computeBackend }
+    val engine: MultiEngineManager = MultiEngineManager(prefsProvider = { _state.value.prefs })
+    private val engineCoordinator = DesktopEngineCoordinator(
+        scope = scope,
+        state = _state,
+        engine = engine,
+        downloader = SharedModelDownloader(),
+        hfResolver = HuggingFaceModelResolver(),
+        updatePrefs = ::updatePrefs
     )
     private val folderRag = DesktopFolderRag(File(dataDir, "folder_rag.db"), neuralEmbedder = { engine.embedText(it) })
     private val apiServer = SharedOllamaApiServer(
@@ -103,6 +109,7 @@ class DesktopWorkspaceController(
             recommendedModels = catalog.take(3),
             activeModel = activeModel,
             engineStatus = activeModel?.name ?: "",
+            detectedEngines = engine.detectInstalledBinaries(loaded),
             conversations = convs,
             activeConversationId = firstConvId,
             messages = msgs,
@@ -117,14 +124,34 @@ class DesktopWorkspaceController(
         settingsStore.save(updated)
         val lang = SharedLanguage.fromCode(updated.settings.languagePreference)
         SharedI18n.currentLanguage = lang
-        _state.update { it.copy(prefs = updated, language = lang) }
+        _state.update {
+            it.copy(prefs = updated, language = lang, detectedEngines = engine.detectInstalledBinaries(updated))
+        }
     }
 
+    // ---- Multi-engine & Model actions ----
+    fun switchEngine(kind: DesktopEngineKind) = engineCoordinator.switchEngine(kind)
+    fun switchConnectionMode(mode: EngineConnectionMode) = engineCoordinator.switchConnectionMode(mode)
+    fun selectEndpointFormat(format: ApiEndpointFormat) = engineCoordinator.selectEndpointFormat(format)
+    fun probeExternalEndpoint() = engineCoordinator.probeExternalEndpoint()
+    fun selectExternalModel(modelName: String) = engineCoordinator.selectExternalModel(modelName)
+    fun selectModel(model: LlmModel) = engineCoordinator.selectModel(model)
+    fun unloadModel() = engineCoordinator.unloadModel()
+    fun importLocalGgufFile(file: File) = engineCoordinator.importLocalGgufFile(file)
+    fun addModelFolder(folder: File) = engineCoordinator.addModelFolder(folder)
+    fun removeModelFolder(path: String) = engineCoordinator.removeModelFolder(path)
+    fun deleteLocalModel(discovered: DiscoveredLocalModel) = engineCoordinator.deleteLocalModel(discovered)
+    fun lookupRemoteRepo(repoOrUrl: String) = engineCoordinator.lookupRemoteRepo(repoOrUrl)
+    fun downloadRecommendedModel(rec: RecommendedModel) = engineCoordinator.downloadRecommendedModel(rec)
+    fun downloadRemoteEntry(entry: RemoteGgufEntry) = engineCoordinator.downloadRemoteEntry(entry)
+    fun cancelModelDownload(id: String) = engineCoordinator.cancelDownload(id)
+    fun rescanLocalModels() = engineCoordinator.rescanLocalModels()
+
+    // ---- Navigation & Conversations ----
     fun navigateTo(dest: DesktopDestination) = _state.update { it.copy(destination = dest) }
 
     fun newConversation() {
-        val modelId = _state.value.activeModel?.id ?: "local"
-        val conv = Conversation(title = "New chat", modelId = modelId, systemPrompt = _state.value.prefs.systemPrompt)
+        val conv = Conversation(title = "New chat", modelId = _state.value.activeModel?.id ?: "local", systemPrompt = _state.value.prefs.systemPrompt)
         conversationStore.upsertConversation(conv)
         _state.update {
             it.copy(
@@ -176,129 +203,6 @@ class DesktopWorkspaceController(
         }
     }
 
-    fun selectModel(model: LlmModel) {
-        updatePrefs {
-            it.copy(
-                activeModelPath = model.localFilePath.orEmpty(),
-                activeMmprojPath = model.localMmprojPath ?: it.activeMmprojPath,
-                firstRunCompleted = true
-            )
-        }
-        _state.update {
-            it.copy(
-                activeModel = model,
-                isModelLoading = true,
-                isModelLoaded = false,
-                showFirstRunWizard = false,
-                engineStatus = "Loading ${model.name}…"
-            )
-        }
-        scope.launch {
-            val status = engine.loadModel(model, _state.value.prefs.settings)
-            _state.update {
-                it.copy(
-                    isModelLoading = false,
-                    isModelLoaded = engine.isModelLoaded,
-                    engineStatus = status
-                )
-            }
-        }
-    }
-
-    fun unloadModel() {
-        scope.launch {
-            engine.unloadModel()
-            _state.update { it.copy(isModelLoaded = false, isModelLoading = false, engineStatus = "Unloaded") }
-        }
-    }
-
-    fun importLocalGgufFile(file: File) {
-        val parent = file.parentFile ?: return
-        addModelFolder(parent)
-        rescanLocalModels()
-        val found = _state.value.discoveredModels.firstOrNull { it.file.absolutePath == file.absolutePath }
-        if (found != null) selectModel(found.model)
-    }
-
-    fun addModelFolder(folder: File) {
-        if (!folder.isDirectory) return
-        val path = runCatching { folder.canonicalPath }.getOrDefault(folder.absolutePath)
-        val dirs = (_state.value.prefs.customModelFolders + path).distinct()
-        updatePrefs { it.copy(customModelFolders = dirs) }
-        rescanLocalModels()
-    }
-
-    fun removeModelFolder(path: String) {
-        val dirs = _state.value.prefs.customModelFolders.filterNot { it == path }
-        updatePrefs { it.copy(customModelFolders = dirs) }
-        rescanLocalModels()
-    }
-
-    fun deleteLocalModel(discovered: DiscoveredLocalModel) {
-        if (engine.activeModel?.localFilePath == discovered.file.absolutePath) unloadModel()
-        downloader.deleteFileAndPartial(discovered.file)
-        rescanLocalModels()
-        if (_state.value.activeModel?.localFilePath == discovered.file.absolutePath) {
-            _state.update { it.copy(activeModel = _state.value.discoveredModels.firstOrNull()?.model, isModelLoaded = false) }
-        }
-    }
-
-    fun lookupRemoteRepo(repoOrUrl: String) {
-        _state.update { it.copy(remoteLookupLoading = true, remoteLookupError = null, remoteLookupResults = emptyList()) }
-        scope.launch {
-            val res = hfResolver.resolve(repoOrUrl, _state.value.prefs.settings.hfToken)
-            res.fold(
-                onSuccess = { list -> _state.update { it.copy(remoteLookupLoading = false, remoteLookupResults = list) } },
-                onFailure = { err -> _state.update { it.copy(remoteLookupLoading = false, remoteLookupError = err.message) } }
-            )
-        }
-    }
-
-    fun downloadRecommendedModel(rec: RecommendedModel) {
-        downloadUrlToModels(rec.model.id, rec.model.mainModelUrl, rec.model.fileName, expectedSha256 = null, autoLoad = true, baseModel = rec.model)
-    }
-
-    fun downloadRemoteEntry(entry: RemoteGgufEntry) {
-        downloadUrlToModels(entry.fileName, entry.downloadUrl, entry.fileName, expectedSha256 = entry.sha256, autoLoad = !entry.isMmproj, baseModel = null)
-    }
-
-    private fun downloadUrlToModels(
-        downloadId: String,
-        url: String,
-        fileName: String,
-        expectedSha256: String?,
-        autoLoad: Boolean,
-        baseModel: LlmModel?
-    ) {
-        val targetFile = File(LocalModelScanner.offconModelsDir(), fileName)
-        scope.launch {
-            val result = downloader.download(
-                downloadId = downloadId,
-                url = url,
-                targetFile = targetFile,
-                expectedSha256 = expectedSha256,
-                hfToken = _state.value.prefs.settings.hfToken
-            ) { progress ->
-                _state.update { it.copy(downloadProgress = it.downloadProgress + (downloadId to progress)) }
-            }
-            if (result.isSuccess) {
-                rescanLocalModels()
-                if (autoLoad) {
-                    val discovered = _state.value.discoveredModels.firstOrNull { it.file.absolutePath == targetFile.absolutePath }?.model
-                    val modelToLoad = discovered ?: baseModel?.copy(isDownloaded = true, localFilePath = targetFile.absolutePath)
-                    if (modelToLoad != null) selectModel(modelToLoad)
-                }
-            }
-        }
-    }
-
-    fun cancelModelDownload(id: String) = downloader.cancel(id)
-
-    fun rescanLocalModels() {
-        val found = LocalModelScanner.scan(_state.value.prefs.customModelFolders.map(::File))
-        _state.update { it.copy(discoveredModels = found) }
-    }
-
     fun addWatchedFolder(folder: File) {
         scope.launch {
             val status = folderRag.addAndIndexFolder(folder)
@@ -335,7 +239,6 @@ class DesktopWorkspaceController(
                 streamingMessage = ChatMessage(conversationId = convId, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
             )
         }
-
         generationJob = scope.launch {
             DesktopTurnRunner.runTurn(
                 convId = convId,
@@ -390,9 +293,8 @@ class DesktopWorkspaceController(
             stdioMcp.stop()
             _state.update { it.copy(stdioMcpRunning = false, stdioMcpToolsCount = 0) }
         } else {
-            val cmd = _state.value.prefs.stdioMcpCommand
             scope.launch {
-                val res = stdioMcp.start(cmd)
+                val res = stdioMcp.start(_state.value.prefs.stdioMcpCommand)
                 _state.update { it.copy(stdioMcpRunning = res.isSuccess, stdioMcpToolsCount = res.getOrNull()?.size ?: 0) }
             }
         }
@@ -403,9 +305,7 @@ class DesktopWorkspaceController(
         if (enabled) {
             val host = if (_state.value.prefs.apiServerBindLan) "0.0.0.0" else "127.0.0.1"
             runCatching { apiServer.start(host = host, port = SharedOllamaApiServer.DEFAULT_PORT) }
-        } else {
-            apiServer.stop()
-        }
+        } else apiServer.stop()
         _state.update { it.copy(apiServerRunning = apiServer.isRunning) }
     }
 

@@ -1,6 +1,9 @@
 package com.localllm.desktop.state
 
 import com.localllm.android.model.GenerationSettings
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.shared.core.crypto.AesGcmCipher
 import org.json.JSONArray
@@ -11,8 +14,18 @@ import javax.crypto.SecretKey
 
 data class DesktopPreferences(
     val settings: GenerationSettings = GenerationSettings(),
+    val activeEngine: DesktopEngineKind = DesktopEngineKind.LLAMA_CPP,
+    val connectionMode: EngineConnectionMode = EngineConnectionMode.MANAGED,
+    val endpointFormat: ApiEndpointFormat = ApiEndpointFormat.OLLAMA,
+    val externalBaseUrl: String = ApiEndpointFormat.OLLAMA.defaultBaseUrl,
+    val externalApiKey: String = "",
     val computeBackend: ComputeBackend = ComputeBackend.AUTO,
     val llamaServerBinaryPath: String = "",
+    val polystrataBinaryPath: String = "",
+    val polystrataVramReserveMib: Int = 512,
+    val vllmBinaryPath: String = "",
+    val vllmGpuMemoryUtil: Float = 0.85f,
+    val vllmTensorParallel: Int = 1,
     val activeModelPath: String = "",
     val activeMmprojPath: String = "",
     val systemPrompt: String = "",
@@ -28,8 +41,8 @@ data class DesktopPreferences(
 )
 
 /**
- * Persists desktop preferences (including theme, language, watched RAG folders, and
- * AES-256-GCM encrypted credentials) to `~/.config/offconai-desktop/settings.json`.
+ * Persists desktop preferences (including active engine, 5-format API endpoint config,
+ * theme, language, watched RAG folders, and AES-256-GCM encrypted credentials).
  */
 class DesktopSettingsStore(
     private val configDir: File = defaultConfigDir(),
@@ -56,10 +69,21 @@ class DesktopSettingsStore(
                 autoCheckUpdates = json.optBoolean("auto_check_updates", false),
                 hfToken = decryptField(json.optString("hf_token_enc", ""))
             )
+            val endpointFmt = ApiEndpointFormat.fromId(json.optString("endpoint_format", ApiEndpointFormat.OLLAMA.id))
             DesktopPreferences(
                 settings = settings,
+                activeEngine = DesktopEngineKind.fromId(json.optString("active_engine", DesktopEngineKind.LLAMA_CPP.id)),
+                connectionMode = EngineConnectionMode.fromId(json.optString("connection_mode", EngineConnectionMode.MANAGED.id)),
+                endpointFormat = endpointFmt,
+                externalBaseUrl = json.optString("external_base_url", endpointFmt.defaultBaseUrl),
+                externalApiKey = decryptField(json.optString("external_api_key_enc", "")),
                 computeBackend = ComputeBackend.fromId(json.optString("compute_backend", "auto")),
                 llamaServerBinaryPath = json.optString("llama_binary", ""),
+                polystrataBinaryPath = json.optString("polystrata_binary", ""),
+                polystrataVramReserveMib = json.optInt("polystrata_vram_reserve_mib", 512),
+                vllmBinaryPath = json.optString("vllm_binary", ""),
+                vllmGpuMemoryUtil = json.optDouble("vllm_gpu_memory_util", 0.85).toFloat(),
+                vllmTensorParallel = json.optInt("vllm_tensor_parallel", 1),
                 activeModelPath = json.optString("active_model_path", ""),
                 activeMmprojPath = json.optString("active_mmproj_path", ""),
                 systemPrompt = json.optString("system_prompt", ""),
@@ -92,8 +116,18 @@ class DesktopSettingsStore(
             .put("language", s.languagePreference)
             .put("auto_check_updates", s.autoCheckUpdates)
             .put("hf_token_enc", encryptField(s.hfToken))
+            .put("active_engine", prefs.activeEngine.id)
+            .put("connection_mode", prefs.connectionMode.id)
+            .put("endpoint_format", prefs.endpointFormat.id)
+            .put("external_base_url", prefs.externalBaseUrl)
+            .put("external_api_key_enc", encryptField(prefs.externalApiKey))
             .put("compute_backend", prefs.computeBackend.id)
             .put("llama_binary", prefs.llamaServerBinaryPath)
+            .put("polystrata_binary", prefs.polystrataBinaryPath)
+            .put("polystrata_vram_reserve_mib", prefs.polystrataVramReserveMib)
+            .put("vllm_binary", prefs.vllmBinaryPath)
+            .put("vllm_gpu_memory_util", prefs.vllmGpuMemoryUtil.toDouble())
+            .put("vllm_tensor_parallel", prefs.vllmTensorParallel)
             .put("active_model_path", prefs.activeModelPath)
             .put("active_mmproj_path", prefs.activeMmprojPath)
             .put("system_prompt", prefs.systemPrompt)

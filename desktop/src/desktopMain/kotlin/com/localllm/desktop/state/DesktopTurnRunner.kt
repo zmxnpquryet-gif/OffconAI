@@ -4,11 +4,11 @@ import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.MessageRole
-import com.localllm.desktop.engine.DesktopLlamaServerEngine
 import com.localllm.desktop.rag.DesktopFolderRag
 import com.localllm.desktop.rag.RagEvidenceChunk
 import com.localllm.shared.core.data.EncryptedConversationStore
 import com.localllm.shared.core.engine.EngineChatMessage
+import com.localllm.shared.core.engine.SharedLlmEngine
 
 /**
  * Executes a single streaming chat turn with RAG hybrid evidence retrieval,
@@ -23,7 +23,7 @@ internal object DesktopTurnRunner {
         attachments: List<ChatAttachment>,
         baseSystemPrompt: String,
         settings: GenerationSettings,
-        engine: DesktopLlamaServerEngine,
+        engine: SharedLlmEngine,
         folderRag: DesktopFolderRag,
         store: EncryptedConversationStore,
         onEvidence: (List<RagEvidenceChunk>) -> Unit,
