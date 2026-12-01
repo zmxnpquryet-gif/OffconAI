@@ -25,17 +25,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class GenerationChunk(
-    val token: String,
-    val isReasoning: Boolean,
-    val currentReasoningText: String,
-    val currentContentText: String,
-    val tps: Float,
-    val promptSpeed: Float,
-    val totalTokens: Int,
-    val isComplete: Boolean = false
-)
-
 /**
  * On-device OffconAI inference facade.
  * Serializes model swaps and inference behind a single [Mutex], applies pre-load

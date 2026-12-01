@@ -1,6 +1,6 @@
 package com.localllm.android.engine
 
-import android.util.Log
+import com.localllm.shared.core.SharedLog
 
 /**
  * Lightweight Jinja chat template interpreter designed for on-device mobile LLM runtimes (LiteRT-LM & llama.cpp).
@@ -94,7 +94,7 @@ object JinjaTemplateEvaluator {
                 null
             }
         } catch (e: Exception) {
-            Log.w(TAG, "Dynamic Jinja evaluation error: ${e.message}")
+            SharedLog.w(TAG, "Dynamic Jinja evaluation error: ${e.message}")
             null
         }
     }

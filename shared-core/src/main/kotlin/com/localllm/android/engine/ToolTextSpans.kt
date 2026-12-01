@@ -3,7 +3,7 @@ package com.localllm.android.engine
 /**
  * Fence-aware string and JSON delimiter scanning helpers shared by tool-call dialect parsers.
  */
-internal object ToolTextSpans {
+object ToolTextSpans {
 
     fun stripRanges(text: String, ranges: List<IntRange>): String {
         if (ranges.isEmpty()) return text

@@ -109,8 +109,8 @@ fun ChatMessageItem(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 // Attached file preview
-                if (message.attachment != null) {
-                    val att = message.attachment
+                val att = message.attachment
+                if (att != null) {
                     if (att.isImage) {
                         Box(
                             modifier = Modifier

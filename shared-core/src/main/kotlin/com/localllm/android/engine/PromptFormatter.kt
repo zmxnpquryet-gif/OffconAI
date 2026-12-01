@@ -1,10 +1,9 @@
 package com.localllm.android.engine
 
-import com.localllm.android.R
-import com.localllm.android.i18n.AppStrings
-
-import android.util.Log
 import com.localllm.android.model.PromptTemplateType
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedLog
+import com.localllm.shared.core.SharedTextKey
 import org.json.JSONObject
 import java.io.File
 
@@ -39,10 +38,10 @@ object PromptFormatter {
                 if (systemPrompt.isNotBlank()) {
                     append(systemPrompt.trim())
                 } else if (includeBuiltInSystemPrompt) {
-                    append(AppStrings.get(R.string.sys_prompt))
+                    append(SharedI18n.get(SharedTextKey.SYS_PROMPT))
                 }
                 if (isNotEmpty()) append("\n\n")
-                append(AppStrings.get(R.string.sys_doc_header)).append("\n")
+                append(SharedI18n.get(SharedTextKey.SYS_DOC_HEADER)).append("\n")
                 append(documentBlock)
             }
         }
@@ -169,19 +168,19 @@ object PromptFormatter {
             } else if (includeBuiltInSystemPrompt) {
                 // Low-end mode turns this off: every extra prefill token costs time on
                 // weak hardware, and the tools/reasoning blocks still apply.
-                append(AppStrings.get(R.string.sys_prompt))
+                append(SharedI18n.get(SharedTextKey.SYS_PROMPT))
             }
             if (!toolsContext.isNullOrBlank()) {
-                append("\n\n" + AppStrings.get(R.string.sys_ctx_header) + "\n").append(toolsContext.trim())
+                append("\n\n" + SharedI18n.get(SharedTextKey.SYS_CTX_HEADER) + "\n").append(toolsContext.trim())
             }
             if (supportsReasoning) {
                 append("\n").append(
                     when {
                         // Low keeps the channel but asks for near-empty thinking;
                         // High/Max push the model to reason at length first.
-                        effort <= 0.25f -> AppStrings.get(R.string.sys_reasoning_low)
-                        effort >= 0.85f -> AppStrings.get(R.string.sys_reasoning_deep)
-                        else -> AppStrings.get(R.string.sys_think)
+                        effort <= 0.25f -> SharedI18n.get(SharedTextKey.SYS_REASONING_LOW)
+                        effort >= 0.85f -> SharedI18n.get(SharedTextKey.SYS_REASONING_DEEP)
+                        else -> SharedI18n.get(SharedTextKey.SYS_THINK)
                     }
                 )
             }
@@ -547,7 +546,7 @@ object PromptFormatter {
 
             null
         } catch (e: Exception) {
-            Log.w(TAG, "Error formatting with template file: ${e.message}")
+            SharedLog.w(TAG, "Error formatting with template file: ${e.message}")
             null
         }
     }

@@ -8,7 +8,7 @@ import org.json.JSONObject
  * Liquid AI LFM2/3 Pythonic (`<|tool_call_start|>[name(...)]<|tool_call_end|>`)
  * tool call blocks into standard [McpToolCall] JSON argument objects.
  */
-internal object Gemma4ToolCodec {
+object Gemma4ToolCodec {
 
     const val GEMMA4_OPEN = "<|tool_call>"
     const val GEMMA4_CLOSE = "<tool_call|>"
@@ -23,8 +23,8 @@ internal object Gemma4ToolCodec {
         val sb = StringBuilder()
         for (tool in tools) {
             val desc = tool.description.replace('\n', ' ').replace(GEMMA4_QUOTE, "\"")
-            val schema = if (tool.parameters.length > McpClient.MAX_TOOL_SCHEMA_CHARS) {
-                tool.parameters.take(McpClient.MAX_TOOL_SCHEMA_CHARS)
+            val schema = if (tool.parameters.length > McpLimits.MAX_TOOL_SCHEMA_CHARS) {
+                tool.parameters.take(McpLimits.MAX_TOOL_SCHEMA_CHARS)
             } else {
                 tool.parameters
             }

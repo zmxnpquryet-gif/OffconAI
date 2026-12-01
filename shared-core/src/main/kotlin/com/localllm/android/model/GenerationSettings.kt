@@ -1,8 +1,5 @@
 package com.localllm.android.model
 
-import com.localllm.android.R
-import com.localllm.android.i18n.AppStrings
-
 data class GenerationSettings(
     val runtime: ModelRuntimeType = ModelRuntimeType.LLAMA_CPP,
     val contextWindow: Int = 4096,
@@ -40,12 +37,13 @@ data class GenerationSettings(
     val themeColorName: String = "offcon", // "offcon", "artistic", "liquid", "chatgpt", "cyber", "obsidian", "amber", "frost"
     val languagePreference: String = "system", // "system", "en", "ko", "zh"
     val hfSource: String = "official", // "official", "mirror" — 模型下载源
-    val hfToken: String = "" // Optional Hugging Face Access Token for gated/private models
+    val hfToken: String = "", // Optional Hugging Face Access Token for gated/private models
+    val autoCheckUpdates: Boolean = false // Opt-in GitHub release check on startup (default OFF)
 ) {
     val isApiExternalAccessEnabled: Boolean
         get() = apiServerBindAddress == "0.0.0.0"
 
     /** Localized tier label; thresholds live in [ReasoningEffortTier] so the composer agrees. */
     val reasoningEffortLabel: String
-        get() = AppStrings.get(ReasoningEffortTier.of(reasoningEffort).labelRes)
+        get() = ReasoningEffortTier.of(reasoningEffort).localizedLabel()
 }

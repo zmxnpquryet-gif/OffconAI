@@ -17,6 +17,7 @@ class GenerationSettingsTest {
         val settings = GenerationSettings()
         assertEquals("127.0.0.1", settings.apiServerBindAddress)
         assertFalse(settings.isApiExternalAccessEnabled)
+        assertFalse(settings.autoCheckUpdates)
     }
 
     @Test

@@ -61,6 +61,7 @@ import com.localllm.android.R
 import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.ReasoningEffortTier
+import com.localllm.android.model.labelRes
 import com.localllm.android.ui.glass.GCompactIconButton
 import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
