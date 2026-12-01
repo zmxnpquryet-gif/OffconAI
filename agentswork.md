@@ -729,3 +729,46 @@
 - **검증**:
   - `.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug`: **BUILD SUCCESSFUL** — Android 단위 테스트 **51 suites, 357 tests, 0 failures, 0 errors, 0 skipped** (신규 인코딩/DOCX/서로게이트/RAG 검색·폴백 테스트 6건 + `StringResourceParityTest` 포함).
   - `.\gradlew.bat :desktop:test :desktop:packageInstaller`: **BUILD SUCCESSFUL** (`2.3.2` 재패키징 확인).
+
+## 2026-12-01 — Phase 0: 오프라인-퍼스트 업데이트 옵트인 전환 및 Cleartext 제약 분석
+
+- **이유**: 앱 시작 시 사용자의 명시적 옵트인 없이 `api.github.com`으로 외부 네트워크 요청이 발생하던 동작을 제거해 오프라인-퍼스트 불변식(기본 외부 통신 0건)을 준수하고, `AndroidManifest.xml` 전역 `usesCleartextTraffic="true"` 축소 가능성과 Android XML 제약을 확인하기 위함.
+- **신규 생성**:
+  - `app/src/main/java/com/localllm/android/ui/controllers/AppUpdateController.kt` (137줄): 업데이트 자동 확인 옵트인 가드, 24시간 쿨다운, 수동 즉시 확인(`force = true`), 토글 OFF 시 즉시 배너 제거 및 진행 중 요청 취소, 상태 메시지 관리를 전담.
+  - `app/src/test/java/com/localllm/android/ui/controllers/AppUpdateControllerTest.kt` (267줄): 기본값 `false` 시 네트워크 호출 0회, 24시간 쿨다운, `force = true`, OFF 시 배너 초기화, dismiss 동작, 최신/실패 상태 보고 단위 테스트 7건.
+- **기존 파일 수정**:
+  - `GenerationSettings.kt` (기본값 `false`인 `autoCheckUpdates` 필드 추가 — 오프라인-퍼스트 기본 무통신 보장).
+  - `AppSettingsStore.kt` (`auto_check_updates` 저장/로드 기본값 `false` 및 `last_update_check_ms` get/set 추가 — 24시간 쿨다운 영속화).
+  - `UpdateChecker.kt` (`UpdateCheckResult` sealed interface 및 `checkLatestRelease()` 추가, 기존 `latestRelease()`는 위임 유지 — 수동 확인 시 최신 버전/네트워크 실패를 구분해 정직하게 안내).
+  - `MainViewModel.kt` (기존 무조건 `checkForAppUpdate()` 호출을 `AppUpdateController` 위임으로 교체해 `autoCheckUpdates == false`일 때 초기화 네트워크 호출 0회 보장, `updateSettings`에서 토글 OFF 시 즉시 배너 제거·ON 시 즉시 확인, `checkForAppUpdateNow()` 노출).
+  - `SettingsIntegrationSections.kt` & `SettingsScreen.kt` (`AppUpdatesSettingsSection` 추가 및 연결 — 자동 업데이트 확인 토글, GitHub IP·버전 전송 경고 문구, 지금 업데이트 확인 수동 버튼 및 상태 표시).
+  - `res/values/strings.xml`, `res/values-ko/strings.xml`, `res/values-zh/strings.xml` (업데이트 설정/경고/상태 8개 키 3개 언어 동일 반영).
+  - `GenerationSettingsTest.kt` (`autoCheckUpdates` 기본값 `false` 단언 추가).
+- **미수정 보류 및 승인 요청**: `AndroidManifest.xml`의 `usesCleartextTraffic="true"` 교체는 `McpClient.kt`가 사설 LAN IP(`192.168.x.x`, `10.x.x.x`, `172.16-31.x.x`) HTTP 접속을 공식 지원하는 반면 Android `network_security_config.xml`이 IP CIDR/와일드카드를 지원하지 않아 충돌하므로, 지시서 규칙에 따라 임의 수정하지 않고 제약과 대안을 Phase 0 보고서에 명시함.
+- **검증**: `JAVA_HOME=/home/user/.local/opt/jdk ANDROID_HOME=/home/user/.local/opt/android-sdk bash ./gradlew :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (52 suites, 364 tests, 0 failures, 0 errors, 0 skipped).
+
+## 2026-12-01 — Phase 0-2 ~ Phase 6 일괄 완료 (YOLO 모드 사용자 승인)
+
+- **배경**: 사용자가 전 단계 자동 진행(`yolo mode on`)을 명시 요청함에 따라 Phase 0-2부터 Phase 6까지 순차 구현·검증·시각 검수를 완료함.
+- **Phase 0-2 (Android Cleartext 경계)**: `AndroidManifest.xml` 전역 `usesCleartextTraffic="true"` 제거 → `res/xml/network_security_config.xml`(`base-config cleartextTrafficPermitted="false"`, loopback `localhost`/`127.0.0.1`/`::1`/`10.0.2.2`만 허용) + `NetworkSecurityConfigTest.kt` 추가.
+- **Phase 1 (저장소 위생·문서/버전 동기화·ABI Split)**:
+  - `AGENTS.md`를 46줄 단일 진실 원천(SSOT)으로 재작성 (`agentswork.md`는 보존).
+  - `EngineVersions.LLAMA_CPP`를 실제 서브모듈 커밋(`b1b770d`) 기준 `v1.0.0`으로 동기화하고 `README.md`/`README.ko.md`/`README.zh-CN.md`/`docs/index.html`의 버전(`2.3.2`), OS 표기(미배포 `macOS` 제거), 옵트인 업데이트 정책, 모바일 경량 해시 임베딩(`HashedTextEmbedder`) 설명을 일치시킴.
+  - `app/build.gradle.kts`에 `-Poffcon.abiSplits=true` 조건부 ABI Split(`arm64-v8a`, `x86_64`, `universal`) 추가.
+- **Phase 2 (CMP 빌드 뼈대 및 호환성 게이트)**:
+  - AGP `9.1.1` + Kotlin `2.4.21` + `compileSdk 36` 환경에서 Compose Multiplatform `1.10.3`(Android Compose `1.10.5` 매핑; `1.12.2`는 `compileSdk 37` 요구로 충돌 확인 후 호환 안정 버전 `1.10.3` 채택) + `BundledSQLiteDriver 2.7.1` 검증.
+  - `:shared-core`(Kotlin/JVM), `:shared-ui`(KMP `android`+`desktop`, 로컬 번들 `Pretendard` + `JetBrains Mono` 폰트), `:desktop`(Compose Desktop) 구축.
+- **Phase 3 (`:app` 순수 Kotlin/Compose 자산 추출, Android 회귀 0%)**:
+  - `:shared-core`: `model/*`, `HfSource`, `ReasoningStreamParser`, `Gemma4ToolCodec`, `ToolTextSpans`, `JinjaTemplateEvaluator`, `PromptFormatter`, `TemplateConversation`, `gguf/*`, `HttpWireWriter`, `OpenAiSseStream`, `VisibleTextStream`, `ApiPayloadMapper` 이동. 1,473줄 모놀리스 `McpToolProtocol.kt`를 5개 파일(`McpToolProtocol`, `McpToolPromptFormatter`, `McpToolValidation`, `McpToolBlockCollectors`, `McpToolExtendedCollectors`, 각 <= 344줄)로 분해. `SharedI18n`, `AesGcmCipher`, `EncryptedConversationStore`, `SharedModelDownloader`, `SharedModelFileValidator`, `SharedOllamaApiServer` 추가.
+  - `:shared-ui`: `Color.kt`, `ui/glass/*`(모든 버튼/컨트롤에 데스크톱 hover + `PointerIcon.Hand` 추가), `ui/markdown/*`(`toUri`→`java.net.URI`, `CodeBlockView` 언어 배지 + 원클릭 Copy + 피드백, `CodeSyntaxHighlighter.highlightUnifiedDiff` 확장), `ReasoningCard`, `PerformanceMetricsChip`, `ChatArtifacts`, `ChatScrollPolicy`, `LocalFileImage` 이동.
+- **Phase 4~5 (CMP 데스크톱 워크스페이스 + 헤비 기능)**:
+  - 3단 `DesktopWorkspaceScaffold`(`248dp` 접이식 사이드바 / 중앙 `760dp` 채팅 / `344dp` 토글 인스펙터), `Ctrl+K` 커맨드 팔레트, `Ctrl+,` 설정 모달(네이티브 Browse + 토큰 마스킹/토글), 5분 제로설정 하드웨어 마법사(Ollama/LM Studio 자동 스캔 + 추천 3종), EN/KO/ZH 런타임 전환, 다크/라이트·팔레트 영속 저장.
+  - `DesktopLlamaServerEngine`(epoch 게이팅, 헬스체크, 비전 `mmproj`, SSE 멀티청크 툴콜 조립, Vulkan/CUDA/범용 CPU 폴백 — AVX2 강제 제거).
+  - Phase 5-A `DesktopFolderRag`(`WatchService` 실시간 감시, PDF/DOCX/XLSX/PPTX/HWPX/코드 파서, `llama-server --embedding` + SQLite FTS5 하이브리드 검색, 인용 출처).
+  - Phase 5-B `StdioMcpHost`(`ProcessBuilder` 로컬 `stdio` MCP) + `InlineDiffApprovalCard`(인라인 `+`/`-` Diff, `적용 · 이번만 허용` / `이 대화 허용` / `거절` + 실행 출력 카드).
+  - Phase 5-C `SharedOllamaApiServer`(기본 OFF, `127.0.0.1:11434`, LAN 바인딩 경고) + `DesktopSystemTray`.
+- **Phase 6 (QR LAN P2P & Rust 데스크톱 교체·패키징/CI 전환)**:
+  - `LanP2pBridge`(데스크톱, 기본 OFF, 6자리 PIN + AES-256-GCM + QR `QrMatrixView`) 및 `AndroidLanP2pClient`(Android QR URI 파서 + 암호화 LAN 클라이언트).
+  - 구 Rust/Slint `desktop/`을 CMP `:desktop`으로 승격 교체하고 `offcon-desktop.iss`, `.github/workflows/release.yml`, `.github/workflows/android.yml`, `README*.md`, `docs/index.html`, `docs/ARCHITECTURE.md`를 CMP 데스크톱 및 실제 스크린샷 기준으로 전환.
+- **최종 검증**:
+  - `JAVA_HOME=/home/user/.local/opt/jdk ANDROID_HOME=/home/user/.local/opt/android-sdk bash ./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`:app` 54 suites / 366 tests, `:shared-core` 2 suites / 6 tests, `:desktop` 2 suites / 7 tests, 0 failures, 0 skipped; 5개 Skia 시각 스냅샷 생성·검수 완료; Linux `jpackage` 배포본 생성 확인).

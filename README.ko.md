@@ -45,17 +45,18 @@
 
 ## 구조적으로 로컬
 
-OffconAI는 프롬프트, 대화, 모델 파일과 생성을 기기에 유지합니다. 네트워크는 모델을 직접 다운로드하거나, MCP 서버에 연결하거나, 선택 사항인 로컬 API를 공개할 때만 사용됩니다.
+OffconAI는 프롬프트, 대화, 모델 파일과 생성을 기기에 유지합니다. 자동 업데이트 확인은 **기본적으로 비활성화(옵트인)** 되어 있으며, 네트워크는 모델을 직접 다운로드하거나, MCP 서버에 연결하거나, 업데이트 확인을 켜거나, 선택 사항인 로컬 API를 공개할 때만 사용됩니다.
 
 | 영역 | OffconAI의 방식 |
 | --- | --- |
-| **텍스트 추론** | llama.cpp GGUF 및 LiteRT-LM, 명시적인 CPU 폴백 지원 |
+| **텍스트 추론** | llama.cpp GGUF (`v1.0.0`) 및 LiteRT-LM (`0.17.0`), 명시적인 CPU 폴백 지원 |
 | **네이티브 음성** | LFM3 Omni를 llama.cpp/libmtmd로 실행: 16kHz PCM 입력, 텍스트와 24kHz PCM 출력 |
 | **파이프라인 음성** | 텍스트·비전 모델을 위한 기기 내 Whisper STT → LLM → TTS |
 | **대화 저장** | Android Keystore 기반 AES-256-GCM 암호화 |
 | **로컬 API** | 포트 11434의 Ollama 및 OpenAI 호환 서버 |
 | **도구 호출** | 구조화된 파싱과 호출별 승인을 지원하는 MCP 클라이언트 |
-| **데스크톱** | 서로 독립적인 llama.cpp, vLLM 및 Strata 어댑터 |
+| **문서 RAG** | PDF·DOCX·XLSX·PPTX·텍스트용 기기 내 암호화 RAG (모바일 경량 FNV-1a 해시 임베딩 `HashedTextEmbedder` + 키워드 하이브리드 재랭킹, 스캔 PDF OCR 지원) |
+| **데스크톱** | 관리형 llama.cpp 런타임을 갖춘 데스크톱 워크스페이스 |
 
 <a id="feature-tour"></a>
 ## 긴 대화를 위해 다듬은 차분한 인터페이스
@@ -97,10 +98,15 @@ LFM3 Omni 2B는 앱의 네이티브 오디오 경로에 연결되어 있습니�
 
 | Android | 데스크톱 |
 | --- | --- |
-| llama.cpp, LiteRT-LM, libmtmd | 네이티브 Rust + Slint 애플리케이션 |
-| GGUF 및 LiteRT 모델 형식 | 독립적인 llama.cpp, vLLM 및 Strata 어댑터 |
-| CPU 폴백과 기능 감지 | LLM Edition 및 All-in-One Edition |
-| 명시적인 상태 코드를 쓰는 JNI 브리지 | 백엔드별 설정과 리소스 모니터링 |
+| llama.cpp (`v1.0.0`), LiteRT-LM (`0.17.0`), libmtmd | Compose Multiplatform 데스크톱 (`:desktop` + `:shared-ui` + `:shared-core`) |
+| GGUF 및 LiteRT 모델 형식 | 관리형 `llama-server` (Vulkan / CUDA / 범용 CPU 폴백, 비전 `mmproj`) |
+| CPU 폴백과 기능 감지 | 실시간 `WatchService` 폴더 RAG (FTS5 + 신경망 임베딩) 및 `stdio` MCP 인라인 Diff |
+| 명시적인 상태 코드를 쓰는 JNI 브리지 | 5분 제로설정 마법사, 암호화 SQLite 대화, 옵트인 QR LAN P2P |
+
+<p align="center">
+  <img src="docs/screenshots/desktop-chat.png" alt="OffconAI CMP 데스크톱" width="49%" />
+  <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI 데스크톱 인스펙터와 인라인 Diff" width="49%" />
+</p>
 
 아키텍처 자세히 보기: [Android 및 플랫폼 아키텍처](docs/ARCHITECTURE.md) · [데스크톱 백엔드](docs/desktop.md).
 
@@ -108,7 +114,7 @@ LFM3 Omni 2B는 앱의 네이티브 오디오 경로에 연결되어 있습니�
 
 - 대화와 자격 증명은 Android Keystore 기반 AES-256-GCM으로 암호화됩니다.
 - 선택 사항인 API 서버는 기본적으로 루프백에만 바인딩되며 생성된 베어러 토큰을 요구합니다.
-- 텔레메트리나 분석 도구가 포함되어 있지 않습니다.
+- 텔레메트리나 분석 도구가 포함되어 있지 않습니다. 자동 업데이트 확인은 기본적으로 꺼져 있으며(설정에서 옵트인) 앱 시작 시 외부 통신을 하지 않습니다.
 - 도구 호출은 승인 전까지 멈추며, 출력은 신뢰할 수 없는 외부 데이터로 취급합니다.
 - OOM Guard는 모델을 불러오기 전에 가중치, KV 캐시와 연산 버퍼를 추정합니다.
 
@@ -128,7 +134,7 @@ cd OffconAI
 ./gradlew testDebugUnitTest
 ~~~
 
-필요 환경: JDK 17, Android SDK 36, NDK 27, arm64-v8a 또는 x86_64 기기. 네이티브 llama.cpp 서브모듈은 LFM3 지원을 위해 업스트림 v0.8.0에 고정되어 있습니다.
+필요 환경: JDK 17/21, Android SDK 36, NDK 27, arm64-v8a 또는 x86_64 기기. 네이티브 llama.cpp 서브모듈은 업스트림 v1.0.0 (`b1b770d`)에 고정되어 있습니다.
 
 ### 로컬 API
 
@@ -142,9 +148,11 @@ curl http://<phone-ip>:11434/v1/models \
 ## 프로젝트 구조
 
 ~~~text
-app/       Android UI, llama.cpp/LiteRT 런타임, 음성, 저장소, API 서버
-desktop/   네이티브 Rust + Slint 데스크톱 워크스페이스와 독립 백엔드 어댑터
-docs/      아키텍처, 모델 카탈로그, UI 방향, GitHub Pages
+shared-core/  공용 Kotlin/JVM 모델, 프롬프트·툴콜 코덱, AES-256-GCM SQLite 저장소, API 서버 코어
+shared-ui/    Compose Multiplatform GlassTheme, MarkdownText, 구문/Diff 하이라이터, 번들 폰트
+app/          Android UI, llama.cpp/LiteRT 런타임, 음성, OCR, Keystore 저장소, QR LAN P2P 클라이언트
+desktop/      Compose Multiplatform 데스크톱 워크스페이스, 관리형 llama-server, 폴더 RAG, stdio MCP, QR LAN P2P
+docs/         아키텍처, 모델 카탈로그, UI 방향, GitHub Pages
 ~~~
 
 ## OffconAI에 별을

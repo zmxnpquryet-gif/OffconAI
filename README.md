@@ -45,19 +45,19 @@
 
 ## Local by architecture
 
-OffconAI keeps prompts, conversations, model files, and generation on the device. Network access is used only when you deliberately download a model, connect an MCP server, or expose the optional local API.
+OffconAI keeps prompts, conversations, model files, and generation on the device. Automatic update checks are **disabled by default (opt-in)**; network access is used only when you deliberately download a model, connect an MCP server, enable update checks, or expose the optional local API.
 
 | Boundary | What OffconAI does |
 | --- | --- |
-| **Text inference** | llama.cpp GGUF and LiteRT-LM, with explicit CPU fallback |
+| **Text inference** | llama.cpp GGUF (`v1.0.0`) and LiteRT-LM (`0.17.0`), with explicit CPU fallback |
 | **Native voice** | LFM3 Omni runs through llama.cpp/libmtmd: 16 kHz PCM in, text plus 24 kHz PCM out |
 | **Pipeline voice** | Text and vision models can use on-device Whisper STT → LLM → TTS |
 | **Conversation storage** | AES-256-GCM encryption with Android Keystore |
 | **Local API** | Ollama and OpenAI-compatible server on port 11434 |
 | **Tool calls** | MCP client with five tool-call dialects and per-call approval |
-| **Documents** | Encrypted on-device RAG for PDF, XLSX, PPTX and text, with OCR for scanned PDFs |
+| **Documents** | Encrypted on-device RAG for PDF, DOCX, XLSX, PPTX and text using lightweight FNV-1a feature-hashing embeddings (`HashedTextEmbedder`) + keyword hybrid reranking, with OCR for scanned PDFs |
 | **Memory control** | F16/Q8_0/Q4_0 KV cache and an optional OOM-guard bypass |
-| **Desktop** | Independent llama.cpp, vLLM, and Strata adapters |
+| **Desktop** | Desktop workspace with managed llama.cpp runtime |
 
 <a id="feature-tour"></a>
 ## A calm interface, built for long sessions
@@ -69,7 +69,7 @@ OffconAI keeps prompts, conversations, model files, and generation on the device
 - **One composer, clear actions.** Attach an image, dictate, enter voice mode, or send without leaving the conversation.
 - **Theme-wide color changes.** Accent changes propagate to the logo, bubbles, focus rings, controls, and status states.
 - **Streaming-friendly rendering.** Markdown, highlighted code, tables, links, and readable math render without executing raw HTML; trailing listings collapse into copyable artifact cards.
-- **Documents stay searchable.** Imported files are chunked, embedded, and encrypted on-device; only the files you enable for a chat are retrieved into its prompt.
+- **Documents stay searchable.** Imported files are chunked, indexed with lightweight on-device FNV-1a hash embeddings (`HashedTextEmbedder`), and encrypted on-device; only the files you enable for a chat are retrieved into its prompt.
 - **Live runtime truth.** TPS, prompt speed, context usage, model format, and acceleration state come from the active backend.
 - **Responsive layout.** The content column stays readable on phones, tablets, foldables, and Windows Subsystem for Android.
 
@@ -100,10 +100,15 @@ The current native mode records one buffered turn after a tap and submits it on 
 
 | Android | Desktop |
 | --- | --- |
-| llama.cpp, LiteRT-LM, libmtmd | Native Rust + Slint application |
-| GGUF and LiteRT model formats | Independent llama.cpp, vLLM, and Strata adapters |
-| CPU fallback and capability detection | LLM Edition and All-in-One Edition |
-| JNI bridge with explicit status codes | Backend-specific configuration and resource monitoring |
+| llama.cpp (`v1.0.0`), LiteRT-LM (`0.17.0`), libmtmd | Compose Multiplatform Desktop (`:desktop` + `:shared-ui` + `:shared-core`) |
+| GGUF and LiteRT model formats | Managed `llama-server` (Vulkan / CUDA / universal CPU fallback, vision `mmproj`) |
+| CPU fallback and capability detection | Live `WatchService` Folder RAG (FTS5 + neural embeddings) & `stdio` MCP inline Diff |
+| JNI bridge with explicit status codes | First-run hardware wizard, encrypted SQLite history, opt-in QR LAN P2P |
+
+<p align="center">
+  <img src="docs/screenshots/desktop-chat.png" alt="OffconAI Compose Multiplatform Desktop" width="49%" />
+  <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI Desktop Inspector and Inline Diff" width="49%" />
+</p>
 
 Architecture details: [Android and platform architecture](docs/ARCHITECTURE.md) · [Desktop backends](docs/desktop.md).
 
@@ -111,7 +116,7 @@ Architecture details: [Android and platform architecture](docs/ARCHITECTURE.md) 
 
 - Conversations and credentials are encrypted using Android Keystore-backed AES-256-GCM.
 - The optional API server binds to loopback by default and requires a generated bearer token.
-- No telemetry or analytics are included.
+- No telemetry or analytics are included. Automatic release update checks are disabled by default (opt-in in Settings).
 - Tool calls pause for approval and their output is treated as untrusted external data.
 - OOM Guard estimates weights, KV cache, and compute buffers before loading a model.
 
@@ -131,7 +136,7 @@ cd OffconAI
 ./gradlew testDebugUnitTest
 ~~~
 
-Requirements: JDK 17, Android SDK 36, NDK 27, and an arm64-v8a or x86_64 device. The native llama.cpp submodule is pinned to upstream v0.8.0 for LFM3 support.
+Requirements: JDK 17/21, Android SDK 36, NDK 27, and an arm64-v8a or x86_64 device. The native llama.cpp submodule is pinned to upstream v1.0.0 (`b1b770d`).
 
 ### Local API
 
@@ -145,15 +150,17 @@ The server exposes Ollama /api/* and OpenAI-compatible /v1/* endpoints. LAN bind
 ## Project map
 
 ~~~text
-app/       Android UI, llama.cpp/LiteRT runtimes, voice, storage, API server
-desktop/   Native Rust + Slint desktop workspace and independent backend adapters
-docs/      Architecture, model catalog, UI direction, GitHub Pages
+shared-core/  Shared Kotlin/JVM models, prompt/tool-call codecs, AES-256-GCM SQLite store, API server core
+shared-ui/    Compose Multiplatform GlassTheme, MarkdownText, syntax/diff highlighter, Pretendard + JetBrains Mono
+app/          Android UI, llama.cpp/LiteRT runtimes, voice, OCR, Keystore storage, QR LAN P2P client
+desktop/      Compose Multiplatform Desktop workspace, managed llama-server, folder RAG, stdio MCP, QR LAN P2P
+docs/         Architecture, model catalog, UI direction, GitHub Pages
 ~~~
 
 ## FAQ
 
 ### Does OffconAI work offline?
-Yes. After models are downloaded, inference, chat, RAG, voice and the local API run on-device. Network access is only used when you choose to download a model, connect an MCP server, or expose the LAN API.
+Yes. After models are downloaded, inference, chat, RAG, voice and the local API run on-device. Automatic update checks are off by default (opt-in), so no background requests are made on startup. Network access is only used when you choose to download a model, connect an MCP server, check for updates, or expose the LAN API.
 
 ### Can I run my own GGUF models?
 Yes. OffconAI runs GGUF models through llama.cpp and LiteRT-LM bundles, including vision projectors and native Omni audio where the model and runtime support them.

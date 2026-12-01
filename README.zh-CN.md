@@ -45,17 +45,18 @@
 
 ## 从架构开始，就留在本地
 
-OffconAI 让提示词、对话、模型文件和生成过程都留在设备上。只有当你主动下载模型、连接 MCP 服务器或开放可选的本地 API 时，才会使用网络。
+OffconAI 让提示词、对话、模型文件和生成过程都留在设备上。自动检查更新**默认关闭（可选开启）**；只有当你主动下载模型、连接 MCP 服务器、开启更新检查或开放可选的本地 API 时，才会使用网络。
 
 | 边界 | OffconAI 的实现 |
 | --- | --- |
-| **文本推理** | llama.cpp GGUF 与 LiteRT-LM，并提供明确的 CPU 回退 |
+| **文本推理** | llama.cpp GGUF (`v1.0.0`) 与 LiteRT-LM (`0.17.0`)，并提供明确的 CPU 回退 |
 | **原生语音** | LFM3 Omni 通过 llama.cpp/libmtmd 运行：16 kHz PCM 输入，文本与 24 kHz PCM 输出 |
 | **流水线语音** | 文本和视觉模型可使用设备端 Whisper STT → LLM → TTS |
 | **对话存储** | 使用 Android Keystore 的 AES-256-GCM 加密 |
 | **本地 API** | 端口 11434 上的 Ollama 与 OpenAI 兼容服务器 |
 | **工具调用** | 支持结构化解析与逐次调用审批的 MCP 客户端 |
-| **桌面端** | 相互独立的 llama.cpp、vLLM 与 Strata 适配器 |
+| **文档 RAG** | 支持 PDF、DOCX、XLSX、PPTX 与文本的设备端加密 RAG（移动端轻量 FNV-1a 哈希嵌入 `HashedTextEmbedder` + 关键词混合重排，支持扫描 PDF OCR） |
+| **桌面端** | 集成托管 llama.cpp 运行时的桌面工作区 |
 
 <a id="feature-tour"></a>
 ## 为长时间对话打造的从容界面
@@ -97,10 +98,15 @@ LFM3 Omni 2B 已接入应用的原生音频路径：
 
 | Android | 桌面端 |
 | --- | --- |
-| llama.cpp、LiteRT-LM、libmtmd | 原生 Rust + Slint 应用 |
-| GGUF 与 LiteRT 模型格式 | 独立的 llama.cpp、vLLM 与 Strata 适配器 |
-| CPU 回退与能力检测 | LLM Edition 与 All-in-One Edition |
-| 带明确状态码的 JNI 桥接 | 后端专属配置与资源监控 |
+| llama.cpp (`v1.0.0`)、LiteRT-LM (`0.17.0`)、libmtmd | Compose Multiplatform 桌面端 (`:desktop` + `:shared-ui` + `:shared-core`) |
+| GGUF 与 LiteRT 模型格式 | 托管 `llama-server`（Vulkan / CUDA / 通用 CPU 回退，视觉 `mmproj`） |
+| CPU 回退与能力检测 | 实时文件夹监控 RAG（FTS5 + 神经嵌入）与本地 `stdio` MCP 内联 Diff 审批 |
+| 带明确状态码的 JNI 桥接 | 5 分钟硬件向导、AES-256-GCM 加密 SQLite、可选 QR 局域网 P2P |
+
+<p align="center">
+  <img src="docs/screenshots/desktop-chat.png" alt="OffconAI CMP 桌面端" width="49%" />
+  <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI 桌面端检查器与内联 Diff" width="49%" />
+</p>
 
 架构详情：[Android 与平台架构](docs/ARCHITECTURE.md) · [桌面后端](docs/desktop.md)。
 
@@ -108,7 +114,7 @@ LFM3 Omni 2B 已接入应用的原生音频路径：
 
 - 对话与凭据使用 Android Keystore 支持的 AES-256-GCM 加密。
 - 可选的 API 服务器默认只绑定回环地址，并要求使用生成的 bearer 令牌。
-- 不包含遥测或分析功能。
+- 不包含遥测或分析功能。自动检查更新默认关闭（需在设置中手动开启），应用启动时零后台网络请求。
 - 工具调用会等待审批，其输出被视为不可信的外部数据。
 - OOM Guard 会在加载模型前估算权重、KV 缓存和计算缓冲区。
 
@@ -128,7 +134,7 @@ cd OffconAI
 ./gradlew testDebugUnitTest
 ~~~
 
-环境要求：JDK 17、Android SDK 36、NDK 27，以及 arm64-v8a 或 x86_64 设备。原生 llama.cpp 子模块固定在上游 v0.8.0，以支持 LFM3。
+环境要求：JDK 17/21、Android SDK 36、NDK 27，以及 arm64-v8a 或 x86_64 设备。原生 llama.cpp 子模块固定在上游 v1.0.0 (`b1b770d`)。
 
 ### 本地 API
 
@@ -142,9 +148,11 @@ curl http://<phone-ip>:11434/v1/models \
 ## 项目结构
 
 ~~~text
-app/       Android 界面、llama.cpp/LiteRT 运行时、语音、存储与 API 服务器
-desktop/   原生 Rust + Slint 桌面工作区与独立后端适配器
-docs/      架构、模型目录、界面方向与 GitHub Pages
+shared-core/  共享 Kotlin/JVM 模型、提示词与工具调用编解码、AES-256-GCM SQLite、API 服务器核心
+shared-ui/    Compose Multiplatform GlassTheme、MarkdownText、语法/Diff 高亮与本地字体
+app/          Android 界面、llama.cpp/LiteRT 运行时、语音、OCR、Keystore 存储与 QR 局域网 P2P 客户端
+desktop/      Compose Multiplatform 桌面工作区、托管 llama-server、文件夹 RAG、stdio MCP 与 QR 局域网 P2P
+docs/         架构、模型目录、界面方向与 GitHub Pages
 ~~~
 
 ## 为 OffconAI 加星

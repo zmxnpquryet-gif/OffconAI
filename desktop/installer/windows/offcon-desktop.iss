@@ -1,13 +1,13 @@
 ; OffconAI Desktop — Windows Installer Wizard (Inno Setup 6)
 
 #ifndef AppVersion
-  #define AppVersion "2.3.0"
+  #define AppVersion "2.4.0"
 #endif
 #ifndef RepoRoot
   #define RepoRoot "..\..\.."
 #endif
 #ifndef DistDir
-  #define DistDir "..\..\build\install\desktop\bin"
+  #define DistDir "..\..\build\compose\binaries\main\app\OffconAI Desktop"
 #endif
 #ifndef OutputDir
   #define OutputDir "..\..\build\installer"
@@ -27,7 +27,7 @@ DefaultGroupName=OffconAI Desktop
 DisableProgramGroupPage=yes
 LicenseFile={#RepoRoot}\LICENSE
 SetupIconFile={#RepoRoot}\desktop\assets\offcon.ico
-UninstallDisplayIcon={app}\offcon-desktop.exe
+UninstallDisplayIcon={app}\OffconAI Desktop.exe
 UninstallDisplayName=OffconAI Desktop
 OutputDir={#OutputDir}
 OutputBaseFilename=OffconAI-desktop-windows-x86_64-setup
@@ -39,7 +39,7 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 CloseApplications=yes
-CloseApplicationsFilter=offcon-desktop.exe,llama-server.exe
+CloseApplicationsFilter=OffconAI Desktop.exe,llama-server.exe
 RestartApplications=no
 
 [Languages]
@@ -50,17 +50,16 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "{#DistDir}\offcon-desktop.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#DistDir}\llama-server.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#DistDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#RepoRoot}\desktop\assets\offcon.ico"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\OffconAI Desktop"; Filename: "{app}\offcon-desktop.exe"; IconFilename: "{app}\offcon.ico"
+Name: "{autoprograms}\OffconAI Desktop"; Filename: "{app}\OffconAI Desktop.exe"; IconFilename: "{app}\offcon.ico"
 Name: "{autoprograms}\Uninstall OffconAI Desktop"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\OffconAI Desktop"; Filename: "{app}\offcon-desktop.exe"; IconFilename: "{app}\offcon.ico"; Tasks: desktopicon
+Name: "{autodesktop}\OffconAI Desktop"; Filename: "{app}\OffconAI Desktop.exe"; IconFilename: "{app}\offcon.ico"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\offcon-desktop.exe"; Description: "{cm:LaunchProgram,OffconAI Desktop}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OffconAI Desktop.exe"; Description: "{cm:LaunchProgram,OffconAI Desktop}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);

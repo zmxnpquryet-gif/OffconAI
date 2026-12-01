@@ -1,4 +1,4 @@
-name: OffconAI Release APK
+name: OffconAI Release
 
 on:
   release:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v2.0.0)'
+        description: 'Tag to release (e.g. v2.4.0)'
         required: false
         default: ''
 
@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   desktop-windows:
-    name: Build Windows Desktop (Rust + Slint)
+    name: Build Windows Desktop (Compose Multiplatform)
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -29,21 +29,21 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust desktop target
-        uses: Swatinem/rust-cache@v2
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
         with:
-          workspaces: desktop
+          distribution: temurin
+          java-version: '21'
 
-      - name: Test & Build Windows Desktop Release
-        working-directory: desktop
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Test & Build Windows Compose Desktop Distributable
+        shell: pwsh
         run: |
-          cargo test
-          cargo build --release
+          .\gradlew.bat :shared-core:test :desktop:desktopTest :desktop:createDistributable --stacktrace
 
-      - name: Build Bundled llama-server Inference Engine
+      - name: Build Bundled llama-server Inference Engine (Portable CPU Fallback, No Hardcoded AVX2)
         shell: pwsh
         run: |
           cmake -S app/src/main/cpp/llama.cpp -B desktop/build/llama-cpp `
@@ -59,20 +59,16 @@ jobs:
             -DLLAMA_BUILD_UI=OFF `
             -DLLAMA_USE_PREBUILT_UI=OFF `
             -DGGML_NATIVE=OFF `
-            -DGGML_SSE42=ON `
-            -DGGML_AVX=ON `
-            -DGGML_AVX2=ON
+            -DGGML_AVX2=OFF
           cmake --build desktop/build/llama-cpp --config Release --target llama-server --parallel
 
       - name: Package Windows Installer Wizard & Portable Archive
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path dist-win/OffconAI-desktop | Out-Null
-          Copy-Item desktop/target/release/offcon-desktop.exe dist-win/OffconAI-desktop/
-          Copy-Item desktop/build/llama-cpp/bin/Release/llama-server.exe dist-win/OffconAI-desktop/
-          if (!(Test-Path dist-win/OffconAI-desktop/offcon-desktop.exe)) { throw "Missing offcon-desktop.exe" }
-          if (!(Test-Path dist-win/OffconAI-desktop/llama-server.exe)) { throw "Missing bundled llama-server.exe" }
-          Compress-Archive -Path dist-win/OffconAI-desktop/* -DestinationPath OffconAI-desktop-windows-x86_64.zip -Force
+          $distDir = Join-Path (Get-Location).Path "desktop\build\compose\binaries\main\app\OffconAI Desktop"
+          if (!(Test-Path $distDir)) { throw "Missing Compose Desktop distributable at $distDir" }
+          Copy-Item desktop/build/llama-cpp/bin/Release/llama-server.exe "$distDir\" -Force
+          Compress-Archive -Path "$distDir\*" -DestinationPath OffconAI-desktop-windows-x86_64.zip -Force
 
           $iscc = @(
             "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
@@ -89,13 +85,9 @@ jobs:
           }
           if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found" }
 
-          $cargoToml = Get-Content desktop/Cargo.toml -Raw
-          $appVer = if ($cargoToml -match '(?m)^version\s*=\s*"([^"]+)"') { $Matches[1] } else { "2.3.1" }
           $repoRoot = (Get-Location).Path
-          $distDir = Join-Path $repoRoot "dist-win\OffconAI-desktop"
-          & $iscc "/DAppVersion=$appVer" "/DRepoRoot=$repoRoot" "/DDistDir=$distDir" "/DOutputDir=$repoRoot" "desktop\installer\windows\offcon-desktop.iss"
+          & $iscc "/DAppVersion=2.4.0" "/DRepoRoot=$repoRoot" "/DDistDir=$distDir" "/DOutputDir=$repoRoot" "desktop\installer\windows\offcon-desktop.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
-          if (!(Test-Path OffconAI-desktop-windows-x86_64-setup.exe)) { throw "Missing installer exe" }
           Get-FileHash OffconAI-desktop-windows-x86_64-setup.exe, OffconAI-desktop-windows-x86_64.zip -Algorithm SHA256 | Format-List
 
       - name: Upload Windows Desktop Artifact
@@ -117,26 +109,11 @@ jobs:
           fetch-depth: 0
           submodules: recursive
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Install Linux Slint build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config libfontconfig1-dev libxcb1-dev \
-            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
-            libxkbcommon-dev libwayland-dev libgl1-mesa-dev
-
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Cache Rust desktop target
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: desktop
+          java-version: '21'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -150,7 +127,7 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
-      - name: Build release APK
+      - name: Build release APKs (per-ABI + universal)
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -158,13 +135,12 @@ jobs:
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "Decoding official upload keystore from GitHub Secrets..."
             echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/official-release.jks
             KEYSTORE_PATH=/tmp/official-release.jks \
             STORE_PASSWORD="$STORE_PASSWORD" \
             KEY_PASSWORD="$KEY_PASSWORD" \
             KEY_ALIAS="${KEY_ALIAS:-upload}" \
-            ./gradlew assembleRelease --stacktrace
+            ./gradlew assembleRelease -Poffcon.abiSplits=true --stacktrace
           else
             echo "::warning::Official keystore secret not found. Using throwaway key for build test."
             keytool -genkeypair -v -keystore /tmp/ci-release.jks \
@@ -172,47 +148,54 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 30 \
               -dname "CN=CI Throwaway,O=CI,C=US"
             KEYSTORE_PATH=/tmp/ci-release.jks STORE_PASSWORD=ci-release KEY_PASSWORD=ci-release \
-              ./gradlew assembleRelease --stacktrace
+              ./gradlew assembleRelease -Poffcon.abiSplits=true --stacktrace
           fi
 
-      - name: Verify APK signature and checksum
+      - name: Verify APK signatures and checksums
         run: |
-          APK_FILE="app/build/outputs/apk/release/app-release.apk"
-          echo "=== APK SHA-256 ==="
-          sha256sum "$APK_FILE"
-          echo "=== APK Signature ==="
-          $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$APK_FILE" || true
+          for APK_FILE in app/build/outputs/apk/release/*.apk; do
+            echo "=== APK SHA-256 ($APK_FILE) ==="
+            sha256sum "$APK_FILE"
+            $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$APK_FILE" || true
+          done
 
-      - name: Build Linux desktop distribution & .deb package
+      - name: Build Linux Compose Desktop & Bundled llama-server
         run: |
-          ./gradlew :desktop:assemble --stacktrace
-          test -x desktop/build/install/desktop/bin/offcon-desktop
-          test -x desktop/build/install/desktop/bin/llama-server
-          chmod +x desktop/build/install/desktop/install.sh desktop/build/install/desktop/uninstall.sh
-          (cd desktop/build/install && zip -r "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.zip" desktop)
-          cp "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.zip" "$GITHUB_WORKSPACE/OffconAI-desktop.zip"
+          ./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable --stacktrace
+          cmake -S app/src/main/cpp/llama.cpp -B desktop/build/llama-cpp \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DLLAMA_OPENSSL=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_SERVER=ON \
+            -DGGML_NATIVE=OFF \
+            -DGGML_AVX2=OFF
+          cmake --build desktop/build/llama-cpp --target llama-server --parallel
 
-          APP_VER=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/Cargo.toml | head -n1)
+          DIST_DIR="desktop/build/compose/binaries/main/app/OffconAI Desktop"
+          install -m 0755 desktop/build/llama-cpp/bin/llama-server "$DIST_DIR/bin/llama-server"
+          (cd "desktop/build/compose/binaries/main/app" && zip -r "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.zip" "OffconAI Desktop")
+
           DEB_ROOT="$GITHUB_WORKSPACE/deb-pkg"
           mkdir -p "$DEB_ROOT/DEBIAN" \
-            "$DEB_ROOT/opt/offconai-desktop/bin" \
+            "$DEB_ROOT/opt/offconai-desktop" \
             "$DEB_ROOT/usr/bin" \
             "$DEB_ROOT/usr/share/applications" \
             "$DEB_ROOT/usr/share/icons/hicolor/256x256/apps"
-          install -m 0755 desktop/build/install/desktop/bin/offcon-desktop "$DEB_ROOT/opt/offconai-desktop/bin/offcon-desktop"
-          install -m 0755 desktop/build/install/desktop/bin/llama-server "$DEB_ROOT/opt/offconai-desktop/bin/llama-server"
-          ln -s /opt/offconai-desktop/bin/offcon-desktop "$DEB_ROOT/usr/bin/offcon-desktop"
+          cp -r "$DIST_DIR"/* "$DEB_ROOT/opt/offconai-desktop/"
+          ln -s "/opt/offconai-desktop/bin/OffconAI Desktop" "$DEB_ROOT/usr/bin/offcon-desktop"
           sed 's|^Exec=.*|Exec=/usr/bin/offcon-desktop|' desktop/installer/linux/offconai-desktop.desktop \
             > "$DEB_ROOT/usr/share/applications/offconai-desktop.desktop"
           install -m 0644 desktop/assets/offcon.png "$DEB_ROOT/usr/share/icons/hicolor/256x256/apps/offconai-desktop.png"
           printf '%s\n' \
             "Package: offconai-desktop" \
-            "Version: ${APP_VER:-2.3.1}" \
+            "Version: 2.4.0" \
             "Section: utils" \
             "Priority: optional" \
             "Architecture: amd64" \
             "Maintainer: OffconAI <noreply@offconai.local>" \
-            "Description: OffconAI Desktop - local-first AI workspace with bundled llama.cpp" \
+            "Description: OffconAI Desktop - Compose Multiplatform local-first AI workspace" \
             > "$DEB_ROOT/DEBIAN/control"
           dpkg-deb --build "$DEB_ROOT" "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.deb"
           sha256sum "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.deb" "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.zip"
@@ -231,27 +214,21 @@ jobs:
           if [ -n "${{ inputs.tag }}" ]; then
             TAG="${{ inputs.tag }}"
           fi
-          echo "Target tag: $TAG"
-
           if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists. Uploading release assets..."
             gh release upload "$TAG" \
               app/build/outputs/apk/release/*.apk \
               OffconAI-desktop-windows-x86_64-setup.exe \
               OffconAI-desktop-windows-x86_64.zip \
               OffconAI-desktop-linux-x86_64.deb \
               OffconAI-desktop-linux-x86_64.zip \
-              OffconAI-desktop.zip \
               --clobber
           else
-            echo "Release $TAG does not exist. Creating new release with assets..."
             gh release create "$TAG" \
               app/build/outputs/apk/release/*.apk \
               OffconAI-desktop-windows-x86_64-setup.exe \
               OffconAI-desktop-windows-x86_64.zip \
               OffconAI-desktop-linux-x86_64.deb \
               OffconAI-desktop-linux-x86_64.zip \
-              OffconAI-desktop.zip \
               --title "$TAG" \
               --generate-notes
           fi

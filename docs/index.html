@@ -47,8 +47,8 @@
         "@type": "SoftwareApplication",
         "name": "OffconAI",
         "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "Android 7.0+, Windows, macOS, Linux",
-        "softwareVersion": "2.0.0",
+        "operatingSystem": "Android 7.0+, Windows, Linux",
+        "softwareVersion": "2.3.2",
         "downloadUrl": "https://github.com/zmxnpquryet-gif/OffconAI/releases/latest",
         "codeRepository": "https://github.com/zmxnpquryet-gif/OffconAI",
         "license": "https://www.apache.org/licenses/LICENSE-2.0",
@@ -486,7 +486,7 @@
       {
         "@type": "Question",
         "name": "Does OffconAI work offline?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes. After a model is downloaded, inference, chat history, document RAG and the local API run on-device. Network access is only used for explicit model downloads, MCP connections, or the optional LAN API." }
+        "acceptedAnswer": { "@type": "Answer", "text": "Yes. After a model is downloaded, inference, chat history, document RAG (using lightweight on-device FNV-1a hash embeddings) and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used for explicit model downloads, MCP connections, opt-in update checks, or the optional LAN API." }
       },
       {
         "@type": "Question",
@@ -757,12 +757,10 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8M12 17v4"/></svg>
               Desktop
             </div>
-            <h3>Independent backends. One workspace.</h3>
-            <p>Choose the runtime that fits the machine and the job. LLM Edition and All-in-One Edition share the same architecture while keeping backend configuration explicit.</p>
-            <div class="backend-list" aria-label="Desktop backends">
-              <div class="backend"><b>llama.cpp</b><span>Local GGUF process</span><i></i></div>
-              <div class="backend"><b>vLLM</b><span>Managed or external server</span><i></i></div>
-              <div class="backend"><b>Strata</b><span>OpenAI-compatible gateway</span><i></i></div>
+            <h3>Compose Multiplatform. One shared design system.</h3>
+            <p>3-pane desktop workspace with managed llama-server (Vulkan / CUDA / CPU fallback), live folder WatchService RAG, local stdio MCP with inline Diff approval, and opt-in QR LAN P2P pairing.</p>
+            <div class="platform-image">
+              <img src="screenshots/desktop-chat.png" alt="OffconAI Compose Multiplatform Desktop workspace">
             </div>
           </article>
         </div>
@@ -776,7 +774,7 @@
         <div class="faq-grid">
           <details open>
             <summary>Does OffconAI work offline?</summary>
-            <p>Yes. After a model is downloaded, inference, chat history, document RAG and the local API run on-device. Network access is only used when you explicitly download a model, connect an MCP server, or expose the optional LAN API.</p>
+            <p>Yes. After a model is downloaded, inference, chat history, document RAG (using lightweight on-device FNV-1a hash embeddings) and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used when you explicitly download a model, connect an MCP server, check for updates, or expose the optional LAN API.</p>
           </details>
           <details>
             <summary>Can I run my own GGUF models?</summary>
