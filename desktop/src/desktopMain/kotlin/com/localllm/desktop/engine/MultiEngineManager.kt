@@ -63,11 +63,16 @@ class MultiEngineManager(
         Runtime.getRuntime().addShutdownHook(Thread { stopSubprocessSync() })
     }
 
-    fun detectInstalledBinaries(prefs: DesktopPreferences): Map<DesktopEngineKind, String?> = mapOf(
-        DesktopEngineKind.LLAMA_CPP to resolveBinary(DesktopEngineKind.LLAMA_CPP, prefs)?.absolutePath,
-        DesktopEngineKind.POLYSTRATA to resolveBinary(DesktopEngineKind.POLYSTRATA, prefs)?.absolutePath,
-        DesktopEngineKind.VLLM to resolveBinary(DesktopEngineKind.VLLM, prefs)?.absolutePath
+    fun detectInstalledBinaries(prefs: DesktopPreferences): Map<DesktopEngineKind, DetectedEngineInfo> = mapOf(
+        DesktopEngineKind.LLAMA_CPP to detectEngine(DesktopEngineKind.LLAMA_CPP, prefs),
+        DesktopEngineKind.POLYSTRATA to detectEngine(DesktopEngineKind.POLYSTRATA, prefs),
+        DesktopEngineKind.VLLM to detectEngine(DesktopEngineKind.VLLM, prefs)
     )
+
+    fun detectEngine(kind: DesktopEngineKind, prefs: DesktopPreferences): DetectedEngineInfo {
+        val (file, origin) = resolveBinaryWithOrigin(kind, prefs)
+        return DetectedEngineInfo(kind = kind, binaryPath = file?.absolutePath, origin = origin)
+    }
 
     suspend fun probeExternalEndpoint(
         format: ApiEndpointFormat,
@@ -106,13 +111,16 @@ class MultiEngineManager(
 
             stopSubprocessSync()
             val myEpoch = epoch.incrementAndGet()
-            val binary = resolveBinary(kind, prefs)
-                ?: return@withContext "${kind.label} binary not found. Set path in Settings → Engine & GPU."
+            val binary = resolveBinaryWithOrigin(kind, prefs).first
+                ?: return@withContext "${kind.label} binary not found. Install or set path in Settings → Engine & GPU."
 
             val freePort = findFreeLoopbackPort()
             val cmd = buildLaunchCommand(kind, binary, model, settings, prefs, freePort)
             val proc = try {
-                ProcessBuilder(cmd).redirectErrorStream(true).start()
+                if (!binary.canExecute()) runCatching { binary.setExecutable(true) }
+                val pb = ProcessBuilder(cmd).redirectErrorStream(true)
+                configureLibraryEnvironment(pb, binary)
+                pb.start()
             } catch (t: Throwable) {
                 return@withContext "Failed to start ${kind.label}: ${t.message}"
             }
@@ -249,30 +257,96 @@ class MultiEngineManager(
         }
     }
 
-    private fun resolveBinary(kind: DesktopEngineKind, prefs: DesktopPreferences): File? {
-        val home = System.getProperty("user.home", ".")
+    internal fun configureLibraryEnvironment(pb: ProcessBuilder, binary: File) {
+        val dir = binary.parentFile?.absolutePath ?: return
+        val env = pb.environment()
+        val isWin = System.getProperty("os.name").lowercase().contains("win")
+        if (isWin) {
+            val cur = env["PATH"] ?: ""
+            env["PATH"] = if (cur.isBlank()) dir else "$dir${File.pathSeparator}$cur"
+        } else {
+            val cur = env["LD_LIBRARY_PATH"] ?: ""
+            env["LD_LIBRARY_PATH"] = if (cur.isBlank()) dir else "$dir:$cur"
+        }
+    }
+
+    internal fun resolveBinaryWithOrigin(
+        kind: DesktopEngineKind,
+        prefs: DesktopPreferences,
+        resourcesDirOverride: File? = null,
+        managedEnginesRootOverride: File? = null
+    ): Pair<File?, EngineInstallOrigin> {
         val configured = when (kind) {
             DesktopEngineKind.LLAMA_CPP -> prefs.llamaServerBinaryPath
             DesktopEngineKind.POLYSTRATA -> prefs.polystrataBinaryPath
             DesktopEngineKind.VLLM -> prefs.vllmBinaryPath
+        }.trim()
+        if (configured.isNotBlank()) {
+            val f = File(configured)
+            if (isRunnableFile(f)) return f to EngineInstallOrigin.CUSTOM
+        }
+
+        val subDir = when (kind) {
+            DesktopEngineKind.LLAMA_CPP -> "llama-cpp"
+            DesktopEngineKind.POLYSTRATA -> "polystrata"
+            DesktopEngineKind.VLLM -> "vllm"
         }
         val names = when (kind) {
             DesktopEngineKind.LLAMA_CPP -> listOf("llama-server", "llama-server.exe")
-            DesktopEngineKind.POLYSTRATA -> listOf("polystrata", "strata-poly", "polystrata.py")
-            DesktopEngineKind.VLLM -> listOf("vllm")
+            DesktopEngineKind.POLYSTRATA -> listOf("polystrata", "strata-poly", "strata-poly.exe", "polystrata.py")
+            DesktopEngineKind.VLLM -> listOf("vllm", ".venv/bin/vllm", ".venv/Scripts/vllm.exe")
         }
-        val candidates = buildList {
-            if (configured.isNotBlank()) add(File(configured))
-            val pathDirs = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
+
+        // 1) Bundled directly inside the Compose Desktop jpackage resources directory
+        val bundledDirs = buildList {
+            resourcesDirOverride?.let { add(File(it, "engines/$subDir")) }
+            System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let {
+                add(File(it, "engines/$subDir"))
+            }
+            // Dev / Gradle build fallback
+            add(File("build/bundled-engines/common/engines/$subDir"))
+            add(File("desktop/build/bundled-engines/common/engines/$subDir"))
+        }
+        for (dir in bundledDirs) {
             for (name in names) {
-                add(File(name))
-                add(File("$home/.local/bin/$name"))
-                add(File("/usr/local/bin/$name"))
-                add(File("/usr/bin/$name"))
-                pathDirs.forEach { dir -> add(File(dir, name)) }
+                val f = File(dir, name)
+                if (f.isFile) {
+                    if (!f.canExecute()) runCatching { f.setExecutable(true) }
+                    return f to EngineInstallOrigin.BUNDLED
+                }
             }
         }
-        return candidates.firstOrNull { it.isFile && (it.canExecute() || it.name.endsWith(".py")) }
+
+        // 2) OffconAI managed user-space engines directory (~/.local/share/OffconAI/engines/<kind>)
+        val managedRoot = managedEnginesRootOverride ?: defaultManagedEnginesDir()
+        val managedDir = File(managedRoot, subDir)
+        for (name in names) {
+            val f = File(managedDir, name)
+            if (f.isFile) {
+                if (!f.canExecute()) runCatching { f.setExecutable(true) }
+                return f to EngineInstallOrigin.MANAGED
+            }
+        }
+
+        // 3) System PATH and standard install paths
+        val home = System.getProperty("user.home", ".")
+        val pathDirs = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
+        val systemDirs = listOf(File("$home/.local/bin"), File("/usr/local/bin"), File("/usr/bin")) + pathDirs.map(::File)
+        for (dir in systemDirs) {
+            for (name in names) {
+                val f = File(dir, name)
+                if (isRunnableFile(f)) return f to EngineInstallOrigin.SYSTEM
+            }
+        }
+        return null to EngineInstallOrigin.MISSING
+    }
+
+    private fun isRunnableFile(file: File): Boolean =
+        file.isFile && (file.canExecute() || file.name.endsWith(".py") || file.name.endsWith(".exe", true))
+
+    companion object {
+        fun defaultManagedEnginesDir(userHome: File = File(System.getProperty("user.home", "."))): File =
+            File(userHome, ".local/share/OffconAI/engines")
     }
 
     private suspend fun waitForHealth(proc: Process, format: ApiEndpointFormat, port: Int, myEpoch: Long, timeoutMs: Long): Boolean {

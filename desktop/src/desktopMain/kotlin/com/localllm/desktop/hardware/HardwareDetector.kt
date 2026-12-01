@@ -234,6 +234,13 @@ object HardwareDetector {
     }
 
     private fun detectGpu(): Triple<String, Int, ComputeBackend> {
+        // 1) Bundled llama-server --list-devices (exact live CUDA/Vulkan/ROCm detection!)
+        findBundledLlamaServer()?.let { server ->
+            runCommandWithLibPath(listOf(server.absolutePath, "--list-devices"), server.parentFile)?.let { out ->
+                parseLlamaListDevices(out)?.let { return it }
+            }
+        }
+        // 2) NVIDIA CUDA via nvidia-smi
         runCommand(listOf("nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"))?.let { out ->
             val first = out.lineSequence().firstOrNull { it.isNotBlank() }
             if (first != null) {
@@ -243,16 +250,67 @@ object HardwareDetector {
                 if (mb > 0) return Triple(name, (mb + 512) / 1024, ComputeBackend.CUDA)
             }
         }
+        // 3) Vulkan GPU via vulkaninfo --summary
         runCommand(listOf("vulkaninfo", "--summary"))?.let { out ->
             val deviceName = out.lineSequence()
                 .firstOrNull { it.contains("deviceName", ignoreCase = true) }
                 ?.substringAfter('=')?.trim()
             if (!deviceName.isNullOrBlank() && !deviceName.contains("llvmpipe", ignoreCase = true)) {
-                return Triple(deviceName, 8, ComputeBackend.VULKAN)
+                return Triple(deviceName, 4, ComputeBackend.VULKAN)
             }
         }
+        // 4) Linux Vulkan ICD fallback (AMD RADV / Intel ANV)
+        val icdDir = File("/usr/share/vulkan/icd.d")
+        if (File(icdDir, "radeon_icd.json").isFile) return Triple("AMD Vulkan GPU", 4, ComputeBackend.VULKAN)
+        if (File(icdDir, "intel_icd.json").isFile) return Triple("Intel Vulkan GPU", 4, ComputeBackend.VULKAN)
         return Triple("CPU", 0, ComputeBackend.CPU_COMPAT)
     }
+
+    internal fun parseLlamaListDevices(output: String): Triple<String, Int, ComputeBackend>? {
+        val regex = Regex("""^\s*(CUDA|Vulkan|ROCm|Metal)\d+:\s*(.+?)\s*\((\d+)\s*MiB""", RegexOption.IGNORE_CASE)
+        for (line in output.lineSequence()) {
+            val match = regex.find(line) ?: continue
+            val api = match.groupValues[1].lowercase()
+            val name = match.groupValues[2].substringBefore(" (RADV").trim()
+            val mib = match.groupValues[3].toIntOrNull() ?: 0
+            val gb = ((mib + 512) / 1024).coerceAtLeast(1)
+            val backend = when (api) {
+                "cuda" -> ComputeBackend.CUDA
+                else -> ComputeBackend.VULKAN
+            }
+            return Triple(name, gb, backend)
+        }
+        return null
+    }
+
+    private fun findBundledLlamaServer(): File? {
+        val binName = if (System.getProperty("os.name").lowercase().contains("win")) "llama-server.exe" else "llama-server"
+        val candidates = listOfNotNull(
+            System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let { File(it, "engines/llama-cpp/$binName") },
+            File("build/bundled-engines/common/engines/llama-cpp/$binName"),
+            File("desktop/build/bundled-engines/common/engines/llama-cpp/$binName"),
+            File(System.getProperty("user.home", "."), ".local/share/OffconAI/engines/llama-cpp/$binName")
+        )
+        return candidates.firstOrNull { it.isFile }?.also {
+            if (!it.canExecute()) runCatching { it.setExecutable(true) }
+        }
+    }
+
+    private fun runCommandWithLibPath(cmd: List<String>, libDir: File?): String? = runCatching {
+        val pb = ProcessBuilder(cmd).redirectErrorStream(true)
+        if (libDir != null) {
+            val env = pb.environment()
+            val cur = env["LD_LIBRARY_PATH"] ?: ""
+            env["LD_LIBRARY_PATH"] = if (cur.isBlank()) libDir.absolutePath else "${libDir.absolutePath}:$cur"
+        }
+        val proc = pb.start()
+        if (!proc.waitFor(2500, TimeUnit.MILLISECONDS)) {
+            proc.destroyForcibly()
+            return null
+        }
+        if (proc.exitValue() != 0) return null
+        proc.inputStream.bufferedReader().readText()
+    }.getOrNull()
 
     private fun runCommand(cmd: List<String>): String? = runCatching {
         val proc = ProcessBuilder(cmd).redirectErrorStream(true).start()

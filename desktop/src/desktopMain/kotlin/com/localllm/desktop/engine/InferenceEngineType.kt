@@ -109,6 +109,22 @@ enum class ApiEndpointFormat(
     }
 }
 
+enum class EngineInstallOrigin {
+    BUNDLED,
+    MANAGED,
+    SYSTEM,
+    CUSTOM,
+    MISSING
+}
+
+data class DetectedEngineInfo(
+    val kind: DesktopEngineKind,
+    val binaryPath: String?,
+    val origin: EngineInstallOrigin
+) {
+    val isAvailable: Boolean get() = binaryPath != null
+}
+
 data class EndpointProbeResult(
     val ok: Boolean,
     val format: ApiEndpointFormat,
