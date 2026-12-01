@@ -1,0 +1,124 @@
+package com.localllm.desktop
+
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import com.localllm.android.model.ChatAttachment
+import com.localllm.desktop.state.DesktopWorkspaceController
+import com.localllm.desktop.tray.DesktopSystemTray
+import com.localllm.desktop.ui.DesktopWorkspaceScaffold
+import java.awt.Dimension
+import java.awt.datatransfer.DataFlavor
+import java.awt.dnd.DnDConstants
+import java.awt.dnd.DropTarget
+import java.awt.dnd.DropTargetAdapter
+import java.awt.dnd.DropTargetDropEvent
+import java.io.File
+
+const val MIN_WINDOW_WIDTH_DP = 1180
+const val MIN_WINDOW_HEIGHT_DP = 760
+
+fun main() = application {
+    val controller = remember { DesktopWorkspaceController() }
+    val state by controller.state.collectAsState()
+    var windowVisible by remember { mutableStateOf(true) }
+    val tray = remember {
+        DesktopSystemTray(
+            onShowWindow = { windowVisible = true },
+            onQuit = {
+                controller.close()
+                exitApplication()
+            }
+        )
+    }
+
+    DisposableEffect(state.prefs.minimizeToTray) {
+        tray.setEnabled(state.prefs.minimizeToTray)
+        onDispose {}
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            tray.remove()
+            controller.close()
+        }
+    }
+
+    val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp))
+    Window(
+        onCloseRequest = {
+            if (state.prefs.minimizeToTray) {
+                windowVisible = false
+            } else {
+                tray.remove()
+                controller.close()
+                exitApplication()
+            }
+        },
+        visible = windowVisible,
+        state = windowState,
+        title = "OffconAI Desktop",
+        resizable = true
+    ) {
+        window.minimumSize = Dimension(MIN_WINDOW_WIDTH_DP, MIN_WINDOW_HEIGHT_DP)
+        // Native drag-and-drop file/image attachment support.
+        DisposableEffect(window) {
+            val dropTarget = DropTarget(window, object : DropTargetAdapter() {
+                override fun drop(dtde: DropTargetDropEvent) {
+                    runCatching {
+                        dtde.acceptDrop(DnDConstants.ACTION_COPY)
+                        @Suppress("UNCHECKED_CAST")
+                        val files = dtde.transferable.getTransferData(DataFlavor.javaFileListFlavor) as? List<File>
+                        files.orEmpty().filter { it.isFile }.forEach { f ->
+                            val ext = f.extension.lowercase()
+                            val isImg = ext in setOf("png", "jpg", "jpeg", "webp")
+                            controller.addAttachment(
+                                ChatAttachment(f.absolutePath, if (isImg) "image/$ext" else "application/octet-stream", f.name, isImg)
+                            )
+                        }
+                        dtde.dropComplete(true)
+                    }
+                }
+            })
+            onDispose { dropTarget.isActive = false }
+        }
+
+        DesktopWorkspaceScaffold(
+            state = state,
+            onNewChat = controller::newConversation,
+            onSelectConversation = controller::selectConversation,
+            onRenameConversation = controller::renameConversation,
+            onDeleteConversation = controller::deleteConversation,
+            onSearchChange = controller::setSearchQuery,
+            onSendMessage = controller::sendMessage,
+            onStopGeneration = controller::stopGeneration,
+            onAttachFile = controller::addAttachment,
+            onRemoveAttachment = controller::removeAttachment,
+            onRegenerate = controller::regenerateLastAssistant,
+            onForkFrom = controller::forkConversationFrom,
+            onSelectModel = controller::selectModel,
+            onDownloadModel = controller::downloadRecommendedModel,
+            onCancelDownload = controller::cancelModelDownload,
+            onAddWatchedFolder = controller::addWatchedFolder,
+            onUpdatePrefs = controller::updatePrefs,
+            onToggleSidebar = controller::toggleSidebar,
+            onToggleInspector = controller::toggleInspector,
+            onSelectInspectorTab = controller::setInspectorTab,
+            onSetSettingsModal = controller::setSettingsModal,
+            onSetCommandPalette = controller::setCommandPalette,
+            onDismissWizard = controller::dismissFirstRunWizard,
+            onResolveDiff = controller::resolveDiffApproval,
+            onToggleStdioMcp = controller::toggleStdioMcp,
+            onSetLocalApi = controller::setLocalApiEnabled,
+            onSetLanP2p = controller::setLanP2pEnabled
+        )
+    }
+}
