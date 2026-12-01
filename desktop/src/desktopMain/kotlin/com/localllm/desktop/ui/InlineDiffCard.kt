@@ -157,23 +157,23 @@ fun InlineDiffApprovalCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                GButton(
+                DesktopPrimaryButton(
                     onClick = { onResolve(ToolApprovalScope.ALLOW_ONCE) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    GText("${strings.applyDiff} · ${strings.allowOnce}", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    GText("${strings.applyDiff} · ${strings.allowOnce}", fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    GOutlineButton(
+                    DesktopSecondaryButton(
                         onClick = { onResolve(ToolApprovalScope.ALLOW_THIS_CHAT) },
                         modifier = Modifier.weight(1f)
                     ) {
-                        GText(strings.allowChat, fontSize = 11.5.sp, maxLines = 1)
+                        GText(strings.allowChat, fontSize = 11.5.sp, color = GlassTheme.colors.onSurface, maxLines = 1)
                     }
-                    GOutlineButton(
+                    DesktopSecondaryButton(
                         onClick = { onResolve(ToolApprovalScope.REJECT) },
                         modifier = Modifier.weight(1f)
                     ) {

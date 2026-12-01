@@ -28,13 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.model.LlmModel
-import com.localllm.android.ui.glass.GButton
 import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GLinearProgress
-import com.localllm.android.ui.glass.GOutlineButton
 import com.localllm.android.ui.glass.GText
-import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.android.ui.glass.OffconMark
 import com.localllm.desktop.hardware.RecommendedModel
@@ -44,10 +41,8 @@ import com.localllm.shared.core.engine.SharedDownloadProgress
 import com.localllm.shared.ui.OffconFonts
 
 /**
- * 5-minute zero-setup First-Run Wizard:
- *  - Shows locally detected CPU / RAM / GPU (VRAM + Vulkan/CUDA/CPU compat backend)
- *  - Lists auto-discovered Ollama / LM Studio / local GGUF models (zero duplicate downloads)
- *  - Recommends 3 hardware-matched models with one-click resumable SHA-256 download
+ * Clean, restrained first-run model picker: detects hardware & local Ollama/LM Studio GGUFs
+ * and presents 3 hardware-matched downloads with crisp 32dp actions.
  */
 @Composable
 fun FirstRunWizardScreen(
@@ -69,136 +64,99 @@ fun FirstRunWizardScreen(
             modifier = Modifier
                 .widthIn(max = 820.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(14.dp))
                 .background(GlassTheme.colors.surface)
-                .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(20.dp))
+                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.75f), RoundedCornerShape(14.dp))
                 .verticalScroll(rememberScrollState())
-                .padding(28.dp),
+                .padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OffconMark(modifier = Modifier.size(38.dp))
-                    Spacer(modifier = Modifier.width(12.dp))
+                    OffconMark(modifier = Modifier.size(28.dp), markColor = GlassTheme.colors.onSurface)
+                    Spacer(modifier = Modifier.width(10.dp))
                     Column {
-                        GText(strings.wizardTitle, style = GlassTheme.type.titleLarge, color = GlassTheme.colors.onSurface)
-                        GText(strings.wizardSubtitle, style = GlassTheme.type.bodySmall, color = GlassTheme.colors.onSurfaceVariant)
+                        GText(strings.wizardTitle, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
+                        GText(strings.wizardSubtitle, fontSize = 12.5.sp, color = GlassTheme.colors.onSurfaceVariant)
                     }
                 }
-                GTextButton(onClick = onSkip) {
-                    GText(strings.wizardSkip, color = GlassTheme.colors.primary)
+                DesktopSecondaryButton(onClick = onSkip) {
+                    GText(strings.wizardSkip, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
                 }
             }
 
-            // Hardware summary banner
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(GlassTheme.colors.background.copy(alpha = 0.7f))
-                    .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                    .padding(14.dp),
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(GlassTheme.colors.background)
+                    .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    GIcon(GIcons.Memory, contentDescription = null, tint = GlassTheme.colors.primary, modifier = Modifier.size(20.dp))
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        GText(strings.wizardHardwareTitle, style = GlassTheme.type.labelSmall, color = GlassTheme.colors.onSurfaceVariant)
-                        GText(
-                            text = state.hardware.summaryLine,
-                            style = GlassTheme.type.bodyMedium.copy(fontFamily = OffconFonts.mono),
-                            color = GlassTheme.colors.onSurface
-                        )
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GIcon(GIcons.Memory, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
+                    GText(state.hardware.summaryLine, fontSize = 12.5.sp, style = GlassTheme.type.bodySmall.copy(fontFamily = OffconFonts.mono), color = GlassTheme.colors.onSurface)
                 }
-                GText(
-                    text = state.hardware.recommendedBackend.label,
-                    style = GlassTheme.type.labelMedium,
-                    color = Color(0xFF10B981)
-                )
+                DesktopTag(state.hardware.recommendedBackend.label, tint = Color(0xFF10B981), background = Color(0x1F10B981))
             }
 
-            // Existing local models found in Ollama / LM Studio / Local
             if (state.discoveredModels.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GText(strings.wizardDetectedModels, style = GlassTheme.type.labelLarge, color = GlassTheme.colors.onSurface)
-                    state.discoveredModels.take(3).forEach { found ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(GlassTheme.colors.surfaceVariant.copy(alpha = 0.45f))
-                                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                GText(found.model.name, style = GlassTheme.type.bodyMedium, fontWeight = FontWeight.Medium)
-                                GText(
-                                    text = "${found.source} · ${found.model.displaySize}",
-                                    style = GlassTheme.type.labelSmall,
-                                    color = GlassTheme.colors.onSurfaceVariant
-                                )
+                DesktopSectionGroup(title = strings.wizardDetectedModels) {
+                    state.discoveredModels.take(3).forEachIndexed { idx, found ->
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    GText(found.model.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
+                                    DesktopTag(found.source)
+                                    DesktopTag(found.model.quantization, mono = true)
+                                }
+                                GText(found.model.displaySize, fontSize = 11.5.sp, style = GlassTheme.type.labelSmall.copy(fontFamily = OffconFonts.mono), color = GlassTheme.colors.onSurfaceVariant)
                             }
-                            GButton(onClick = { onSelectLocalModel(found.model) }) {
-                                GText(strings.wizardUseModel, style = GlassTheme.type.labelMedium)
+                            DesktopPrimaryButton(onClick = { onSelectLocalModel(found.model) }) {
+                                GText(strings.wizardUseModel, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             }
                         }
+                        if (idx < minOf(2, state.discoveredModels.lastIndex)) DesktopDivider()
                     }
                 }
             }
 
-            // 3 Recommended models
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                GText(strings.wizardRecommendedTitle, style = GlassTheme.type.labelLarge, color = GlassTheme.colors.onSurface)
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                GText(strings.wizardRecommendedTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
+                Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.recommendedModels.forEach { rec ->
                         val progress = state.downloadProgress[rec.model.id]
                         Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(GlassTheme.colors.background.copy(alpha = 0.65f))
-                                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(GlassTheme.colors.background)
+                                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
                                 .padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            GText(rec.fitBadge, style = GlassTheme.type.labelSmall, color = GlassTheme.colors.primary)
-                            GText(rec.model.name, style = GlassTheme.type.titleSmall, color = GlassTheme.colors.onSurface)
-                            GText(
-                                text = rec.model.description,
-                                style = GlassTheme.type.bodySmall,
-                                color = GlassTheme.colors.onSurfaceVariant
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                DesktopTag(rec.fitBadge, mono = true)
+                                FitLevelTag(rec.fitLevel, strings)
+                            }
+                            GText(rec.model.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
+                            GText(rec.model.description, fontSize = 12.sp, lineHeight = 17.sp, color = GlassTheme.colors.onSurfaceVariant)
                             Spacer(modifier = Modifier.weight(1f))
-                            GText(
-                                text = rec.estimatedTps,
-                                style = GlassTheme.type.labelSmall.copy(fontFamily = OffconFonts.mono),
-                                color = GlassTheme.colors.onSurfaceVariant
-                            )
+                            GText(rec.estimatedTps, fontSize = 11.5.sp, style = GlassTheme.type.labelSmall.copy(fontFamily = OffconFonts.mono), color = GlassTheme.colors.onSurfaceVariant)
+                            Spacer(modifier = Modifier.height(4.dp))
                             if (progress != null && progress.status == SharedDownloadProgress.State.DOWNLOADING) {
-                                GLinearProgress(progress = progress.fraction)
-                                GOutlineButton(
-                                    onClick = { onCancelDownload(rec.model.id) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    GText("${strings.cancel} (${(progress.fraction * 100).toInt()}%)", fontSize = 12.sp)
+                                GLinearProgress(progress = progress.fraction, height = 3.dp)
+                                DesktopSecondaryButton(onClick = { onCancelDownload(rec.model.id) }, modifier = Modifier.fillMaxWidth()) {
+                                    GText("${strings.cancel} (${(progress.fraction * 100).toInt()}%)", fontSize = 12.sp, color = GlassTheme.colors.onSurface)
                                 }
                             } else {
-                                GButton(
-                                    onClick = { onDownloadModel(rec) },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    GIcon(GIcons.Download, contentDescription = null, modifier = Modifier.size(15.dp))
+                                DesktopPrimaryButton(onClick = { onDownloadModel(rec) }, modifier = Modifier.fillMaxWidth()) {
+                                    GIcon(GIcons.Download, contentDescription = null, modifier = Modifier.size(13.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    GText(strings.wizardDownload, style = GlassTheme.type.labelMedium)
+                                    GText(strings.wizardDownload, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                                 }
                             }
                         }

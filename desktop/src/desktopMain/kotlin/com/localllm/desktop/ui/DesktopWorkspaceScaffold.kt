@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +37,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.model.ChatAttachment
@@ -46,25 +49,27 @@ import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
-import com.localllm.android.ui.glass.GTextField
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.RecommendedModel
+import com.localllm.desktop.hardware.RemoteGgufEntry
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.mcp.ToolApprovalScope
+import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.desktop.state.InspectorTab
 import java.io.File
 
 /**
- * 3-pane DesktopWorkspaceScaffold (Left 248dp Sidebar | Center 760dp Chat | Right 344dp Inspector)
- * with global keyboard shortcuts (`Ctrl+N`, `Ctrl+B`, `Ctrl+,`, `Ctrl+K`, `Esc`) and first-party
- * GlassTheme modals/dialogs.
+ * 3-pane DesktopWorkspaceScaffold (`248dp` Sidebar | Center Chat or Model Manager | `344dp` Inspector)
+ * with restrained native workstation header bar, top model switcher + eject, and `Ctrl+N/M/B/,/K`, `Esc`.
  */
 @Composable
 fun DesktopWorkspaceScaffold(
     state: DesktopUiState,
     onNewChat: () -> Unit,
+    onNavigate: (DesktopDestination) -> Unit = {},
     onSelectConversation: (String) -> Unit,
     onRenameConversation: (String, String) -> Unit,
     onDeleteConversation: (String) -> Unit,
@@ -76,7 +81,15 @@ fun DesktopWorkspaceScaffold(
     onRegenerate: () -> Unit,
     onForkFrom: (String) -> Unit,
     onSelectModel: (LlmModel) -> Unit,
+    onUnloadModel: () -> Unit = {},
+    onImportGguf: (File) -> Unit = {},
+    onAddModelFolder: (File) -> Unit = {},
+    onRemoveModelFolder: (String) -> Unit = {},
+    onRescanModels: () -> Unit = {},
+    onDeleteLocalModel: (DiscoveredLocalModel) -> Unit = {},
+    onLookupHf: (String) -> Unit = {},
     onDownloadModel: (RecommendedModel) -> Unit,
+    onDownloadRemote: (RemoteGgufEntry) -> Unit = {},
     onCancelDownload: (String) -> Unit,
     onAddWatchedFolder: (File) -> Unit,
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
@@ -89,7 +102,9 @@ fun DesktopWorkspaceScaffold(
     onResolveDiff: (String, ToolApprovalScope) -> Unit,
     onToggleStdioMcp: () -> Unit,
     onSetLocalApi: (Boolean) -> Unit,
-    onSetLanP2p: (Boolean) -> Unit
+    onSetLanP2p: (Boolean) -> Unit,
+    initialSettingsTab: SettingsTab = SettingsTab.APPEARANCE,
+    initialModelTab: ModelManagerTab = ModelManagerTab.INSTALLED
 ) {
     val strings = remember(state.language) { DesktopStrings.of(state.language) }
     var deleteCandidate by remember { mutableStateOf<Conversation?>(null) }
@@ -108,6 +123,10 @@ fun DesktopWorkspaceScaffold(
                     if (event.type == KeyEventType.KeyDown) {
                         when {
                             event.isCtrlPressed && event.key == Key.N -> { onNewChat(); true }
+                            event.isCtrlPressed && event.key == Key.M -> {
+                                onNavigate(if (state.destination == DesktopDestination.MODELS) DesktopDestination.CHAT else DesktopDestination.MODELS)
+                                true
+                            }
                             event.isCtrlPressed && event.key == Key.B -> { onToggleSidebar(); true }
                             event.isCtrlPressed && event.key == Key.K -> { onSetCommandPalette(!state.showCommandPalette); true }
                             event.isCtrlPressed && event.key == Key.Comma -> { onSetSettingsModal(!state.showSettingsModal); true }
@@ -140,46 +159,65 @@ fun DesktopWorkspaceScaffold(
                             state = state,
                             strings = strings,
                             onNewChat = onNewChat,
+                            onNavigate = onNavigate,
                             onSearchChange = onSearchChange,
                             onSelectConversation = onSelectConversation,
-                            onRequestRename = { conv ->
-                                renameCandidate = conv
-                                renameDraft = conv.title
-                            },
+                            onRequestRename = { conv -> renameCandidate = conv; renameDraft = conv.title },
                             onRequestDelete = { conv -> deleteCandidate = conv },
                             onAddWatchedFolder = onAddWatchedFolder,
-                            onOpenSettings = { onSetSettingsModal(true) },
-                            onOpenInspectorModel = { onToggleInspector(InspectorTab.MODEL) }
+                            onOpenSettings = { onSetSettingsModal(true) }
                         )
-                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.4f)))
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
                     }
 
-                    // Center workspace column: slim top bar + chat pane
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
                         DesktopTopHeaderBar(
                             state = state,
                             strings = strings,
                             onToggleSidebar = onToggleSidebar,
+                            onOpenModels = { onNavigate(DesktopDestination.MODELS) },
+                            onUnloadModel = onUnloadModel,
                             onOpenCommandPalette = { onSetCommandPalette(true) },
                             onToggleInspector = { onToggleInspector(null) }
                         )
-                        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GlassTheme.colors.outline.copy(alpha = 0.35f)))
-                        DesktopChatPane(
-                            state = state,
-                            strings = strings,
-                            onSend = onSendMessage,
-                            onStop = onStopGeneration,
-                            onAttachFile = onAttachFile,
-                            onRemoveAttachment = onRemoveAttachment,
-                            onRegenerate = onRegenerate,
-                            onForkFrom = onForkFrom,
-                            onEditMessage = {},
-                            modifier = Modifier.weight(1f)
-                        )
+                        DesktopDivider()
+
+                        when (state.destination) {
+                            DesktopDestination.CHAT -> DesktopChatPane(
+                                state = state,
+                                strings = strings,
+                                onSend = onSendMessage,
+                                onStop = onStopGeneration,
+                                onAttachFile = onAttachFile,
+                                onRemoveAttachment = onRemoveAttachment,
+                                onRegenerate = onRegenerate,
+                                onForkFrom = onForkFrom,
+                                onEditMessage = {},
+                                onOpenModels = { onNavigate(DesktopDestination.MODELS) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            DesktopDestination.MODELS -> DesktopModelManagerView(
+                                state = state,
+                                strings = strings,
+                                onLoadModel = onSelectModel,
+                                onUnloadModel = onUnloadModel,
+                                onImportGguf = onImportGguf,
+                                onAddModelFolder = onAddModelFolder,
+                                onRemoveModelFolder = onRemoveModelFolder,
+                                onRescan = onRescanModels,
+                                onDeleteLocalModel = onDeleteLocalModel,
+                                onLookupHf = onLookupHf,
+                                onDownloadCatalog = onDownloadModel,
+                                onDownloadRemote = onDownloadRemote,
+                                onCancelDownload = onCancelDownload,
+                                initialTab = initialModelTab,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                     }
 
-                    if (state.inspectorOpen) {
-                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.4f)))
+                    if (state.inspectorOpen && state.destination == DesktopDestination.CHAT) {
+                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
                         DesktopInspectorPane(
                             state = state,
                             strings = strings,
@@ -217,7 +255,8 @@ fun DesktopWorkspaceScaffold(
                     onUpdatePrefs = onUpdatePrefs,
                     onToggleStdioMcp = onToggleStdioMcp,
                     onSetLocalApi = onSetLocalApi,
-                    onSetLanP2p = onSetLanP2p
+                    onSetLanP2p = onSetLanP2p,
+                    initialTab = initialSettingsTab
                 )
             }
 
@@ -227,18 +266,11 @@ fun DesktopWorkspaceScaffold(
                     title = { GText(strings.deleteChatTitle, style = GlassTheme.type.titleSmall) },
                     text = { GText(strings.deleteChatBody, style = GlassTheme.type.bodySmall, color = GlassTheme.colors.onSurfaceVariant) },
                     confirmButton = {
-                        GTextButton(onClick = {
-                            onDeleteConversation(target.id)
-                            deleteCandidate = null
-                        }) {
+                        GTextButton(onClick = { onDeleteConversation(target.id); deleteCandidate = null }) {
                             GText(strings.delete, color = GlassTheme.colors.error)
                         }
                     },
-                    dismissButton = {
-                        GTextButton(onClick = { deleteCandidate = null }) {
-                            GText(strings.cancel)
-                        }
-                    }
+                    dismissButton = { GTextButton(onClick = { deleteCandidate = null }) { GText(strings.cancel) } }
                 )
             }
 
@@ -247,89 +279,16 @@ fun DesktopWorkspaceScaffold(
                     onDismissRequest = { renameCandidate = null },
                     title = { GText(strings.renameChatTitle, style = GlassTheme.type.titleSmall) },
                     text = {
-                        GTextField(
-                            value = renameDraft,
-                            onValueChange = { renameDraft = it },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        DesktopInputField(value = renameDraft, onValueChange = { renameDraft = it }, modifier = Modifier.fillMaxWidth())
                     },
                     confirmButton = {
-                        GTextButton(onClick = {
-                            onRenameConversation(target.id, renameDraft)
-                            renameCandidate = null
-                        }) {
+                        GTextButton(onClick = { onRenameConversation(target.id, renameDraft); renameCandidate = null }) {
                             GText(strings.confirm, color = GlassTheme.colors.primary)
                         }
                     },
-                    dismissButton = {
-                        GTextButton(onClick = { renameCandidate = null }) {
-                            GText(strings.cancel)
-                        }
-                    }
+                    dismissButton = { GTextButton(onClick = { renameCandidate = null }) { GText(strings.cancel) } }
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DesktopTopHeaderBar(
-    state: DesktopUiState,
-    strings: DesktopStrings.Strings,
-    onToggleSidebar: () -> Unit,
-    onOpenCommandPalette: () -> Unit,
-    onToggleInspector: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .background(GlassTheme.colors.background)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeaderChipButton(label = strings.sidebarLabel, active = state.sidebarVisible, onClick = onToggleSidebar)
-            val title = state.conversations.firstOrNull { it.id == state.activeConversationId }?.title ?: strings.appTitle
-            GText(text = title, style = GlassTheme.type.titleSmall, color = GlassTheme.colors.onBackground)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            HeaderChipButton(label = "${strings.commandPalette}  Ctrl+K", onClick = onOpenCommandPalette)
-            HeaderChipButton(
-                label = strings.inspectorLabel,
-                active = state.inspectorOpen,
-                onClick = onToggleInspector
-            )
-        }
-    }
-}
-
-@Composable
-private fun HeaderChipButton(label: String, active: Boolean = false, onClick: () -> Unit) {
-    val interaction = remember { MutableInteractionSource() }
-    val hovered by interaction.collectIsHoveredAsState()
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(
-                when {
-                    active -> GlassTheme.colors.primary.copy(alpha = 0.16f)
-                    hovered -> GlassTheme.colors.surfaceVariant
-                    else -> GlassTheme.colors.surface
-                }
-            )
-            .border(1.dp, if (active) GlassTheme.colors.primary.copy(alpha = 0.45f) else GlassTheme.colors.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-            .hoverable(interaction)
-            .pointerHoverIcon(PointerIcon.Hand)
-            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp)
-    ) {
-        GText(
-            text = label,
-            fontSize = 11.5.sp,
-            color = if (active) GlassTheme.colors.primary else GlassTheme.colors.onSurfaceVariant
-        )
     }
 }

@@ -174,39 +174,21 @@ internal fun DesktopComposer(
                 )
             }
 
-            val actionInteraction = remember { MutableInteractionSource() }
-            val actionHover by actionInteraction.collectIsHoveredAsState()
             val canSend = draft.isNotBlank()
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(
-                        when {
-                            isGenerating -> GlassTheme.colors.error
-                            canSend && actionHover -> GlassTheme.colors.primary.copy(alpha = 0.9f)
-                            canSend -> GlassTheme.colors.primary
-                            else -> GlassTheme.colors.surfaceVariant
-                        }
-                    )
-                    .hoverable(actionInteraction)
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(interactionSource = actionInteraction, indication = null) {
-                        if (isGenerating) onStop() else if (canSend) onSend()
-                    }
-                    .padding(horizontal = 14.dp, vertical = 7.dp),
-                verticalAlignment = Alignment.CenterVertically
+            DesktopPrimaryButton(
+                onClick = { if (isGenerating) onStop() else if (canSend) onSend() },
+                enabled = isGenerating || canSend,
+                danger = isGenerating
             ) {
                 GIcon(
                     imageVector = if (isGenerating) GIcons.Stop else GIcons.Send,
                     contentDescription = null,
-                    tint = if (isGenerating || canSend) GlassTheme.colors.onPrimary else GlassTheme.colors.onSurfaceVariant,
-                    modifier = Modifier.size(14.dp)
+                    modifier = Modifier.size(13.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 GText(
                     text = if (isGenerating) strings.stop else strings.send,
-                    style = GlassTheme.type.labelMedium,
-                    color = if (isGenerating || canSend) GlassTheme.colors.onPrimary else GlassTheme.colors.onSurfaceVariant
+                    fontSize = 12.sp
                 )
             }
         }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -29,7 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
@@ -37,34 +36,35 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.model.Conversation
-import com.localllm.android.ui.glass.GButton
 import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.android.ui.glass.OffconMark
 import com.localllm.desktop.i18n.DesktopStrings
+import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopUiState
 import java.io.File
 
 /**
- * 248dp collapsible left sidebar.
- * Strictly holds only: New Chat + search, persistent conversation rows (38dp with hover rename/delete),
- * Local RAG watched folder summary, and bottom Model/VRAM status pill + Settings trigger.
- * Never exposes engine/port/binary/GPU/MCP/sampling sliders here.
+ * 248dp restrained left sidebar:
+ *  - Brand + New Chat (`Ctrl+N`) + Models nav (`Ctrl+M`) + search
+ *  - Persistent conversation list (36dp rows, hover rename/delete)
+ *  - Local RAG watched folders summary
+ *  - Bottom active model/VRAM status row + Settings (`Ctrl+,`)
  */
 @Composable
 fun DesktopSidebar(
     state: DesktopUiState,
     strings: DesktopStrings.Strings,
     onNewChat: () -> Unit,
+    onNavigate: (DesktopDestination) -> Unit,
     onSearchChange: (String) -> Unit,
     onSelectConversation: (String) -> Unit,
     onRequestRename: (Conversation) -> Unit,
     onRequestDelete: (Conversation) -> Unit,
     onAddWatchedFolder: (File) -> Unit,
-    onOpenSettings: () -> Unit,
-    onOpenInspectorModel: () -> Unit
+    onOpenSettings: () -> Unit
 ) {
     val filtered = remember(state.conversations, state.searchQuery) {
         val q = state.searchQuery.trim()
@@ -79,88 +79,54 @@ fun DesktopSidebar(
             .background(GlassTheme.colors.surface)
             .padding(12.dp)
     ) {
-        // Brand + New Chat (Ctrl+N)
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OffconMark(modifier = Modifier.size(24.dp))
+                OffconMark(modifier = Modifier.size(20.dp), markColor = GlassTheme.colors.onSurface)
                 Spacer(modifier = Modifier.width(8.dp))
-                GText(
-                    text = strings.appTitle,
-                    style = GlassTheme.type.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = GlassTheme.colors.onSurface
-                )
+                GText(strings.appTitle, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
             }
-            GText(
-                text = "Ctrl+B",
-                style = GlassTheme.type.labelSmall,
-                color = GlassTheme.colors.onSurfaceVariant
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        val newChatInteraction = remember { MutableInteractionSource() }
-        val newChatHover by newChatInteraction.collectIsHoveredAsState()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(GlassTheme.colors.primary.copy(alpha = if (newChatHover) 0.9f else 1f))
-                .hoverable(newChatInteraction)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(interactionSource = newChatInteraction, indication = null, onClick = onNewChat)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GIcon(GIcons.Add, contentDescription = null, tint = GlassTheme.colors.onPrimary, modifier = Modifier.size(15.dp))
-            Spacer(modifier = Modifier.width(6.dp))
-            GText(strings.newChat, style = GlassTheme.type.labelMedium, color = GlassTheme.colors.onPrimary)
-            Spacer(modifier = Modifier.weight(1f))
-            GText("Ctrl+N", fontSize = 10.sp, color = GlassTheme.colors.onPrimary.copy(alpha = 0.78f))
+            GText("Ctrl+B", fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
-        // Compact search input
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(GlassTheme.colors.surfaceVariant.copy(alpha = 0.65f))
-                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GIcon(GIcons.Search, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(14.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            Box(modifier = Modifier.weight(1f)) {
-                if (state.searchQuery.isEmpty()) {
-                    GText(strings.searchChats, style = GlassTheme.type.bodySmall, color = GlassTheme.colors.onSurfaceVariant)
-                }
-                BasicTextField(
-                    value = state.searchQuery,
-                    onValueChange = onSearchChange,
-                    singleLine = true,
-                    textStyle = GlassTheme.type.bodySmall.copy(color = GlassTheme.colors.onSurface),
-                    cursorBrush = SolidColor(GlassTheme.colors.primary),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+        DesktopPrimaryButton(onClick = onNewChat, modifier = Modifier.fillMaxWidth()) {
+            GIcon(GIcons.Add, contentDescription = null, modifier = Modifier.size(14.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            GText(strings.newChat, fontSize = 12.5.sp, fontWeight = FontWeight.Medium)
+            Spacer(modifier = Modifier.weight(1f))
+            GText("Ctrl+N", fontSize = 10.sp)
         }
+
+        Spacer(modifier = Modifier.height(8.dp))
+        SidebarNavButton(
+            label = strings.navModels,
+            shortcut = "${state.discoveredModels.size}",
+            icon = GIcons.Layers,
+            selected = state.destination == DesktopDestination.MODELS,
+            onClick = { onNavigate(DesktopDestination.MODELS) }
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+        DesktopInputField(
+            value = state.searchQuery,
+            onValueChange = onSearchChange,
+            placeholder = strings.searchChats,
+            modifier = Modifier.fillMaxWidth()
+        )
 
         Spacer(modifier = Modifier.height(12.dp))
         GText(
             text = strings.conversations,
-            style = GlassTheme.type.labelSmall,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
             color = GlassTheme.colors.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
         )
 
-        // Persistent multi-conversation list (38dp rows with hover rename/delete)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -168,7 +134,7 @@ fun DesktopSidebar(
             items(filtered, key = { it.id }) { conv ->
                 ConversationSidebarRow(
                     conversation = conv,
-                    selected = conv.id == state.activeConversationId,
+                    selected = state.destination == DesktopDestination.CHAT && conv.id == state.activeConversationId,
                     onClick = { onSelectConversation(conv.id) },
                     onRename = { onRequestRename(conv) },
                     onDelete = { onRequestDelete(conv) }
@@ -176,41 +142,38 @@ fun DesktopSidebar(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GlassTheme.colors.outline.copy(alpha = 0.35f)))
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        DesktopDivider()
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Local RAG Workspace folders section
+        // Local RAG Folders
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            GText(strings.ragWorkspace, style = GlassTheme.type.labelSmall, color = GlassTheme.colors.onSurfaceVariant)
+            GText(strings.ragWorkspace, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurfaceVariant)
             val addInteraction = remember { MutableInteractionSource() }
             val addHover by addInteraction.collectIsHoveredAsState()
-            Row(
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(RoundedCornerShape(5.dp))
                     .background(if (addHover) GlassTheme.colors.surfaceVariant else Color.Transparent)
                     .hoverable(addInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = addInteraction, indication = null) {
                         NativeFilePicker.pickFile(strings.addFolder, directoriesOnly = true)?.let(onAddWatchedFolder)
                     }
-                    .padding(horizontal = 6.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
-                GIcon(GIcons.Add, contentDescription = strings.addFolder, tint = GlassTheme.colors.primary, modifier = Modifier.size(13.dp))
-                Spacer(modifier = Modifier.width(3.dp))
-                GText(strings.addFolder, fontSize = 11.sp, color = GlassTheme.colors.primary)
+                GText("+ ${strings.addFolder}", fontSize = 11.sp, color = GlassTheme.colors.onSurface)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
         if (state.watchedFolders.isEmpty()) {
             GText(
                 text = strings.noFoldersWatched,
-                style = GlassTheme.type.labelSmall,
+                fontSize = 11.5.sp,
                 color = GlassTheme.colors.onSurfaceVariant.copy(alpha = 0.75f),
                 modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
             )
@@ -220,64 +183,54 @@ fun DesktopSidebar(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GIcon(GIcons.Description, contentDescription = null, tint = GlassTheme.colors.primary, modifier = Modifier.size(13.dp))
+                    GIcon(GIcons.Description, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(13.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        GText(
-                            text = File(folder.path).name.ifBlank { folder.path },
-                            style = GlassTheme.type.labelSmall,
-                            color = GlassTheme.colors.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        GText(
-                            text = strings.filesIndexed(folder.fileCount, folder.chunkCount),
-                            fontSize = 10.sp,
-                            color = GlassTheme.colors.onSurfaceVariant
-                        )
+                        GText(File(folder.path).name.ifBlank { folder.path }, fontSize = 11.5.sp, color = GlassTheme.colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        GText(strings.filesIndexed(folder.fileCount, folder.chunkCount), fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
-        Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GlassTheme.colors.outline.copy(alpha = 0.35f)))
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        DesktopDivider()
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Bottom: Current model / VRAM status pill + Settings button (Ctrl+,)
-        val pillInteraction = remember { MutableInteractionSource() }
-        val pillHovered by pillInteraction.collectIsHoveredAsState()
+        // Bottom active model / hardware readout (clicks to Model Manager)
+        val modelInteraction = remember { MutableInteractionSource() }
+        val modelHover by modelInteraction.collectIsHoveredAsState()
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (pillHovered) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f))
-                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                .hoverable(pillInteraction)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f))
+                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                .hoverable(modelInteraction)
                 .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(interactionSource = pillInteraction, indication = null, onClick = onOpenInspectorModel)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .clickable(interactionSource = modelInteraction, indication = null) { onNavigate(DesktopDestination.MODELS) }
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(8.dp)
+                    .size(7.dp)
                     .clip(CircleShape)
-                    .background(if (state.activeModel != null) Color(0xFF10B981) else GlassTheme.colors.onSurfaceVariant)
+                    .background(if (state.isModelLoaded) Color(0xFF10B981) else if (state.activeModel != null) Color(0xFFF59E0B) else GlassTheme.colors.onSurfaceVariant)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 GText(
                     text = state.activeModel?.name ?: strings.noModelLoaded,
-                    style = GlassTheme.type.labelMedium,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
                     color = GlassTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 GText(
-                    text = if (state.hardware.vramGb > 0) "${state.hardware.gpuName} · ${state.hardware.vramGb}GB VRAM"
-                    else "${state.hardware.cpuCores}C CPU · ${state.hardware.totalRamGb}GB RAM",
-                    fontSize = 10.sp,
+                    text = state.hardware.summaryLine,
+                    fontSize = 10.5.sp,
                     color = GlassTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -285,26 +238,44 @@ fun DesktopSidebar(
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        val settingsInteraction = remember { MutableInteractionSource() }
-        val settingsHovered by settingsInteraction.collectIsHoveredAsState()
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(if (settingsHovered) GlassTheme.colors.surfaceVariant else Color.Transparent)
-                .hoverable(settingsInteraction)
-                .pointerHoverIcon(PointerIcon.Hand)
-                .clickable(interactionSource = settingsInteraction, indication = null, onClick = onOpenSettings)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            GIcon(GIcons.Settings, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.width(8.dp))
-            GText(strings.settings, style = GlassTheme.type.labelMedium, color = GlassTheme.colors.onSurface)
-            Spacer(modifier = Modifier.weight(1f))
-            GText("Ctrl+,", fontSize = 10.sp, color = GlassTheme.colors.onSurfaceVariant)
-        }
+        Spacer(modifier = Modifier.height(6.dp))
+        SidebarNavButton(
+            label = strings.settings,
+            shortcut = "Ctrl+,",
+            icon = GIcons.Settings,
+            selected = state.showSettingsModal,
+            onClick = onOpenSettings
+        )
+    }
+}
+
+@Composable
+private fun SidebarNavButton(label: String, shortcut: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(34.dp)
+            .clip(RoundedCornerShape(7.dp))
+            .background(
+                when {
+                    selected -> GlassTheme.colors.surfaceVariant
+                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
+                    else -> Color.Transparent
+                }
+            )
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GIcon(icon, contentDescription = null, tint = if (selected) GlassTheme.colors.onSurface else GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        GText(label, fontSize = 12.5.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = GlassTheme.colors.onSurface)
+        Spacer(modifier = Modifier.weight(1f))
+        GText(shortcut, fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
     }
 }
 
@@ -321,55 +292,52 @@ private fun ConversationSidebarRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(38.dp)
-            .clip(RoundedCornerShape(9.dp))
+            .height(36.dp)
+            .clip(RoundedCornerShape(7.dp))
             .background(
                 when {
-                    selected -> GlassTheme.colors.primary.copy(alpha = 0.16f)
-                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.7f)
+                    selected -> GlassTheme.colors.surfaceVariant
+                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
                     else -> Color.Transparent
                 }
             )
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         GText(
             text = conversation.title.ifBlank { "Untitled" },
-            style = GlassTheme.type.bodySmall,
-            color = if (selected) GlassTheme.colors.primary else GlassTheme.colors.onSurface,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) GlassTheme.colors.onSurface else GlassTheme.colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
         if (hovered || selected) {
-            SmallHoverIcon(GIcons.Edit, onClick = onRename)
+            SmallRowIcon(GIcons.Edit, onClick = onRename)
             Spacer(modifier = Modifier.width(2.dp))
-            SmallHoverIcon(GIcons.Delete, tint = GlassTheme.colors.error, onClick = onDelete)
+            SmallRowIcon(GIcons.Delete, tint = GlassTheme.colors.error, onClick = onDelete)
         }
     }
 }
 
 @Composable
-private fun SmallHoverIcon(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    tint: Color = GlassTheme.colors.onSurfaceVariant,
-    onClick: () -> Unit
-) {
+private fun SmallRowIcon(icon: ImageVector, tint: Color = GlassTheme.colors.onSurfaceVariant, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = Modifier
-            .size(24.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (hovered) GlassTheme.colors.surface else Color.Transparent)
+            .size(22.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(if (hovered) GlassTheme.colors.background else Color.Transparent)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        GIcon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(13.dp))
+        GIcon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
     }
 }

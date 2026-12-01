@@ -67,6 +67,7 @@ fun DesktopChatPane(
     onRegenerate: () -> Unit,
     onForkFrom: (String) -> Unit,
     onEditMessage: (String) -> Unit,
+    onOpenModels: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var draft by remember { mutableStateOf("") }
@@ -98,6 +99,7 @@ fun DesktopChatPane(
                     state = state,
                     strings = strings,
                     onPickPrompt = { prompt -> onSend(prompt) },
+                    onOpenModels = onOpenModels,
                     modifier = Modifier.widthIn(max = 760.dp).fillMaxSize()
                 )
             } else {
@@ -177,9 +179,9 @@ private fun DesktopMessageRow(
             Column(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(GlassTheme.colors.primary.copy(alpha = 0.14f))
-                    .border(1.dp, GlassTheme.colors.primary.copy(alpha = 0.30f), RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f))
+                    .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 message.attachment?.let { att ->
@@ -190,15 +192,11 @@ private fun DesktopMessageRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(140.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                         )
                         Spacer(modifier = Modifier.height(8.dp))
                     } else {
-                        GText(
-                            text = "📎 ${att.fileName}",
-                            style = GlassTheme.type.labelSmall,
-                            color = GlassTheme.colors.primary
-                        )
+                        DesktopTag(att.fileName, mono = true)
                         Spacer(modifier = Modifier.height(4.dp))
                     }
                 }
