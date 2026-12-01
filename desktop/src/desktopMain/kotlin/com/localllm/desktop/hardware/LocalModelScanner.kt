@@ -3,27 +3,32 @@ package com.localllm.desktop.hardware
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.ModelRuntimeType
 import com.localllm.android.model.PromptTemplateType
-import com.localllm.android.model.ToolCallTemplate
 import com.localllm.android.model.ToolCallTemplates
 import com.localllm.shared.core.engine.SharedModelFileValidator
+import org.json.JSONObject
 import java.io.File
+import java.nio.charset.StandardCharsets
 
 data class DiscoveredLocalModel(
     val source: String,
     val file: File,
-    val model: LlmModel
+    val model: LlmModel,
+    val managedByOffcon: Boolean = false
 )
 
 /**
- * Scans existing Ollama, LM Studio, OffconAI, and user-configured directories for valid GGUF files
- * so users never have to re-download models already on disk.
+ * Scans OffconAI, LM Studio, Ollama (resolving real model tags from manifests), and custom folders
+ * for valid GGUF files so users never need to duplicate downloads or type raw paths.
  */
 object LocalModelScanner {
 
+    fun offconModelsDir(userHome: File = File(System.getProperty("user.home", "."))): File =
+        File(userHome, ".local/share/OffconAI/models")
+
     fun defaultScanRoots(userHome: File = File(System.getProperty("user.home", "."))): List<Pair<String, File>> = listOf(
-        "OffconAI" to File(userHome, ".local/share/OffconAI/models"),
+        "OffconAI" to offconModelsDir(userHome),
         "LM Studio" to File(userHome, ".lmstudio/models"),
-        "LM Studio Cache" to File(userHome, ".cache/lm-studio/models"),
+        "LM Studio" to File(userHome, ".cache/lm-studio/models"),
         "Ollama" to File(userHome, ".ollama/models/blobs")
     )
 
@@ -31,9 +36,11 @@ object LocalModelScanner {
         extraDirectories: List<File> = emptyList(),
         userHome: File = File(System.getProperty("user.home", "."))
     ): List<DiscoveredLocalModel> {
-        val roots = defaultScanRoots(userHome) + extraDirectories.map { "Local" to it }
+        val ollamaLabels = readOllamaManifestNames(File(userHome, ".ollama/models/manifests"))
+        val roots = defaultScanRoots(userHome) + extraDirectories.map { "Folder" to it }
         val seenPaths = LinkedHashSet<String>()
         val results = mutableListOf<DiscoveredLocalModel>()
+        val offconRoot = runCatching { offconModelsDir(userHome).canonicalPath }.getOrDefault("")
 
         for ((source, dir) in roots) {
             if (!dir.isDirectory) continue
@@ -53,19 +60,53 @@ object LocalModelScanner {
                     val canonical = runCatching { file.canonicalPath }.getOrDefault(file.absolutePath)
                     if (!seenPaths.add(canonical)) return@forEach
                     if (!SharedModelFileValidator.isValidGgufFile(file)) return@forEach
+                    val ollamaName = if (isOllamaBlobs) ollamaLabels[file.name] else null
+                    val managed = offconRoot.isNotEmpty() && canonical.startsWith(offconRoot)
                     results += DiscoveredLocalModel(
                         source = source,
                         file = file,
-                        model = toLlmModel(source, file)
+                        model = toLlmModel(source, file, ollamaName),
+                        managedByOffcon = managed
                     )
                 }
         }
-        return results.sortedByDescending { it.file.length() }
+        return results.sortedWith(compareByDescending<DiscoveredLocalModel> { it.managedByOffcon }.thenByDescending { it.file.length() })
     }
 
-    private fun toLlmModel(source: String, file: File): LlmModel {
+    /**
+     * Maps Ollama blob filenames (`sha256-<hex>`) to their human-readable `name:tag`
+     * by inspecting `~/.ollama/models/manifests/`.
+     */
+    internal fun readOllamaManifestNames(manifestsRoot: File): Map<String, String> {
+        if (!manifestsRoot.isDirectory) return emptyMap()
+        val map = mutableMapOf<String, String>()
+        manifestsRoot.walkTopDown()
+            .maxDepth(5)
+            .filter { it.isFile && it.length() in 1L..256_000L }
+            .forEach { manifest ->
+                runCatching {
+                    val json = JSONObject(manifest.readText(StandardCharsets.UTF_8))
+                    val layers = json.optJSONArray("layers") ?: return@forEach
+                    val modelName = manifest.parentFile?.name ?: return@forEach
+                    val tag = manifest.name
+                    for (i in 0 until layers.length()) {
+                        val layer = layers.optJSONObject(i) ?: continue
+                        val media = layer.optString("mediaType")
+                        if (media.contains("model", ignoreCase = true)) {
+                            val digest = layer.optString("digest").replace(':', '-')
+                            if (digest.startsWith("sha256-")) {
+                                map[digest] = "$modelName:$tag"
+                            }
+                        }
+                    }
+                }
+            }
+        return map
+    }
+
+    private fun toLlmModel(source: String, file: File, ollamaName: String?): LlmModel {
         val baseName = file.name.removeSuffix(".gguf")
-        val display = if (source == "Ollama") "Ollama ${baseName.take(18)}" else baseName
+        val display = ollamaName ?: if (source == "Ollama") "Ollama ${baseName.take(16)}" else baseName
         val siblingMmproj = file.parentFile?.listFiles()?.firstOrNull {
             it.isFile && it.name.lowercase().contains("mmproj") && it.name.lowercase().endsWith(".gguf")
         }
@@ -78,6 +119,7 @@ object LocalModelScanner {
             "phi" in lower -> PromptTemplateType.PHI
             else -> PromptTemplateType.CHATML
         }
+        val quant = HuggingFaceModelResolver.detectQuantization(file.name)
         return LlmModel(
             id = "local-${file.absolutePath.hashCode().toUInt().toString(16)}",
             name = display,
@@ -94,6 +136,7 @@ object LocalModelScanner {
             isVisionDownloaded = siblingMmproj != null,
             localFilePath = file.absolutePath,
             localMmprojPath = siblingMmproj?.absolutePath,
+            quantization = quant,
             description = "$source · ${file.parentFile?.name.orEmpty()}"
         )
     }
