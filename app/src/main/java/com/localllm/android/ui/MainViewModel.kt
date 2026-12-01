@@ -34,13 +34,13 @@ import com.localllm.android.model.LlmModel
 import com.localllm.android.model.ModelRuntimeType
 import com.localllm.android.model.ToolCallTemplate
 import com.localllm.android.ui.controllers.ApiServerController
+import com.localllm.android.ui.controllers.AppUpdateController
 import com.localllm.android.ui.controllers.ChatTurnRunner
 import com.localllm.android.ui.controllers.ConversationController
 import com.localllm.android.ui.controllers.McpSessionController
 import com.localllm.android.ui.controllers.ModelPortfolioController
 import com.localllm.android.ui.controllers.VoiceSessionController
 import com.localllm.android.update.AppUpdateInfo
-import com.localllm.android.update.UpdateChecker
 import com.localllm.android.voice.TtsEngineMode
 import com.localllm.android.voice.VoiceAudioDecision
 import com.localllm.android.voice.VoiceManager
@@ -92,10 +92,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _memoryGuardState = MutableStateFlow(currentMemoryGuardUiState())
     val memoryGuardState: StateFlow<MemoryGuardUiState> = _memoryGuardState.asStateFlow()
 
-    // ---- App update banner ----
+    // ---- App update banner (opt-in) ----
     private val updatePrefs = application.getSharedPreferences("app_updates", Context.MODE_PRIVATE)
-    private val _appUpdate = MutableStateFlow<AppUpdateInfo?>(null)
-    val appUpdate: StateFlow<AppUpdateInfo?> = _appUpdate.asStateFlow()
+    private val updateController = AppUpdateController(
+        scope = viewModelScope,
+        settingsStore = settingsStore,
+        updatePrefs = updatePrefs,
+        currentSettings = { _settings.value },
+        resolveString = { resId, args -> strings.get(resId, *args) }
+    )
+    val appUpdate: StateFlow<AppUpdateInfo?> get() = updateController.appUpdate
+    val isCheckingUpdate: StateFlow<Boolean> get() = updateController.isChecking
+    val updateCheckStatus: StateFlow<String?> get() = updateController.statusMessage
 
     // ---- Domain controllers ----
     private var mcpRef: McpSessionController? = null
@@ -190,7 +198,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         modelController.restoreInitialModel()
         conversationController.initialize()
-        checkForAppUpdate()
+        updateController.checkForUpdate(force = false)
 
         memoryGuard?.let { guard ->
             if (guard.isEnabled() && !_settings.value.ignoreMemoryLimits && guard.level() > 0) {
@@ -260,20 +268,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun isLlamaGpuOffloadAvailable(): Boolean = llmEngine.isLlamaGpuOffloadAvailable()
 
-    fun dismissAppUpdate() {
-        _appUpdate.value?.let { update ->
-            updatePrefs.edit().putString(DISMISSED_UPDATE_KEY, update.latestVersion).apply()
-        }
-        _appUpdate.value = null
-    }
+    fun dismissAppUpdate() = updateController.dismissAppUpdate()
 
-    private fun checkForAppUpdate() {
-        viewModelScope.launch {
-            val update = runCatching { UpdateChecker().latestRelease() }.getOrNull() ?: return@launch
-            if (update.latestVersion == updatePrefs.getString(DISMISSED_UPDATE_KEY, null)) return@launch
-            _appUpdate.value = update
-        }
-    }
+    fun checkForAppUpdateNow() = updateController.checkForUpdate(force = true)
 
     // ---- Conversation & RAG actions ----
     fun createNewConversation() = conversationController.createNewConversation()
@@ -352,6 +349,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val previous = _settings.value
         _settings.value = newSettings
         settingsStore.saveSettings(newSettings, previous)
+
+        if (previous.autoCheckUpdates != newSettings.autoCheckUpdates) {
+            updateController.onAutoCheckChanged(newSettings.autoCheckUpdates)
+        }
 
         if (previous.toolCallsEnabled != newSettings.toolCallsEnabled ||
             previous.isMcpEnabled != newSettings.isMcpEnabled
@@ -492,9 +493,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         voiceController.release()
         modelController.cancelActiveLoad()
         apiController.detach()
-    }
-
-    private companion object {
-        const val DISMISSED_UPDATE_KEY = "dismissed_update_version"
     }
 }

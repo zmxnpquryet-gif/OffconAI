@@ -56,6 +56,8 @@ fun SettingsScreen(
     val documentStats by viewModel.documentStats.collectAsStateWithLifecycle()
     val documentLibrary by viewModel.documentLibrary.collectAsStateWithLifecycle()
     val documentChunksByDocId by viewModel.documentChunksByDocId.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
+    val updateCheckStatus by viewModel.updateCheckStatus.collectAsStateWithLifecycle()
 
     var showClearDialog by remember { mutableStateOf(false) }
     var showMemoryLog by remember { mutableStateOf(false) }
@@ -165,6 +167,16 @@ fun SettingsScreen(
                     onSetApiExternalAccess = viewModel::setApiServerExternalAccess,
                     onOpenApiScreen = { viewModel.navigateTo(AppScreen.API_MODE) },
                     onShowClearChatsDialog = { showClearDialog = true }
+                )
+
+                AppUpdatesSettingsSection(
+                    settings = settings,
+                    isCheckingUpdate = isCheckingUpdate,
+                    updateCheckStatus = updateCheckStatus,
+                    onToggleAutoCheck = { enabled ->
+                        viewModel.updateSettings(settings.copy(autoCheckUpdates = enabled))
+                    },
+                    onCheckNow = viewModel::checkForAppUpdateNow
                 )
 
                 Spacer(modifier = Modifier.height(24.dp))

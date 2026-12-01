@@ -702,4 +702,14 @@
     <string name="settings_theme_swatch_desc">%1$s theme</string>
     <string name="drawer_recent_chats">Recent chats</string>
     <string name="drawer_tools">Tools</string>
+
+    <!-- App updates (opt-in, offline-first) -->
+    <string name="settings_updates_section">App Updates</string>
+    <string name="settings_auto_update_title">Automatic update checks</string>
+    <string name="settings_auto_update_warning">Off by default. When enabled, the app queries api.github.com for the latest release on startup, sending your IP address and current app version to GitHub.</string>
+    <string name="settings_check_updates_now">Check for updates now</string>
+    <string name="settings_check_updates_checking">Checking for updates…</string>
+    <string name="settings_check_updates_up_to_date">Up to date (%1$s)</string>
+    <string name="settings_check_updates_available">Update available: %1$s</string>
+    <string name="settings_check_updates_failed">Could not check for updates (offline or unreachable).</string>
 </resources>

@@ -56,7 +56,8 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
         toolCallsEnabled = prefs.getBoolean("tool_calls_enabled", true),
         builtInSystemPromptEnabled = prefs.getBoolean("built_in_system_prompt_enabled", true),
         mcpServerUrl = prefs.getString("mcp_server_url", "") ?: "",
-        isMcpEnabled = prefs.getBoolean("is_mcp_enabled", false)
+        isMcpEnabled = prefs.getBoolean("is_mcp_enabled", false),
+        autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, false)
     )
 
     fun saveSettings(newSettings: GenerationSettings, previous: GenerationSettings) {
@@ -84,6 +85,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             putString("hf_source", newSettings.hfSource)
             putString("mcp_server_url", newSettings.mcpServerUrl)
             putBoolean("is_mcp_enabled", newSettings.isMcpEnabled)
+            putBoolean(KEY_AUTO_CHECK_UPDATES, newSettings.autoCheckUpdates)
             if (!previous.enableGpuAcceleration && newSettings.enableGpuAcceleration) {
                 putBoolean(LlmEngine.KEY_LITERT_GPU_UNAVAILABLE, false)
             }
@@ -117,6 +119,12 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
 
     fun getLastMcpHost(): String? = prefs.getString("mcp_last_host", null)
 
+    fun getLastUpdateCheckMs(): Long = prefs.getLong(KEY_LAST_UPDATE_CHECK_MS, 0L)
+
+    fun setLastUpdateCheckMs(timestampMs: Long) {
+        prefs.edit().putLong(KEY_LAST_UPDATE_CHECK_MS, timestampMs).apply()
+    }
+
     fun getToolTemplateOverride(modelId: String): String? =
         prefs.getString(toolTemplatePrefKey(modelId), null)
             ?: prefs.getString(DEFAULT_TOOL_TEMPLATE_KEY, null)
@@ -145,6 +153,8 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
 
     companion object {
         const val PREFS_NAME = "app_settings_prefs"
+        const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+        const val KEY_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
         private const val KEY_RUNTIME = "runtime"
         private const val DEFAULT_TOOL_TEMPLATE_KEY = "tool_call_template__default"
 

@@ -566,3 +566,47 @@ internal fun DocumentsAndApiSections(
         }
     }
 }
+
+@Composable
+internal fun AppUpdatesSettingsSection(
+    settings: GenerationSettings,
+    isCheckingUpdate: Boolean,
+    updateCheckStatus: String?,
+    onToggleAutoCheck: (Boolean) -> Unit,
+    onCheckNow: () -> Unit
+) {
+    SettingsCard(
+        title = stringResource(R.string.settings_updates_section),
+        icon = GIcons.Refresh
+    ) {
+        SettingToggleRow(
+            title = stringResource(R.string.settings_auto_update_title),
+            subtitle = stringResource(R.string.settings_auto_update_warning),
+            checked = settings.autoCheckUpdates,
+            onCheckedChange = onToggleAutoCheck
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        GOutlineButton(
+            onClick = onCheckNow,
+            enabled = !isCheckingUpdate,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            GIcon(imageVector = GIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(8.dp))
+            GText(
+                stringResource(
+                    if (isCheckingUpdate) R.string.settings_check_updates_checking
+                    else R.string.settings_check_updates_now
+                )
+            )
+        }
+        if (!updateCheckStatus.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            GText(
+                text = updateCheckStatus,
+                style = GlassTheme.type.labelSmall,
+                color = GlassTheme.colors.onSurfaceVariant
+            )
+        }
+    }
+}

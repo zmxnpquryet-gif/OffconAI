@@ -10,7 +10,7 @@ import java.util.concurrent.TimeUnit
 
 /** Versions of the native/runtime engines bundled in this build. */
 object EngineVersions {
-    const val LLAMA_CPP = "v0.8.0"
+    const val LLAMA_CPP = "v1.0.0"
     const val LITERT_LM = "0.17.0"
 }
 
@@ -18,6 +18,12 @@ data class AppUpdateInfo(
     val latestVersion: String,
     val releaseUrl: String
 )
+
+sealed interface UpdateCheckResult {
+    data class Available(val info: AppUpdateInfo) : UpdateCheckResult
+    data object UpToDate : UpdateCheckResult
+    data object Failed : UpdateCheckResult
+}
 
 /**
  * Checks the project's GitHub releases for a newer app build.
@@ -37,7 +43,10 @@ class UpdateChecker(
     private val currentVersion: String = BuildConfig.VERSION_NAME
 ) {
 
-    suspend fun latestRelease(): AppUpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun latestRelease(): AppUpdateInfo? =
+        (checkLatestRelease() as? UpdateCheckResult.Available)?.info
+
+    suspend fun checkLatestRelease(): UpdateCheckResult = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url("https://api.github.com/repos/zmxnpquryet-gif/OffconAI/releases/latest")
@@ -46,21 +55,21 @@ class UpdateChecker(
                 .build()
 
             client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return@withContext null
-                val body = response.body?.string() ?: return@withContext null
+                if (!response.isSuccessful) return@withContext UpdateCheckResult.Failed
+                val body = response.body?.string() ?: return@withContext UpdateCheckResult.Failed
                 val json = JSONObject(body)
                 if (json.optBoolean("draft") || json.optBoolean("prerelease")) {
-                    return@withContext null
+                    return@withContext UpdateCheckResult.UpToDate
                 }
                 val tag = json.optString("tag_name").trim()
                 val url = json.optString("html_url").trim()
                 if (tag.isEmpty() || url.isEmpty() || !isNewer(tag, currentVersion)) {
-                    return@withContext null
+                    return@withContext UpdateCheckResult.UpToDate
                 }
-                AppUpdateInfo(latestVersion = tag, releaseUrl = url)
+                UpdateCheckResult.Available(AppUpdateInfo(latestVersion = tag, releaseUrl = url))
             }
         } catch (_: Throwable) {
-            null
+            UpdateCheckResult.Failed
         }
     }
 
