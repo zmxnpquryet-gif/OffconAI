@@ -1,5 +1,10 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.io.File
+import java.net.URI
+import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.zip.ZipFile
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -36,6 +41,111 @@ kotlin {
     }
 }
 
+// Stages the pinned official llama.cpp Vulkan + dynamic CPU dispatch `llama-server` binary
+// and its runtime shared libraries directly into the Compose Desktop app resources bundle,
+// so users get a working local inference engine out of the box with zero manual setup.
+val bundledEnginesRoot = layout.buildDirectory.dir("bundled-engines")
+val stageBundledLlamaServer = tasks.register("stageBundledLlamaServer") {
+    group = "build setup"
+    description = "Downloads and stages the pinned llama-server (Vulkan + universal CPU) inside the app bundle."
+    val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    val buildTag = "b12870"
+    val assetName = if (isWindows) "llama-$buildTag-bin-win-vulkan-x64.zip" else "llama-$buildTag-bin-ubuntu-vulkan-x64.tar.gz"
+    val downloadUrl = "https://github.com/ggml-org/llama.cpp/releases/download/$buildTag/$assetName"
+    val expectedLinuxSha256 = "a572bb330e1a3cd617648a5d76f9691af2a222a93f9deee7415a8a5d5cbb4cb9"
+    val cacheArchive = layout.buildDirectory.file("engine-cache/$assetName").get().asFile
+    val outDir = bundledEnginesRoot.get().asFile.resolve("common/engines/llama-cpp")
+    val marker = File(outDir, ".staged-$buildTag")
+    outputs.dir(outDir)
+
+    doLast {
+        val serverBin = File(outDir, if (isWindows) "llama-server.exe" else "llama-server")
+        if (marker.isFile && serverBin.isFile) return@doLast
+
+        cacheArchive.parentFile.mkdirs()
+        if (!cacheArchive.isFile || cacheArchive.length() < 10_000_000L) {
+            val part = File(cacheArchive.parentFile, "$assetName.part")
+            URI(downloadUrl).toURL().openStream().use { input ->
+                part.outputStream().use { output -> input.copyTo(output) }
+            }
+            if (!isWindows) {
+                val digest = MessageDigest.getInstance("SHA-256")
+                    .digest(part.readBytes())
+                    .joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+                check(digest == expectedLinuxSha256) {
+                    "Bundled llama-server archive SHA-256 mismatch: expected $expectedLinuxSha256, got $digest"
+                }
+            }
+            if (cacheArchive.exists()) cacheArchive.delete()
+            check(part.renameTo(cacheArchive)) { "Failed to store $assetName" }
+        }
+
+        val extractTmp = File(cacheArchive.parentFile, "extract-$buildTag")
+        extractTmp.deleteRecursively()
+        extractTmp.mkdirs()
+        if (isWindows) {
+            ZipFile(cacheArchive).use { zip ->
+                zip.entries().asSequence().forEach { entry ->
+                    if (!entry.isDirectory) {
+                        val dest = File(extractTmp, File(entry.name).name)
+                        zip.getInputStream(entry).use { inp -> dest.outputStream().use { out -> inp.copyTo(out) } }
+                    }
+                }
+            }
+        } else {
+            val proc = ProcessBuilder("tar", "-xzf", cacheArchive.absolutePath, "-C", extractTmp.absolutePath, "--strip-components=1")
+                .inheritIO()
+                .start()
+            check(proc.waitFor() == 0) { "tar extraction failed for $assetName" }
+        }
+
+        outDir.deleteRecursively()
+        outDir.mkdirs()
+        val keepPredicate: (String) -> Boolean = if (isWindows) {
+            { name -> name.equals("llama-server.exe", true) || name.endsWith(".dll", true) }
+        } else {
+            { name ->
+                name == "llama-server" ||
+                    name.startsWith("libllama") ||
+                    name.startsWith("libggml") ||
+                    name.startsWith("libmtmd")
+            }
+        }
+
+        extractTmp.listFiles().orEmpty()
+            .filter { keepPredicate(it.name) }
+            .forEach { src ->
+                val dst = File(outDir, src.name)
+                // Preserve symlinks on Linux so versioned .so SONAMEs resolve cleanly.
+                val srcPath = src.toPath()
+                val dstPath = dst.toPath()
+                if (Files.isSymbolicLink(srcPath)) {
+                    Files.createSymbolicLink(dstPath, Files.readSymbolicLink(srcPath))
+                } else if (src.isFile) {
+                    src.copyTo(dst, overwrite = true)
+                    if (src.name == "llama-server" || src.name.contains(".so")) dst.setExecutable(true)
+                }
+            }
+        extractTmp.deleteRecursively()
+        check(serverBin.isFile) { "Expected bundled llama-server at ${serverBin.absolutePath}" }
+        marker.writeText(buildTag)
+    }
+}
+
+tasks.matching { it.name == "prepareAppResources" || it.name == "desktopRun" }.configureEach {
+    dependsOn(stageBundledLlamaServer)
+}
+
+// jpackage clears the executable bit on copied app resources; restore +x on bundled engines.
+tasks.matching { it.name == "createDistributable" }.configureEach {
+    val binRoot = layout.buildDirectory.dir("compose/binaries/main/app")
+    doLast {
+        binRoot.get().asFile.walkTopDown()
+            .filter { it.isFile && (it.name == "llama-server" || it.name.contains(".so")) }
+            .forEach { it.setExecutable(true, false) }
+    }
+}
+
 compose.desktop {
     application {
         mainClass = "com.localllm.desktop.MainKt"
@@ -43,6 +153,7 @@ compose.desktop {
             targetFormats(TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Msi)
             packageName = "OffconAI Desktop"
             packageVersion = "2.4.0"
+            appResourcesRootDir.set(bundledEnginesRoot)
         }
     }
 }
