@@ -43,7 +43,9 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
-import com.localllm.desktop.hardware.ComputeBackend
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.desktop.state.DesktopUiState
@@ -63,6 +65,11 @@ fun DesktopSettingsModal(
     strings: DesktopStrings.Strings,
     onDismiss: () -> Unit,
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
+    onSwitchEngine: (DesktopEngineKind) -> Unit = {},
+    onSwitchConnectionMode: (EngineConnectionMode) -> Unit = {},
+    onSelectEndpointFormat: (ApiEndpointFormat) -> Unit = {},
+    onProbeEndpoint: () -> Unit = {},
+    onSelectExternalModel: (String) -> Unit = {},
     onToggleStdioMcp: () -> Unit,
     onSetLocalApi: (Boolean) -> Unit,
     onSetLanP2p: (Boolean) -> Unit,
@@ -151,7 +158,16 @@ fun DesktopSettingsModal(
                 ) {
                     when (activeTab) {
                         SettingsTab.APPEARANCE -> AppearanceSettingsPane(state, strings, onUpdatePrefs)
-                        SettingsTab.ENGINE -> EngineSettingsPane(state, strings, onUpdatePrefs)
+                        SettingsTab.ENGINE -> DesktopEngineSettingsPane(
+                            state = state,
+                            strings = strings,
+                            onUpdatePrefs = onUpdatePrefs,
+                            onSwitchEngine = onSwitchEngine,
+                            onSwitchConnectionMode = onSwitchConnectionMode,
+                            onSelectEndpointFormat = onSelectEndpointFormat,
+                            onProbeEndpoint = onProbeEndpoint,
+                            onSelectExternalModel = onSelectExternalModel
+                        )
                         SettingsTab.MCP -> McpSettingsPane(state, strings, showToken, { showToken = !showToken }, onUpdatePrefs, onToggleStdioMcp)
                         SettingsTab.API_P2P -> ApiAndP2pSettingsPane(state, strings, onUpdatePrefs, onSetLocalApi, onSetLanP2p)
                     }
@@ -226,41 +242,6 @@ private fun AppearanceSettingsPane(
                 onSelect = { lang -> onUpdatePrefs { it.copy(settings = it.settings.copy(languagePreference = lang.code)) } }
             )
         }
-    }
-}
-
-@Composable
-private fun EngineSettingsPane(
-    state: DesktopUiState,
-    strings: DesktopStrings.Strings,
-    onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit
-) {
-    DesktopSectionGroup(title = strings.gpuBackend, description = state.hardware.summaryLine) {
-        GDropdownField(
-            selectedLabel = state.prefs.computeBackend.label,
-            options = ComputeBackend.entries.map { it to it.label },
-            onSelect = { b -> onUpdatePrefs { it.copy(computeBackend = b) } }
-        )
-    }
-
-    DesktopSectionGroup(title = strings.binaryPath) {
-        PathBrowseRow(
-            label = strings.binaryPath,
-            value = state.prefs.llamaServerBinaryPath,
-            placeholder = "/usr/local/bin/llama-server",
-            browseLabel = strings.browse,
-            onChange = { p -> onUpdatePrefs { it.copy(llamaServerBinaryPath = p) } },
-            onBrowse = { NativeFilePicker.pickFile(strings.binaryPath)?.absolutePath?.let { p -> onUpdatePrefs { it.copy(llamaServerBinaryPath = p) } } }
-        )
-        DesktopDivider()
-        PathBrowseRow(
-            label = strings.mmprojPath,
-            value = state.prefs.activeMmprojPath,
-            placeholder = "mmproj-*.gguf",
-            browseLabel = strings.browse,
-            onChange = { p -> onUpdatePrefs { it.copy(activeMmprojPath = p) } },
-            onBrowse = { NativeFilePicker.pickFile(strings.mmprojPath)?.absolutePath?.let { p -> onUpdatePrefs { it.copy(activeMmprojPath = p) } } }
-        )
     }
 }
 
@@ -349,19 +330,6 @@ private fun SettingInlineRow(label: String, control: @Composable () -> Unit) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         GText(label, fontSize = 13.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
         control()
-    }
-}
-
-@Composable
-private fun PathBrowseRow(label: String, value: String, placeholder: String, browseLabel: String, onChange: (String) -> Unit, onBrowse: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        GText(label, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            DesktopInputField(value = value, onValueChange = onChange, placeholder = placeholder, mono = true, modifier = Modifier.weight(1f))
-            DesktopSecondaryButton(onClick = onBrowse) {
-                GText(browseLabel, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
-            }
-        }
     }
 }
 

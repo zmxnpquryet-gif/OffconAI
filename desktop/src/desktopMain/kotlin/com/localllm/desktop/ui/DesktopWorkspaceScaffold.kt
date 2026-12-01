@@ -50,6 +50,9 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.RecommendedModel
 import com.localllm.desktop.hardware.RemoteGgufEntry
@@ -81,6 +84,11 @@ fun DesktopWorkspaceScaffold(
     onRegenerate: () -> Unit,
     onForkFrom: (String) -> Unit,
     onSelectModel: (LlmModel) -> Unit,
+    onSwitchEngine: (DesktopEngineKind) -> Unit = {},
+    onSwitchConnectionMode: (EngineConnectionMode) -> Unit = {},
+    onSelectEndpointFormat: (ApiEndpointFormat) -> Unit = {},
+    onProbeEndpoint: () -> Unit = {},
+    onSelectExternalModel: (String) -> Unit = {},
     onUnloadModel: () -> Unit = {},
     onImportGguf: (File) -> Unit = {},
     onAddModelFolder: (File) -> Unit = {},
@@ -175,6 +183,8 @@ fun DesktopWorkspaceScaffold(
                             state = state,
                             strings = strings,
                             onToggleSidebar = onToggleSidebar,
+                            onSwitchEngine = onSwitchEngine,
+                            onSelectEndpointFormat = onSelectEndpointFormat,
                             onOpenModels = { onNavigate(DesktopDestination.MODELS) },
                             onUnloadModel = onUnloadModel,
                             onOpenCommandPalette = { onSetCommandPalette(true) },
@@ -253,6 +263,11 @@ fun DesktopWorkspaceScaffold(
                     strings = strings,
                     onDismiss = { onSetSettingsModal(false) },
                     onUpdatePrefs = onUpdatePrefs,
+                    onSwitchEngine = onSwitchEngine,
+                    onSwitchConnectionMode = onSwitchConnectionMode,
+                    onSelectEndpointFormat = onSelectEndpointFormat,
+                    onProbeEndpoint = onProbeEndpoint,
+                    onSelectExternalModel = onSelectExternalModel,
                     onToggleStdioMcp = onToggleStdioMcp,
                     onSetLocalApi = onSetLocalApi,
                     onSetLanP2p = onSetLanP2p,

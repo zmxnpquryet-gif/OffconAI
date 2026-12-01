@@ -8,16 +8,20 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,19 +30,33 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import com.localllm.android.ui.glass.GIcon
+import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopUiState
 
+/**
+ * Restrained top header bar with 1-click Multi-Engine / 5-Endpoint Switcher,
+ * live Model Switcher + Eject, Command Palette, and Inspector toggle.
+ */
 @Composable
 internal fun DesktopTopHeaderBar(
     state: DesktopUiState,
     strings: DesktopStrings.Strings,
     onToggleSidebar: () -> Unit,
+    onSwitchEngine: (DesktopEngineKind) -> Unit,
+    onSelectEndpointFormat: (ApiEndpointFormat) -> Unit,
     onOpenModels: () -> Unit,
     onUnloadModel: () -> Unit,
     onOpenCommandPalette: () -> Unit,
@@ -63,6 +81,14 @@ internal fun DesktopTopHeaderBar(
         }
 
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            // 1-click Engine / Endpoint Preset Switcher
+            TopEngineSwitcher(
+                state = state,
+                onSwitchEngine = onSwitchEngine,
+                onSelectEndpointFormat = onSelectEndpointFormat
+            )
+
+            // Active Model pill (opens Model Manager)
             val pillInteraction = remember { MutableInteractionSource() }
             val pillHover by pillInteraction.collectIsHoveredAsState()
             Row(
@@ -98,7 +124,7 @@ internal fun DesktopTopHeaderBar(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                state.activeModel?.quantization?.let { q ->
+                state.activeModel?.quantization?.takeIf { it.isNotBlank() }?.let { q ->
                     GText(q, fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
                 }
             }
@@ -111,6 +137,103 @@ internal fun DesktopTopHeaderBar(
                 GhostHeaderButton(label = strings.inspectorLabel, active = state.inspectorOpen, onClick = onToggleInspector)
             }
         }
+    }
+}
+
+@Composable
+private fun TopEngineSwitcher(
+    state: DesktopUiState,
+    onSwitchEngine: (DesktopEngineKind) -> Unit,
+    onSelectEndpointFormat: (ApiEndpointFormat) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val currentLabel = when (state.prefs.connectionMode) {
+        EngineConnectionMode.MANAGED -> state.prefs.activeEngine.label
+        EngineConnectionMode.EXTERNAL_ENDPOINT -> "API · ${state.prefs.endpointFormat.label}"
+    }
+
+    Box {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface)
+                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                .hoverable(interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(interactionSource = interaction, indication = null) { expanded = !expanded }
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            GText(currentLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
+            GIcon(GIcons.ArrowDown, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(12.dp))
+        }
+
+        if (expanded) {
+            Popup(
+                alignment = Alignment.TopEnd,
+                offset = IntOffset(0, 34),
+                onDismissRequest = { expanded = false },
+                properties = PopupProperties(focusable = true)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(min = 230.dp, max = 270.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(GlassTheme.colors.surface)
+                        .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.85f), RoundedCornerShape(10.dp))
+                        .padding(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    GText("로컬 엔진 (3종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    DesktopEngineKind.entries.forEach { kind ->
+                        val selected = state.prefs.connectionMode == EngineConnectionMode.MANAGED && state.prefs.activeEngine == kind
+                        val installed = state.detectedEngines[kind] != null
+                        SwitcherRow(
+                            label = kind.label,
+                            meta = if (installed) "감지됨" else "로컬",
+                            selected = selected,
+                            onClick = { expanded = false; onSwitchEngine(kind) }
+                        )
+                    }
+                    DesktopDivider(modifier = Modifier.padding(vertical = 4.dp))
+                    GText("API 엔드포인트 (5종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    ApiEndpointFormat.entries.forEach { fmt ->
+                        val selected = state.prefs.connectionMode == EngineConnectionMode.EXTERNAL_ENDPOINT && state.prefs.endpointFormat == fmt
+                        SwitcherRow(
+                            label = fmt.label,
+                            meta = fmt.chatPath,
+                            selected = selected,
+                            onClick = { expanded = false; onSelectEndpointFormat(fmt) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitcherRow(label: String, meta: String, selected: Boolean, onClick: () -> Unit) {
+    val inter = remember { MutableInteractionSource() }
+    val hov by inter.collectIsHoveredAsState()
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (selected || hov) GlassTheme.colors.surfaceVariant else Color.Transparent)
+            .hoverable(inter)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = inter, indication = null, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        GText(label, fontSize = 12.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, color = GlassTheme.colors.onSurface)
+        GText(meta, fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
     }
 }
 
