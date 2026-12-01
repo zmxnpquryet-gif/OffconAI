@@ -1,0 +1,209 @@
+package com.localllm.desktop
+
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.unit.Density
+import com.localllm.android.model.ChatMessage
+import com.localllm.android.model.Conversation
+import com.localllm.android.model.GenerationSettings
+import com.localllm.android.model.LlmModel
+import com.localllm.android.model.MessageRole
+import com.localllm.desktop.hardware.ComputeBackend
+import com.localllm.desktop.hardware.DiscoveredLocalModel
+import com.localllm.desktop.hardware.HardwareDetector
+import com.localllm.desktop.hardware.HardwareProfile
+import com.localllm.desktop.mcp.PendingDiffApproval
+import com.localllm.desktop.rag.RagEvidenceChunk
+import com.localllm.desktop.rag.WatchedFolderStatus
+import com.localllm.desktop.state.DesktopPreferences
+import com.localllm.desktop.state.DesktopUiState
+import com.localllm.desktop.state.InspectorTab
+import com.localllm.desktop.ui.DesktopWorkspaceScaffold
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedLanguage
+import org.jetbrains.skia.EncodedImageFormat
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Mandatory Phase 4 headless Skia visual verification suite.
+ * Generates the 5 canonical desktop workspace PNG snapshots under `desktop-cmp/build/visual-snapshots/`.
+ */
+class DesktopVisualSnapshotTest {
+
+    private val sampleHw = HardwareProfile(
+        osName = "Linux",
+        cpuCores = 16,
+        totalRamGb = 32,
+        gpuName = "RTX 4070",
+        vramGb = 12,
+        recommendedBackend = ComputeBackend.CUDA
+    )
+
+    private val sampleModel = LlmModel(
+        id = "qwen3.5-14b-q4km",
+        name = "Qwen 3.5 14B (Q4_K_M)",
+        repoId = "unsloth/Qwen3.5-14B-GGUF",
+        fileName = "Qwen3.5-14B-Q4_K_M.gguf",
+        sizeBytes = 9_100_000_000L,
+        supportsReasoning = true,
+        isDownloaded = true,
+        localFilePath = "/models/Qwen3.5-14B-Q4_K_M.gguf"
+    )
+
+    private val sampleConversations = listOf(
+        Conversation(id = "c1", title = "CMP Desktop Architecture Review", modelId = sampleModel.id),
+        Conversation(id = "c2", title = "로컬 RAG FTS5 하이브리드 검색", modelId = sampleModel.id),
+        Conversation(id = "c3", title = "llama-server Vulkan vs CUDA", modelId = sampleModel.id)
+    )
+
+    private val sampleMessages = listOf(
+        ChatMessage(
+            id = "m1",
+            conversationId = "c1",
+            role = MessageRole.USER,
+            content = "Compose Multiplatform 데스크톱에서 오프라인 AES-256-GCM 암호화 저장소 구조를 요약하고 Kotlin 예시를 보여줘."
+        ),
+        ChatMessage(
+            id = "m2",
+            conversationId = "c1",
+            role = MessageRole.ASSISTANT,
+            reasoning = "1. `:shared-core` uses BundledSQLiteDriver + AesGcmCipher with a 12-byte random IV.\n2. Keep raw SQLite rows encrypted at rest so no plaintext leaks on disk.\n3. Show a clean Kotlin snippet with fenced code highlighting.",
+            content = """
+                ## Encrypted Local SQLite Architecture
+
+                OffconAI stores every desktop conversation locally using **BundledSQLiteDriver** and **AES-256-GCM** encryption at rest — zero cloud round trips.
+
+                ```kotlin
+                fun saveEncryptedMessage(content: String, key: SecretKey): String {
+                    val sealed = AesGcmCipher.encrypt(content, key)
+                    return sealed // prefixed with enc:v1: + 12-byte IV + GCM tag
+                }
+                ```
+
+                | Layer | Responsibility | Network Calls |
+                | --- | --- | --- |
+                | `:shared-core` | SQLite + AES-256-GCM + MCP | `0` |
+                | `:shared-ui` | GlassTheme + MarkdownText | `0` |
+                | `:desktop-cmp` | Managed `llama-server` + RAG | `0` |
+            """.trimIndent(),
+            tps = 48.6f,
+            promptSpeed = 312f,
+            contextTokens = 1420
+        )
+    )
+
+    private fun renderSnapshot(fileName: String, state: DesktopUiState) {
+        SharedI18n.currentLanguage = state.language
+        val scene = ImageComposeScene(width = 1360, height = 840, density = Density(1f)) {
+            DesktopWorkspaceScaffold(
+                state = state,
+                onNewChat = {},
+                onSelectConversation = {},
+                onRenameConversation = { _, _ -> },
+                onDeleteConversation = {},
+                onSearchChange = {},
+                onSendMessage = {},
+                onStopGeneration = {},
+                onAttachFile = {},
+                onRemoveAttachment = {},
+                onRegenerate = {},
+                onForkFrom = {},
+                onSelectModel = {},
+                onDownloadModel = {},
+                onCancelDownload = {},
+                onAddWatchedFolder = {},
+                onUpdatePrefs = {},
+                onToggleSidebar = {},
+                onToggleInspector = {},
+                onSelectInspectorTab = {},
+                onSetSettingsModal = {},
+                onSetCommandPalette = {},
+                onDismissWizard = {},
+                onResolveDiff = { _, _ -> },
+                onToggleStdioMcp = {},
+                onSetLocalApi = {},
+                onSetLanP2p = {}
+            )
+        }
+        try {
+            val image = scene.render()
+            val bytes = image.encodeToData(EncodedImageFormat.PNG)?.bytes
+                ?: error("Failed to encode $fileName")
+            val outDir = File("build/visual-snapshots").apply { mkdirs() }
+            val outFile = File(outDir, fileName)
+            outFile.writeBytes(bytes)
+            assertTrue("$fileName must be written (>10KB), got ${bytes.size}", outFile.isFile && bytes.size > 10_000)
+        } finally {
+            scene.close()
+        }
+    }
+
+    @Test
+    fun `renders all 5 mandatory phase 4 visual snapshots`() {
+        val baseState = DesktopUiState(
+            prefs = DesktopPreferences(settings = GenerationSettings(darkModePreference = "dark", themeColorName = "offcon")),
+            language = SharedLanguage.KO,
+            hardware = sampleHw,
+            discoveredModels = listOf(DiscoveredLocalModel("LM Studio", File("/models/Qwen3.5-14B-Q4_K_M.gguf"), sampleModel)),
+            recommendedModels = HardwareDetector.recommendModels(sampleHw),
+            activeModel = sampleModel,
+            conversations = sampleConversations,
+            activeConversationId = "c1",
+            watchedFolders = listOf(WatchedFolderStatus("/home/user/offconai/docs", fileCount = 14, chunkCount = 92, watching = true))
+        )
+
+        // 1) Empty state (dark)
+        renderSnapshot("01_empty_dark.png", baseState.copy(messages = emptyList()))
+
+        // 2) Active chat with markdown, syntax highlighting, thinking card, and metrics (dark)
+        renderSnapshot("02_chat_markdown_thinking_dark.png", baseState.copy(messages = sampleMessages))
+
+        // 3) Active chat (light mode)
+        renderSnapshot(
+            "03_chat_light.png",
+            baseState.copy(
+                prefs = baseState.prefs.copy(settings = baseState.prefs.settings.copy(darkModePreference = "light")),
+                messages = sampleMessages
+            )
+        )
+
+        // 4) Inspector open (Tools & Inline Diff approval + RAG evidence ready)
+        renderSnapshot(
+            "04_inspector_open.png",
+            baseState.copy(
+                messages = sampleMessages,
+                inspectorOpen = true,
+                inspectorTab = InspectorTab.TOOLS_DIFF,
+                ragEvidence = listOf(
+                    RagEvidenceChunk("ARCHITECTURE.md", "/home/user/offconai/docs/ARCHITECTURE.md", "L12–L28", 0.91f, "OffconAI keeps prompts and conversations encrypted with AES-256-GCM.", true)
+                ),
+                pendingApprovals = listOf(
+                    PendingDiffApproval(
+                        id = "diff-1",
+                        toolName = "write_patch",
+                        targetPath = "AesGcmCipher.kt",
+                        language = "kotlin",
+                        commandPreview = "apply_patch AesGcmCipher.kt",
+                        unifiedDiff = """
+                            --- a/AesGcmCipher.kt
+                            +++ b/AesGcmCipher.kt
+                            @@ -18,3 +18,4 @@
+                             fun encrypt(plaintext: String, key: SecretKey): String {
+                            -    val iv = ByteArray(12)
+                            +    val iv = ByteArray(IV_BYTES).also { secureRandom.nextBytes(it) }
+                                 return seal(iv, plaintext, key)
+                             }
+                        """.trimIndent()
+                    )
+                )
+            )
+        )
+
+        // 5) First-run onboarding wizard
+        renderSnapshot(
+            "05_first_run_wizard.png",
+            baseState.copy(showFirstRunWizard = true)
+        )
+    }
+}

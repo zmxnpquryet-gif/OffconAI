@@ -1,0 +1,208 @@
+package com.localllm.desktop
+
+import com.localllm.android.model.GenerationSettings
+import com.localllm.android.model.LlmModel
+import com.localllm.desktop.engine.DesktopLlamaServerEngine
+import com.localllm.desktop.hardware.ComputeBackend
+import com.localllm.desktop.hardware.HardwareDetector
+import com.localllm.desktop.hardware.LocalModelScanner
+import com.localllm.desktop.mcp.StdioMcpHost
+import com.localllm.desktop.p2p.LanP2pBridge
+import com.localllm.desktop.rag.DesktopFolderRag
+import com.localllm.desktop.state.DesktopPreferences
+import com.localllm.desktop.state.DesktopSettingsStore
+import com.localllm.shared.core.crypto.AesGcmCipher
+import com.localllm.shared.core.engine.EngineChatMessage
+import kotlinx.coroutines.runBlocking
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Base64
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+class DesktopCoreFeaturesTest {
+
+    @get:Rule
+    val temp = TemporaryFolder()
+
+    @Test
+    fun `settings store persists theme language and encrypts secrets at rest`() {
+        val store = DesktopSettingsStore(temp.root)
+        val initial = DesktopPreferences(
+            settings = GenerationSettings(
+                darkModePreference = "light",
+                themeColorName = "cyber",
+                languagePreference = "ko",
+                hfToken = "hf_super_secret_token"
+            ),
+            computeBackend = ComputeBackend.VULKAN,
+            mcpBearerToken = "mcp_secret_xyz",
+            watchedFolders = listOf("/tmp/docs")
+        )
+        store.save(initial)
+
+        val rawJson = File(temp.root, "settings.json").readText()
+        assertFalse("HF token must not appear in plaintext", rawJson.contains("hf_super_secret_token"))
+        assertFalse("MCP token must not appear in plaintext", rawJson.contains("mcp_secret_xyz"))
+
+        val reloaded = store.load()
+        assertEquals("light", reloaded.settings.darkModePreference)
+        assertEquals("cyber", reloaded.settings.themeColorName)
+        assertEquals("ko", reloaded.settings.languagePreference)
+        assertEquals("hf_super_secret_token", reloaded.settings.hfToken)
+        assertEquals("mcp_secret_xyz", reloaded.mcpBearerToken)
+        assertEquals(ComputeBackend.VULKAN, reloaded.computeBackend)
+        assertEquals(listOf("/tmp/docs"), reloaded.watchedFolders)
+    }
+
+    @Test
+    fun `local model scanner finds valid gguf files and skips corrupt files`() {
+        val modelsDir = temp.newFolder("custom_models")
+        val validGguf = File(modelsDir, "Qwen3.5-4B-Q4_K_M.gguf")
+        validGguf.writeBytes(byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte()) + ByteArray(1_100_000))
+        val badGguf = File(modelsDir, "corrupt.gguf")
+        badGguf.writeBytes(ByteArray(1_100_000) { 0x42 })
+
+        val found = LocalModelScanner.scan(extraDirectories = listOf(modelsDir), userHome = temp.newFolder("empty_home"))
+        assertEquals(1, found.size)
+        assertEquals("Qwen3.5-4B-Q4_K_M", found.first().model.name)
+
+        val hw = HardwareDetector.detect()
+        assertEquals(3, HardwareDetector.recommendModels(hw).size)
+    }
+
+    @Test
+    fun `llama server engine builds cpu compat vs gpu args and vision image payload`() {
+        val modelFile = temp.newFile("demo.gguf")
+        val mmprojFile = temp.newFile("mmproj-demo.gguf")
+        val imgFile = temp.newFile("sample.png").apply { writeBytes(byteArrayOf(1, 2, 3, 4)) }
+        val model = LlmModel(
+            id = "demo",
+            name = "Demo",
+            repoId = "local",
+            fileName = "demo.gguf",
+            sizeBytes = 100L,
+            localFilePath = modelFile.absolutePath,
+            localMmprojPath = mmprojFile.absolutePath
+        )
+        val engine = DesktopLlamaServerEngine({ "/usr/bin/llama-server" }, { ComputeBackend.CPU_COMPAT })
+        val cpuArgs = engine.buildLaunchArgs(File("/usr/bin/llama-server"), model, GenerationSettings(gpuLayers = 99), 8081, ComputeBackend.CPU_COMPAT)
+        assertTrue(cpuArgs.contains("-ngl"))
+        assertEquals("0", cpuArgs[cpuArgs.indexOf("-ngl") + 1])
+        assertTrue(cpuArgs.contains("--mmproj"))
+        assertTrue(cpuArgs.contains("--embeddings"))
+
+        val gpuArgs = engine.buildLaunchArgs(File("/usr/bin/llama-server"), model, GenerationSettings(gpuLayers = 40), 8081, ComputeBackend.VULKAN)
+        assertEquals("40", gpuArgs[gpuArgs.indexOf("-ngl") + 1])
+
+        val payload = engine.buildChatPayload(
+            messages = listOf(EngineChatMessage("user", "Describe this image")),
+            settings = GenerationSettings(),
+            imagePaths = listOf(imgFile.absolutePath),
+            maxTokens = 256
+        )
+        assertTrue(payload.toString().contains("data:image/png;base64,"))
+    }
+
+    @Test
+    fun `folder rag indexes markdown and docx with fts5 and neural embeddings`() = runBlocking {
+        val docsDir = temp.newFolder("rag_docs")
+        File(docsDir, "architecture.md").writeText("OffconAI desktop uses BundledSQLiteDriver and FTS5 hybrid search.")
+
+        // Create a real minimal DOCX zip archive
+        val docx = File(docsDir, "spec.docx")
+        ZipOutputStream(docx.outputStream()).use { zip ->
+            zip.putNextEntry(ZipEntry("word/document.xml"))
+            zip.write("<w:document><w:body><w:p><w:t>Quantum encryption key rotation policy.</w:t></w:p></w:body></w:document>".toByteArray())
+            zip.closeEntry()
+        }
+
+        val dbFile = File(temp.root, "rag.db")
+        DesktopFolderRag(dbFile, neuralEmbedder = { text ->
+            floatArrayOf(if ("quantum" in text.lowercase()) 1f else 0.1f, if ("fts5" in text.lowercase()) 1f else 0.1f)
+        }).use { rag ->
+            val status = rag.addAndIndexFolder(docsDir)
+            assertEquals(2, status.fileCount)
+            assertTrue(status.chunkCount >= 2)
+
+            val hits = rag.hybridSearch("quantum encryption policy")
+            assertTrue(hits.isNotEmpty())
+            assertEquals("spec.docx", hits.first().fileName)
+            assertTrue(hits.first().usedNeuralEmbedding)
+        }
+    }
+
+    @Test
+    fun `stdio mcp host executes initialize tools list and tool call over subprocess stdio`() = runBlocking {
+        val mockServer = temp.newFile("mock_mcp.py")
+        mockServer.writeText(
+            """
+            import json, sys
+            for line in sys.stdin:
+                req = json.loads(line)
+                m = req.get("method")
+                rid = req.get("id")
+                if m == "initialize":
+                    print(json.dumps({"jsonrpc":"2.0","id":rid,"result":{"serverInfo":{"name":"MockStdio"}}}), flush=True)
+                elif m == "tools/list":
+                    print(json.dumps({"jsonrpc":"2.0","id":rid,"result":{"tools":[{"name":"echo_tool","description":"Echo","inputSchema":{}}]}}), flush=True)
+                elif m == "tools/call":
+                    msg = req["params"]["arguments"].get("msg", "")
+                    print(json.dumps({"jsonrpc":"2.0","id":rid,"result":{"content":[{"type":"text","text":"echo:"+msg}]}}), flush=True)
+            """.trimIndent()
+        )
+
+        StdioMcpHost().use { host ->
+            val startRes = host.start("python3 ${mockServer.absolutePath}")
+            assertTrue("Stdio MCP start failed: ${startRes.exceptionOrNull()}", startRes.isSuccess)
+            assertEquals(listOf("echo_tool"), startRes.getOrThrow().map { it.name })
+
+            val callRes = host.callTool("echo_tool", """{"msg":"hello"}""")
+            assertTrue(callRes.isSuccess)
+            assertEquals("echo:hello", callRes.text)
+        }
+    }
+
+    @Test
+    fun `lan p2p bridge requires pin and exchanges aes gcm encrypted envelopes`() {
+        val bridge = LanP2pBridge(onRagQuery = { q -> """{"answer":"hit:$q"}""" })
+        val info = bridge.start(bindHost = "127.0.0.1", port = 0)
+        try {
+            assertEquals(6, info.pin.length)
+            assertTrue(info.qrUri.startsWith("offcon://pair?"))
+            val key = AesGcmCipher.keyFromBytes(Base64.getUrlDecoder().decode(info.keyBase64))
+            val client = OkHttpClient()
+            val base = "http://127.0.0.1:${info.port}"
+
+            // Wrong PIN must fail with 401
+            client.newCall(Request.Builder().url("$base/p2p/ping").header("X-Offcon-Pin", "000000").build()).execute().use { resp ->
+                if (info.pin != "000000") assertEquals(401, resp.code)
+            }
+
+            // Correct PIN + AES-256-GCM encrypted RAG request succeeds and returns encrypted JSON
+            val encReq = AesGcmCipher.encrypt("""{"query":"budget"}""", key)
+            client.newCall(
+                Request.Builder()
+                    .url("$base/p2p/rag")
+                    .header("X-Offcon-Pin", info.pin)
+                    .post(encReq.toRequestBody("text/plain".toMediaType()))
+                    .build()
+            ).execute().use { resp ->
+                assertEquals(200, resp.code)
+                val decrypted = AesGcmCipher.decrypt(resp.body!!.string(), key)
+                assertTrue(decrypted.contains("hit:budget"))
+            }
+        } finally {
+            bridge.stop()
+        }
+    }
+}
