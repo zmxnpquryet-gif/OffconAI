@@ -7,6 +7,10 @@ import com.localllm.android.model.Conversation
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.MessageRole
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
+import com.localllm.desktop.engine.EndpointProbeResult
+import com.localllm.desktop.engine.EngineConnectionMode
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HardwareDetector
@@ -258,10 +262,36 @@ class DesktopVisualSnapshotTest {
             modelTab = ModelManagerTab.CATALOG
         )
 
-        // 8) Redesigned Split-Pane Settings Dialog
+        // 8) Redesigned Split-Pane Settings Dialog — Managed Engines (llama.cpp / PolyStrata / vLLM)
         renderSnapshot(
             "08_settings_dialog_dark.png",
-            baseState.copy(messages = sampleMessages, showSettingsModal = true),
+            baseState.copy(
+                messages = sampleMessages,
+                showSettingsModal = true,
+                prefs = baseState.prefs.copy(activeEngine = DesktopEngineKind.POLYSTRATA)
+            ),
+            settingsTab = SettingsTab.ENGINE
+        )
+
+        // 9) Settings Dialog — 5 API Endpoint Formats (Ollama / LM Studio / Native 3)
+        renderSnapshot(
+            "09_settings_api_endpoints.png",
+            baseState.copy(
+                messages = sampleMessages,
+                showSettingsModal = true,
+                prefs = baseState.prefs.copy(
+                    connectionMode = EngineConnectionMode.EXTERNAL_ENDPOINT,
+                    endpointFormat = ApiEndpointFormat.OLLAMA,
+                    externalBaseUrl = ApiEndpointFormat.OLLAMA.defaultBaseUrl
+                ),
+                endpointProbe = EndpointProbeResult(
+                    ok = true,
+                    format = ApiEndpointFormat.OLLAMA,
+                    baseUrl = "http://127.0.0.1:11434",
+                    models = listOf("qwen3.5:4b", "gemma4:e4b", "deepseek-v4-flash"),
+                    message = "Ollama · 3 models"
+                )
+            ),
             settingsTab = SettingsTab.ENGINE
         )
     }

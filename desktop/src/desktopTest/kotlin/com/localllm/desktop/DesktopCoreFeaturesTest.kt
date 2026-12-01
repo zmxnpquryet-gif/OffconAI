@@ -2,7 +2,12 @@ package com.localllm.desktop
 
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
+import com.localllm.desktop.engine.ApiEndpointFormat
+import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.DesktopLlamaServerEngine
+import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.MultiEngineManager
+import com.localllm.desktop.engine.OpenAiCompatibleStreamClient
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.hardware.HardwareDetector
 import com.localllm.desktop.hardware.HuggingFaceModelResolver
@@ -95,6 +100,66 @@ class DesktopCoreFeaturesTest {
         )
         val resolved = LocalModelScanner.readOllamaManifestNames(manifests)
         assertEquals("qwen3.5:4b", resolved["sha256-abcdef123456"])
+    }
+
+    @Test
+    fun `multi engine manager builds commands for llama cpp polystrata and vllm and supports 5 api formats`() {
+        val prefs = DesktopPreferences(
+            activeEngine = DesktopEngineKind.POLYSTRATA,
+            polystrataVramReserveMib = 1024,
+            vllmGpuMemoryUtil = 0.90f,
+            vllmTensorParallel = 2
+        )
+        val manager = MultiEngineManager(prefsProvider = { prefs })
+        val model = LlmModel("qwen", "Qwen3.6", "unsloth/Qwen3.6", "qwen.gguf", sizeBytes = 100L, localFilePath = "/models/qwen.gguf")
+
+        val llamaCmd = manager.buildLaunchCommand(DesktopEngineKind.LLAMA_CPP, File("/usr/bin/llama-server"), model, GenerationSettings(), prefs, 8081)
+        assertTrue(llamaCmd.contains("--embeddings"))
+
+        val polyCmd = manager.buildLaunchCommand(DesktopEngineKind.POLYSTRATA, File("/opt/polystrata.py"), model, GenerationSettings(), prefs, 8082)
+        assertEquals("python3", polyCmd[0])
+        assertTrue(polyCmd.contains("serve"))
+        assertTrue(polyCmd.contains("--vram-reserve-mib"))
+        assertTrue(polyCmd.contains("1024"))
+
+        val vllmCmd = manager.buildLaunchCommand(DesktopEngineKind.VLLM, File("/usr/bin/vllm"), model, GenerationSettings(), prefs, 8083)
+        assertTrue(vllmCmd.contains("serve"))
+        assertTrue(vllmCmd.contains("--tensor-parallel-size"))
+        assertTrue(vllmCmd.contains("2"))
+
+        // Verify all 5 requested API endpoint formats
+        assertEquals(5, ApiEndpointFormat.entries.size)
+        assertTrue(ApiEndpointFormat.OLLAMA.isOllamaNative)
+        assertEquals("/api/chat", ApiEndpointFormat.OLLAMA.chatPath)
+        assertEquals("http://127.0.0.1:1234", ApiEndpointFormat.LM_STUDIO.defaultBaseUrl)
+
+        val streamClient = OpenAiCompatibleStreamClient()
+        assertEquals(
+            listOf("qwen3.5:4b", "gemma4:e4b"),
+            streamClient.parseModelList("""{"models":[{"name":"qwen3.5:4b"},{"name":"gemma4:e4b"}]}""", isOllamaNative = true)
+        )
+        assertEquals(
+            listOf("Qwen3.6-MoE"),
+            streamClient.parseModelList("""{"data":[{"id":"Qwen3.6-MoE"}]}""", isOllamaNative = false)
+        )
+
+        // Verify settings persistence for multi-engine & encrypted external API key
+        val store = DesktopSettingsStore(temp.newFolder("engine_prefs"))
+        store.save(
+            prefs.copy(
+                connectionMode = EngineConnectionMode.EXTERNAL_ENDPOINT,
+                endpointFormat = ApiEndpointFormat.LM_STUDIO,
+                externalBaseUrl = "http://127.0.0.1:1234",
+                externalApiKey = "sk-local-secret"
+            )
+        )
+        val raw = File(store.load().let { "" }).let { temp.root.resolve("engine_prefs/settings.json").readText() }
+        assertFalse(raw.contains("sk-local-secret"))
+        val loaded = store.load()
+        assertEquals(DesktopEngineKind.POLYSTRATA, loaded.activeEngine)
+        assertEquals(EngineConnectionMode.EXTERNAL_ENDPOINT, loaded.connectionMode)
+        assertEquals(ApiEndpointFormat.LM_STUDIO, loaded.endpointFormat)
+        assertEquals("sk-local-secret", loaded.externalApiKey)
     }
 
     @Test

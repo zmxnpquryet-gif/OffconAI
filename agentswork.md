@@ -791,3 +791,18 @@
 - **검증 및 재설치**:
   - `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest` — **BUILD SUCCESSFUL** (모든 단위 테스트 + Skia 8종 스냅샷 직접 열람 검수 완료).
   - `/home/user/.local/opt/offconai-desktop` 최신 배포본 재설치 및 GUI 스모크 구동 확인.
+
+## 2026-12-01 — 데스크톱 3종 추론 엔진(llama.cpp · PolyStrata · vLLM) 및 5종 API 엔드포인트 형식 통합
+
+- **배경**: 사용자 요청("llama.cpp, polystrata, vLLM ㄱㄱ 그리고 api 엔드포인트 형식은 올라마 하나 LMS 하나 순정 셋")에 따라 다중 추론 엔진 원클릭 전환과 5종 API 프로토콜 연결을 구현함.
+- **신규 생성**:
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/InferenceEngineType.kt` (118줄): `DesktopEngineKind`(3종: `llama.cpp`, `PolyStrata`, `vLLM`), `EngineConnectionMode`(`MANAGED`/`EXTERNAL_ENDPOINT`), `ApiEndpointFormat`(5종: `Ollama`, `LM Studio`, `llama.cpp 기본`, `PolyStrata 기본`, `vLLM 기본`).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/OpenAiCompatibleStreamClient.kt` (309줄): OpenAI SSE(`/v1/chat/completions`, 멀티청크 툴콜, 비전 base64, `<think>` 파싱) 및 Ollama 네이티브 NDJSON(`/api/chat`, `/api/tags`, 비전 `images`) 통합 스트리밍 클라이언트.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/MultiEngineManager.kt` (321줄): 3종 관리형 서브프로세스(`llama-server`, `polystrata`/`polystrata.py` 핫스왑·`--vram-reserve-mib`, `vllm` GPU 메모리/TP) + 5종 외부 엔드포인트 연결/프로브 통합 매니저.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/state/DesktopEngineCoordinator.kt` (186줄): 엔진 전환·엔드포인트 프로브·로컬 모델/HF 다운로드 액션 분리(400줄 상한 준수).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/ui/DesktopEngineSettingsPane.kt` (272줄): 설정창 내 로컬 3종 엔진 및 API 5종 형식 설정·테스트·모델 선택 UI.
+- **기존 파일 개선**:
+  - `DesktopSettingsStore.kt`, `DesktopUiState.kt`, `DesktopWorkspaceState.kt`, `DesktopTurnRunner.kt`: 활성 엔진, 연결 모드, 5종 엔드포인트 형식, 암호화된 외부 API 키 영속화 및 `MultiEngineManager` 연결.
+  - `DesktopHeaderBar.kt`, `DesktopModals.kt`, `DesktopWorkspaceScaffold.kt`, `Main.kt`: 상단 바 1클릭 엔진/API 스위처(`TopEngineSwitcher`) 추가.
+  - `DesktopCoreFeaturesTest.kt`, `DesktopVisualSnapshotTest.kt`: 3종 런치 커맨드·5종 포맷·파싱·암호화 영속화 테스트 및 `08_settings_dialog_dark.png`, `09_settings_api_endpoints.png` 스냅샷 추가.
+- **검증 및 재설치**: `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest` 통과 + `/home/user/.local/opt/offconai-desktop` 재설치 및 스모크 구동 확인.
