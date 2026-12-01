@@ -1,9 +1,5 @@
 package com.localllm.android.ui.chat
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +18,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,19 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.localllm.android.R
-import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GCompactIconButton
-import com.localllm.android.ui.glass.GIconButton
+import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
@@ -53,6 +46,10 @@ import com.localllm.android.ui.markdown.MarkdownArtifact
 import com.localllm.android.ui.markdown.MarkdownBlocks
 import com.localllm.android.ui.markdown.MarkdownParser
 import com.localllm.android.ui.markdown.MarkdownText
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
+import com.localllm.shared.ui.OffconFonts
+import kotlinx.coroutines.delay
 
 /**
  * Assistant answer: markdown body plus the code/document listings that were moved
@@ -90,10 +87,17 @@ fun AssistantMarkdown(
 
 @Composable
 fun ArtifactCard(artifact: MarkdownArtifact, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val copiedText = stringResource(R.string.copied)
+    val clipboard = LocalClipboardManager.current
     var expanded by rememberSaveable(artifact.code) { mutableStateOf(false) }
+    var copied by remember(artifact.code) { mutableStateOf(false) }
     val shape = RoundedCornerShape(12.dp)
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1800L)
+            copied = false
+        }
+    }
 
     Column(
         modifier = modifier
@@ -117,29 +121,28 @@ fun ArtifactCard(artifact: MarkdownArtifact, modifier: Modifier = Modifier) {
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 GText(
-                    text = artifact.title.ifBlank { stringResource(R.string.chat_artifact_title) },
+                    text = artifact.title.ifBlank { SharedI18n.get(SharedTextKey.ARTIFACT_TITLE) },
                     style = GlassTheme.type.bodySmall,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 GText(
-                    text = stringResource(R.string.chat_artifact_lines, artifact.lineCount),
+                    text = SharedI18n.get(SharedTextKey.ARTIFACT_LINES, artifact.lineCount),
                     style = GlassTheme.type.labelSmall,
                     color = GlassTheme.colors.onSurfaceVariant
                 )
             }
             GCompactIconButton(
                 onClick = {
-                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Artifact", artifact.code))
-                    Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
+                    clipboard.setText(AnnotatedString(artifact.code))
+                    copied = true
                 }
             ) {
                 GIcon(
-                    imageVector = GIcons.ContentCopy,
-                    contentDescription = stringResource(R.string.copy),
-                    tint = GlassTheme.colors.onSurfaceVariant,
+                    imageVector = if (copied) GIcons.Check else GIcons.ContentCopy,
+                    contentDescription = SharedI18n.get(if (copied) SharedTextKey.COPIED else SharedTextKey.COPY),
+                    tint = if (copied) GlassTheme.colors.primary else GlassTheme.colors.onSurfaceVariant,
                     modifier = Modifier.size(15.dp)
                 )
             }
@@ -148,8 +151,8 @@ fun ArtifactCard(artifact: MarkdownArtifact, modifier: Modifier = Modifier) {
             ) {
                 GIcon(
                     imageVector = if (expanded) GIcons.ArrowUp else GIcons.ArrowDown,
-                    contentDescription = stringResource(
-                        if (expanded) R.string.chat_artifact_collapse else R.string.chat_artifact_expand
+                    contentDescription = SharedI18n.get(
+                        if (expanded) SharedTextKey.ARTIFACT_COLLAPSE else SharedTextKey.ARTIFACT_EXPAND
                     ),
                     tint = GlassTheme.colors.onSurfaceVariant,
                     modifier = Modifier.size(18.dp)
@@ -175,7 +178,7 @@ fun ArtifactCard(artifact: MarkdownArtifact, modifier: Modifier = Modifier) {
                     BasicText(
                         text = AnnotatedString(artifact.code),
                         style = TextStyle(
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = OffconFonts.mono,
                             fontSize = 12.5.sp,
                             lineHeight = 18.sp,
                             color = GlassTheme.colors.onBackground

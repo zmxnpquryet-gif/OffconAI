@@ -4,6 +4,15 @@ data class HighlightSpan(val start: Int, val end: Int, val kind: HighlightKind)
 
 enum class HighlightKind { KEYWORD, STRING, NUMBER, COMMENT, TYPE, BOOLEAN }
 
+enum class DiffLineKind { ADDED, REMOVED, HUNK, META, CONTEXT }
+
+data class DiffLine(
+    val kind: DiffLineKind,
+    val raw: String,
+    val content: String,
+    val spans: List<HighlightSpan>
+)
+
 /**
  * Deterministic, low-cost highlighter for chat snippets. It is lexical rather than
  * a language parser and intentionally leaves unknown languages unhighlighted.
@@ -103,4 +112,27 @@ object CodeSyntaxHighlighter {
         }
         return code.length
     }
+
+    /** Classifies and syntax-highlights unified diff lines (`+`/`-`/`@@`/headers) for Diff viewers. */
+    fun highlightUnifiedDiff(diffText: String, language: String? = null): List<DiffLine> =
+        diffText.lines().map { line ->
+            val kind = when {
+                line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff ") || line.startsWith("index ") -> DiffLineKind.META
+                line.startsWith("@@") -> DiffLineKind.HUNK
+                line.startsWith("+") -> DiffLineKind.ADDED
+                line.startsWith("-") -> DiffLineKind.REMOVED
+                else -> DiffLineKind.CONTEXT
+            }
+            val content = when (kind) {
+                DiffLineKind.ADDED, DiffLineKind.REMOVED -> line.drop(1)
+                DiffLineKind.CONTEXT -> if (line.startsWith(" ")) line.drop(1) else line
+                else -> line
+            }
+            val spans = if (kind == DiffLineKind.ADDED || kind == DiffLineKind.REMOVED || kind == DiffLineKind.CONTEXT) {
+                highlight(content, language)
+            } else {
+                emptyList()
+            }
+            DiffLine(kind = kind, raw = line, content = content, spans = spans)
+        }
 }

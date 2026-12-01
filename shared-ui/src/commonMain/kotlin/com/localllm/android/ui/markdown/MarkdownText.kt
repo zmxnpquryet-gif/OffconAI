@@ -1,9 +1,7 @@
 package com.localllm.android.ui.markdown
 
-import androidx.core.net.toUri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.ClickableText
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -33,18 +30,22 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.text.withStyle
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.shared.ui.OffconFonts
+import java.net.URI
 
 private const val LINK_TAG = "offcon_link"
 
 /**
- * Offline Compose Markdown renderer. It intentionally does not execute raw HTML.
- * Images are displayed as links rather than fetched, keeping chat rendering offline.
+ * Offline Compose Multiplatform Markdown renderer.
+ * Invariants:
+ *  - Never executes raw HTML.
+ *  - Never auto-fetches remote images (images remain safe links).
  */
 @Composable
 fun MarkdownText(
@@ -64,10 +65,6 @@ fun MarkdownText(
     )
 }
 
-/**
- * Renders blocks that were already parsed, used when the caller has split the
- * answer into prose and artifact listings.
- */
 @Composable
 fun MarkdownBlocks(
     blocks: List<MarkdownBlock>,
@@ -122,20 +119,20 @@ private fun MarkdownBlockView(
         is MarkdownBlock.Blockquote -> {
             val quoteColor = GlassTheme.colors.primary.copy(alpha = 0.55f)
             Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .drawBehind {
-                    drawRect(
-                        color = quoteColor,
-                        topLeft = Offset.Zero,
-                        size = size.copy(width = 3.dp.toPx())
-                    )
-                }
-                .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            block.blocks.forEach { child -> MarkdownBlockView(child, style, color.copy(alpha = 0.82f), isStreaming) }
-        }
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .drawBehind {
+                        drawRect(
+                            color = quoteColor,
+                            topLeft = Offset.Zero,
+                            size = size.copy(width = 3.dp.toPx())
+                        )
+                    }
+                    .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                block.blocks.forEach { child -> MarkdownBlockView(child, style, color.copy(alpha = 0.82f), isStreaming) }
+            }
         }
         is MarkdownBlock.ListBlock -> MarkdownListView(block, style, color, isStreaming)
         is MarkdownBlock.CodeBlock -> CodeBlockView(block, style, color)
@@ -168,9 +165,10 @@ private fun MarkdownListView(
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         list.items.forEachIndexed { index, item ->
             Row(modifier = Modifier.fillMaxWidth()) {
+                @Suppress("DEPRECATION")
                 ClickableText(
                     text = AnnotatedString(if (list.ordered) "${list.start + index}." else "•"),
-                    style = style.copy(fontWeight = FontWeight.SemiBold),
+                    style = style.copy(color = color, fontWeight = FontWeight.SemiBold),
                     modifier = Modifier.width(if (list.ordered) 30.dp else 20.dp),
                     onClick = {}
                 )
@@ -183,39 +181,6 @@ private fun MarkdownListView(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun CodeBlockView(block: MarkdownBlock.CodeBlock, style: TextStyle, color: Color) {
-    val codeStyle = style.copy(
-        fontFamily = FontFamily.Monospace,
-        fontSize = 13.sp,
-        lineHeight = 19.sp
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(GlassTheme.colors.surface.copy(alpha = 0.78f), RoundedCornerShape(10.dp))
-            .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
-    ) {
-        if (!block.language.isNullOrBlank()) {
-            ClickableText(
-                text = AnnotatedString(block.language),
-                style = style.copy(fontSize = 11.sp, color = GlassTheme.colors.onSurfaceVariant),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                onClick = {}
-            )
-        }
-        ClickableText(
-            text = highlightedCode(block.code, block.language, color),
-            style = codeStyle.copy(color = color),
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(12.dp),
-            onClick = {}
-        )
     }
 }
 
@@ -281,6 +246,7 @@ private fun InlineMarkdown(
     val annotated = remember(spans, color, linkColor, codeBackground) {
         buildInline(spans, color, linkColor, codeBackground)
     }
+    @Suppress("DEPRECATION")
     ClickableText(
         text = annotated,
         style = style.copy(color = color),
@@ -292,26 +258,12 @@ private fun InlineMarkdown(
     )
 }
 
-private fun isSafeLink(url: String): Boolean {
-    val parsed = url.toUri()
-    return parsed.scheme?.lowercase() in setOf("http", "https", "mailto")
+internal fun isSafeLink(url: String): Boolean = try {
+    val scheme = URI(url.trim()).scheme?.lowercase()
+    scheme in setOf("http", "https", "mailto")
+} catch (_: Throwable) {
+    false
 }
-
-private fun highlightedCode(code: String, language: String?, base: Color): AnnotatedString =
-    buildAnnotatedString {
-        append(code)
-        val palette = mapOf(
-            HighlightKind.KEYWORD to Color(0xFFC586C0),
-            HighlightKind.STRING to Color(0xFFCE9178),
-            HighlightKind.NUMBER to Color(0xFFB5CEA8),
-            HighlightKind.COMMENT to Color(0xFF6A9955),
-            HighlightKind.TYPE to Color(0xFF4EC9B0),
-            HighlightKind.BOOLEAN to Color(0xFF569CD6)
-        )
-        CodeSyntaxHighlighter.highlight(code, language).forEach { span ->
-            addStyle(SpanStyle(color = palette[span.kind] ?: base), span.start, span.end)
-        }
-    }
 
 private fun buildInline(
     spans: List<MarkdownInline>,
@@ -333,7 +285,7 @@ private fun buildInline(
                     else -> null
                 },
                 fontFamily = when {
-                    InlineStyle.CODE in styles -> FontFamily.Monospace
+                    InlineStyle.CODE in styles -> OffconFonts.mono
                     InlineStyle.MATH in styles -> FontFamily.Serif
                     else -> null
                 },

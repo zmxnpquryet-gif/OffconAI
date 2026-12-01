@@ -242,7 +242,7 @@ object MarkdownParser {
         return cells
     }
 
-    internal fun parseInline(text: String): List<MarkdownInline> {
+    fun parseInline(text: String): List<MarkdownInline> {
         val output = mutableListOf<MarkdownInline>()
 
         fun parseSegment(value: String, styles: Set<InlineStyle>, href: String? = null) {
