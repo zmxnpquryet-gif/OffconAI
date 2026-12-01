@@ -806,3 +806,16 @@
   - `DesktopHeaderBar.kt`, `DesktopModals.kt`, `DesktopWorkspaceScaffold.kt`, `Main.kt`: 상단 바 1클릭 엔진/API 스위처(`TopEngineSwitcher`) 추가.
   - `DesktopCoreFeaturesTest.kt`, `DesktopVisualSnapshotTest.kt`: 3종 런치 커맨드·5종 포맷·파싱·암호화 영속화 테스트 및 `08_settings_dialog_dark.png`, `09_settings_api_endpoints.png` 스냅샷 추가.
 - **검증 및 재설치**: `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest` 통과 + `/home/user/.local/opt/offconai-desktop` 재설치 및 스모크 구동 확인.
+
+## 2026-12-01 — 데스크톱 추론 엔진 내장(`llama-server` Vulkan+범용 CPU 번들) 및 PolyStrata/vLLM 원클릭 설치
+
+- **배경**: 사용자 요청("엔진 내장해.")에 따라 별도 바이너리 설치 없이 즉시 추론할 수 있도록 `llama-server`를 앱 배포본 내부에 직접 내장하고, `PolyStrata`·`vLLM`도 설정창에서 원클릭 내장 설치 가능하도록 구성함.
+- **구현 내용**:
+  - `desktop/build.gradle.kts`: `stageBundledLlamaServer` 태스크 추가(공식 `llama.cpp b12870` Vulkan + 동적 CPU 디스패치 런타임, Linux SHA-256 검증, `llama-server`와 필수 `libllama`/`libggml`/`libmtmd`만 스테이징) 및 `appResourcesRootDir` 연동, `createDistributable` 종료 시 `jpackage`가 제거한 실행 권한(`+x`) 자동 복원.
+  - `MultiEngineManager.kt` & `InferenceEngineType.kt`: `EngineInstallOrigin`(`BUNDLED`/`MANAGED`/`SYSTEM`/`CUSTOM`/`MISSING`) 추가, 앱 내장 리소스(`compose.application.resources.dir/engines/...`) 최우선 탐색 및 `LD_LIBRARY_PATH`/`PATH` 자동 주입.
+  - `HardwareDetector.kt`: 내장 `llama-server --list-devices` 직접 조회(`parseLlamaListDevices`) + Linux Vulkan ICD 폴백 추가해 AMD RADV Vulkan GPU(`AMD Radeon 610M`, 4879 MiB)를 정확히 감지.
+  - `DesktopEngineProvisioner.kt` (신규, 148줄) & `DesktopEngineCoordinator.kt` & `DesktopEngineSettingsPane.kt` & `DesktopHeaderBar.kt`: `내장됨`/`내장 설치됨`/`미설치` 배지 표시 및 `PolyStrata`(`v0.2.20-poly.8` 공식 릴리즈)·`vLLM`(격리 `.venv`) 원클릭 설치(사용자 명시 클릭 시에만 네트워크 사용).
+  - `DesktopCoreFeaturesTest.kt`: 내장 엔진 우선 탐색·`LD_LIBRARY_PATH` 주입·`llama-server --list-devices` 파싱 단위 테스트 추가.
+- **검증 및 로컬 설치**:
+  - `:desktop:createDistributable :desktop:desktopTest` — **BUILD SUCCESSFUL**.
+  - `/home/user/.local/opt/offconai-desktop/lib/app/resources/engines/llama-cpp/llama-server --version` 및 `--list-devices` 직접 실행 확인 (`Vulkan0: AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) (4879 MiB, 3861 MiB free)`), GUI 스모크 실행 오류 0건(`gui_exit=124`).

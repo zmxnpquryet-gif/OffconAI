@@ -6,6 +6,7 @@ import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.DesktopLlamaServerEngine
 import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.EngineInstallOrigin
 import com.localllm.desktop.engine.MultiEngineManager
 import com.localllm.desktop.engine.OpenAiCompatibleStreamClient
 import com.localllm.desktop.hardware.ComputeBackend
@@ -160,6 +161,53 @@ class DesktopCoreFeaturesTest {
         assertEquals(EngineConnectionMode.EXTERNAL_ENDPOINT, loaded.connectionMode)
         assertEquals(ApiEndpointFormat.LM_STUDIO, loaded.endpointFormat)
         assertEquals("sk-local-secret", loaded.externalApiKey)
+    }
+
+    @Test
+    fun `bundled engine resolver prefers app resources and configures shared library path`() {
+        val fakeResources = temp.newFolder("app_resources")
+        val fakeManaged = temp.newFolder("managed_engines")
+        val bundledBin = File(fakeResources, "engines/llama-cpp/llama-server").apply {
+            parentFile.mkdirs()
+            writeText("#!/bin/sh\necho ok\n")
+            setExecutable(true)
+        }
+        val managedPoly = File(fakeManaged, "polystrata/strata-poly").apply {
+            parentFile.mkdirs()
+            writeText("#!/bin/sh\necho ok\n")
+            setExecutable(true)
+        }
+
+        val manager = MultiEngineManager(prefsProvider = { DesktopPreferences() })
+        val (llamaFile, llamaOrigin) = manager.resolveBinaryWithOrigin(
+            DesktopEngineKind.LLAMA_CPP,
+            DesktopPreferences(),
+            resourcesDirOverride = fakeResources,
+            managedEnginesRootOverride = fakeManaged
+        )
+        assertEquals(bundledBin.absolutePath, llamaFile?.absolutePath)
+        assertEquals(EngineInstallOrigin.BUNDLED, llamaOrigin)
+
+        val (polyFile, polyOrigin) = manager.resolveBinaryWithOrigin(
+            DesktopEngineKind.POLYSTRATA,
+            DesktopPreferences(),
+            resourcesDirOverride = fakeResources,
+            managedEnginesRootOverride = fakeManaged
+        )
+        assertEquals(managedPoly.absolutePath, polyFile?.absolutePath)
+        assertEquals(EngineInstallOrigin.MANAGED, polyOrigin)
+
+        val pb = ProcessBuilder(bundledBin.absolutePath)
+        manager.configureLibraryEnvironment(pb, bundledBin)
+        val envVal = pb.environment()["LD_LIBRARY_PATH"] ?: pb.environment()["PATH"] ?: ""
+        assertTrue(envVal.contains(bundledBin.parentFile.absolutePath))
+
+        val parsedGpu = HardwareDetector.parseLlamaListDevices(
+            "Available devices:\n  Vulkan0: AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) (4879 MiB, 3839 MiB free)\n"
+        )
+        assertEquals("AMD Radeon 610M", parsedGpu?.first)
+        assertEquals(5, parsedGpu?.second)
+        assertEquals(ComputeBackend.VULKAN, parsedGpu?.third)
     }
 
     @Test
