@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.localllm.shared.ui.OffconFonts
 import com.localllm.android.ui.theme.AmberBgDark
 import com.localllm.android.ui.theme.AmberGold
 import com.localllm.android.ui.theme.AmberSurfaceDark
@@ -137,18 +138,21 @@ data class GlassType(
     val labelSmall: TextStyle
 )
 
-private fun glassType() = GlassType(
-    headlineMedium = TextStyle(fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium),
-    titleLarge = TextStyle(fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
-    titleMedium = TextStyle(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
-    titleSmall = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
-    bodyLarge = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
-    bodySmall = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
-    labelLarge = TextStyle(fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
-    labelMedium = TextStyle(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
-    labelSmall = TextStyle(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium)
-)
+private fun glassType(): GlassType {
+    val sans = OffconFonts.sans
+    return GlassType(
+        headlineMedium = TextStyle(fontFamily = sans, fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Medium),
+        titleLarge = TextStyle(fontFamily = sans, fontSize = 20.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
+        titleMedium = TextStyle(fontFamily = sans, fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+        titleSmall = TextStyle(fontFamily = sans, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+        bodyLarge = TextStyle(fontFamily = sans, fontSize = 15.sp, lineHeight = 22.sp),
+        bodyMedium = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = TextStyle(fontFamily = sans, fontSize = 13.sp, lineHeight = 18.sp),
+        labelLarge = TextStyle(fontFamily = sans, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+        labelMedium = TextStyle(fontFamily = sans, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium),
+        labelSmall = TextStyle(fontFamily = sans, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Medium)
+    )
+}
 
 private val baselineTertiaryDark = Color(0xFFCCC2DC)
 private val baselineTertiaryLight = Color(0xFF7D5260)
@@ -370,27 +374,7 @@ fun GlassTheme(
         else -> systemDark
     }
     val colors = glassColors(themeColorName, dark)
-
-    // Keep system-bar icon appearance in sync with the resolved app theme
-    // (which can diverge from the system theme via the in-app preference).
-    // Without this, some OEM builds show white status icons over the light
-    // app background, making them invisible.
-    val view = androidx.compose.ui.platform.LocalView.current
-    if (!view.isInEditMode) {
-        androidx.compose.runtime.SideEffect {
-            var context = view.context
-            while (context !is android.app.Activity && context is android.content.ContextWrapper) {
-                context = (context as android.content.ContextWrapper).baseContext
-            }
-            if (context is android.app.Activity) {
-                val controller = androidx.core.view.WindowCompat.getInsetsController(
-                    context.window, context.window.decorView
-                )
-                controller.isAppearanceLightStatusBars = !dark
-                controller.isAppearanceLightNavigationBars = !dark
-            }
-        }
-    }
+    ApplyPlatformSystemBars(dark)
 
     CompositionLocalProvider(
         LocalGlassColors provides colors,

@@ -12,6 +12,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -40,6 +43,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -72,17 +77,24 @@ fun GSwitch(
         targetValue = if (checked) 1f else 0f, label = "switch"
     )
     val onChange = onCheckedChange
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = modifier
             .size(width = 52.dp, height = 48.dp)
             .then(
                 if (onChange != null) {
-                    Modifier.toggleable(
-                        value = checked,
-                        enabled = enabled,
-                        role = Role.Switch,
-                        onValueChange = onChange
-                    )
+                    Modifier
+                        .hoverable(interactionSource = interaction, enabled = enabled)
+                        .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                        .toggleable(
+                            value = checked,
+                            interactionSource = interaction,
+                            indication = null,
+                            enabled = enabled,
+                            role = Role.Switch,
+                            onValueChange = onChange
+                        )
                 } else {
                     Modifier
                 }
@@ -94,9 +106,12 @@ fun GSwitch(
                 .size(width = 52.dp, height = 30.dp)
                 .clip(RoundedCornerShape(15.dp))
                 .background(
-                    if (checked) activeColor
-                    else if (colors.background.luminance() < 0.5f) colors.surfaceVariant
-                    else colors.outline
+                    when {
+                        checked && hovered -> activeColor.copy(alpha = 0.88f)
+                        checked -> activeColor
+                        colors.background.luminance() < 0.5f -> colors.surfaceVariant
+                        else -> colors.outline
+                    }
                 )
                 .padding(3.dp),
             contentAlignment = Alignment.CenterStart
@@ -213,6 +228,8 @@ fun GFilterChip(
 ) {
     val colors = GlassTheme.colors
     val isDark = colors.background.luminance() < 0.5f
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     CompositionLocalProvider(
         LocalGContentColor provides if (selected) colors.primary else colors.onSurfaceVariant
     ) {
@@ -220,10 +237,24 @@ fun GFilterChip(
             modifier = modifier
                 .clip(RoundedCornerShape(12.dp))
                 .background(
-                    if (selected) colors.primary.copy(alpha = if (isDark) 0.26f else 0.12f)
-                    else colors.surfaceVariant
+                    when {
+                        selected -> colors.primary.copy(alpha = if (isDark) 0.26f else 0.12f)
+                        hovered -> colors.surfaceVariant.copy(alpha = 0.85f)
+                        else -> colors.surfaceVariant
+                    }
                 )
-                .clickable(onClick = onClick)
+                .border(
+                    width = 1.dp,
+                    color = when {
+                        selected -> colors.primary.copy(alpha = 0.45f)
+                        hovered -> colors.outline.copy(alpha = 0.65f)
+                        else -> Color.Transparent
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                )
+                .hoverable(interactionSource = interaction)
+                .pointerHoverIcon(PointerIcon.Hand)
+                .clickable(interactionSource = interaction, indication = null, onClick = onClick)
                 .padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             content = {

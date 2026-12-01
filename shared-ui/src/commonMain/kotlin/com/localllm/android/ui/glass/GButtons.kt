@@ -3,7 +3,9 @@ package com.localllm.android.ui.glass
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,13 +25,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
-/** Primary glass button. */
+/** Primary glass button with desktop hover feedback and hand pointer. */
 @Composable
 fun GButton(
     onClick: () -> Unit,
@@ -42,13 +46,21 @@ fun GButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
     val bg = containerColor ?: if (danger) GlassTheme.colors.error else GlassTheme.colors.primary
     val fg = contentColor ?: if (danger) GlassTheme.colors.onErrorContainer else GlassTheme.colors.onPrimary
+    val bgAlpha = when {
+        pressed -> 0.82f
+        hovered && enabled -> 0.92f
+        else -> 1f
+    }
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(12.dp))
-            .background(bg.copy(alpha = if (pressed) 0.86f else 1f))
+            .background(bg.copy(alpha = bgAlpha))
+            .hoverable(interactionSource = interaction, enabled = enabled)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 10.dp)
             .defaultMinSize(minHeight = 44.dp),
@@ -62,7 +74,7 @@ fun GButton(
     )
 }
 
-/** Glass outline button. */
+/** Glass outline button with desktop hover feedback and hand pointer. */
 @Composable
 fun GOutlineButton(
     onClick: () -> Unit,
@@ -72,12 +84,21 @@ fun GOutlineButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val hovered by interaction.collectIsHoveredAsState()
+    val bg = when {
+        pressed -> GlassTheme.colors.surfaceVariant
+        hovered && enabled -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f)
+        else -> GlassTheme.colors.surface
+    }
+    val borderColor = if (hovered && enabled) GlassTheme.colors.primary.copy(alpha = 0.45f) else GlassTheme.colors.outline
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(12.dp))
-            .background(if (pressed) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface)
-            .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(12.dp))
+            .background(bg)
+            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .hoverable(interactionSource = interaction, enabled = enabled)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
@@ -86,7 +107,7 @@ fun GOutlineButton(
     )
 }
 
-/** Borderless text button. */
+/** Borderless text button with hover surface tint and hand pointer. */
 @Composable
 fun GTextButton(
     onClick: () -> Unit,
@@ -94,11 +115,16 @@ fun GTextButton(
     enabled: Boolean = true,
     content: @Composable RowScope.() -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Row(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(10.dp))
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .hoverable(interactionSource = interaction, enabled = enabled)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
@@ -106,7 +132,7 @@ fun GTextButton(
     )
 }
 
-/** 48dp glass icon button (meets the minimum touch-target size). */
+/** 48dp glass icon button (meets minimum touch-target size + desktop hover). */
 @Composable
 fun GIconButton(
     onClick: () -> Unit,
@@ -114,26 +140,23 @@ fun GIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
             .size(48.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .hoverable(interactionSource = interaction, enabled = enabled)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
         content = { content() }
     )
 }
 
-/**
- * Compact secondary icon action: the glyph keeps its small visual size while the touch
- * area stays 48dp.
- *
- * Passing `Modifier.size(28.dp)` to [GIconButton] does not work — the caller's fixed
- * constraint wins and the tap target shrinks with the glyph. Delete/dismiss actions were
- * therefore 24–32dp in several screens; this composable keeps the same pixels on screen
- * and restores the accessibility minimum.
- */
+/** Compact secondary icon action with 48dp accessible hit area and desktop hover. */
 @Composable
 fun GCompactIconButton(
     onClick: () -> Unit,
@@ -141,12 +164,17 @@ fun GCompactIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
     Box(
         modifier = modifier
             .alpha(if (enabled) 1f else 0.4f)
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .hoverable(interactionSource = interaction, enabled = enabled)
+            .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
         content = { content() }
     )
@@ -165,6 +193,6 @@ fun GIcon(
         imageVector = imageVector,
         contentDescription = contentDescription,
         modifier = modifier,
-        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(resolved)
+        colorFilter = ColorFilter.tint(resolved)
     )
 }

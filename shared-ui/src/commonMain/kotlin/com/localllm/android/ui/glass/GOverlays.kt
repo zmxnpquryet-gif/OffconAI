@@ -40,7 +40,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,7 +47,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.localllm.android.R
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
 
 /** Full-screen scaffold replacing M3 Scaffold (no insets magic; callers own padding). */
 @Composable
@@ -203,10 +203,10 @@ fun GSheet(
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (!visible) return
-    val dismissLabel = stringResource(R.string.close)
+    val dismissLabel = SharedI18n.get(SharedTextKey.CLOSE)
     Dialog(
         onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxSheetContentHeight = maxHeight * maxHeightFraction
@@ -270,7 +270,7 @@ fun GDrawer(
             enter = fadeIn(),
             exit = fadeOut()
         ) {
-            val dismissLabel = stringResource(R.string.close)
+            val dismissLabel = SharedI18n.get(SharedTextKey.CLOSE)
             Box(
                 modifier = Modifier
                     .fillMaxSize()
