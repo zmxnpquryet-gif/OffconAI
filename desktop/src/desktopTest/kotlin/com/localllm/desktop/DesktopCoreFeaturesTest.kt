@@ -5,6 +5,7 @@ import com.localllm.android.model.LlmModel
 import com.localllm.desktop.engine.DesktopLlamaServerEngine
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.hardware.HardwareDetector
+import com.localllm.desktop.hardware.HuggingFaceModelResolver
 import com.localllm.desktop.hardware.LocalModelScanner
 import com.localllm.desktop.mcp.StdioMcpHost
 import com.localllm.desktop.p2p.LanP2pBridge
@@ -78,6 +79,22 @@ class DesktopCoreFeaturesTest {
 
         val hw = HardwareDetector.detect()
         assertEquals(3, HardwareDetector.recommendModels(hw).size)
+        assertTrue(HardwareDetector.curatedDesktopCatalog(hw).size >= 6)
+
+        assertEquals("unsloth/Qwen3.5-4B-GGUF", HuggingFaceModelResolver.normalizeRepoId("https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/tree/main"))
+        assertEquals("Q4_K_M", HuggingFaceModelResolver.detectQuantization("Qwen3.5-4B-Q4_K_M.gguf"))
+        assertEquals("IQ4_XS", HuggingFaceModelResolver.detectQuantization("gemma-4-IQ4_XS.gguf"))
+    }
+
+    @Test
+    fun `ollama manifest reader maps sha256 blob names to readable model tags`() {
+        val manifests = temp.newFolder("ollama_manifests")
+        val modelDir = File(manifests, "registry.ollama.ai/library/qwen3.5").apply { mkdirs() }
+        File(modelDir, "4b").writeText(
+            """{"layers":[{"mediaType":"application/vnd.ollama.image.model","digest":"sha256:abcdef123456"}]}"""
+        )
+        val resolved = LocalModelScanner.readOllamaManifestNames(manifests)
+        assertEquals("qwen3.5:4b", resolved["sha256-abcdef123456"])
     }
 
     @Test

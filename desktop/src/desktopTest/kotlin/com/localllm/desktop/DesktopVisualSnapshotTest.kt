@@ -11,13 +11,17 @@ import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HardwareDetector
 import com.localllm.desktop.hardware.HardwareProfile
+import com.localllm.desktop.hardware.RemoteGgufEntry
 import com.localllm.desktop.mcp.PendingDiffApproval
 import com.localllm.desktop.rag.RagEvidenceChunk
 import com.localllm.desktop.rag.WatchedFolderStatus
+import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.desktop.state.InspectorTab
 import com.localllm.desktop.ui.DesktopWorkspaceScaffold
+import com.localllm.desktop.ui.ModelManagerTab
+import com.localllm.desktop.ui.SettingsTab
 import com.localllm.shared.core.SharedI18n
 import com.localllm.shared.core.SharedLanguage
 import org.jetbrains.skia.EncodedImageFormat
@@ -93,7 +97,12 @@ class DesktopVisualSnapshotTest {
         )
     )
 
-    private fun renderSnapshot(fileName: String, state: DesktopUiState) {
+    private fun renderSnapshot(
+        fileName: String,
+        state: DesktopUiState,
+        settingsTab: SettingsTab = SettingsTab.APPEARANCE,
+        modelTab: ModelManagerTab = ModelManagerTab.INSTALLED
+    ) {
         SharedI18n.currentLanguage = state.language
         val scene = ImageComposeScene(width = 1360, height = 840, density = Density(1f)) {
             DesktopWorkspaceScaffold(
@@ -123,7 +132,9 @@ class DesktopVisualSnapshotTest {
                 onResolveDiff = { _, _ -> },
                 onToggleStdioMcp = {},
                 onSetLocalApi = {},
-                onSetLanP2p = {}
+                onSetLanP2p = {},
+                initialSettingsTab = settingsTab,
+                initialModelTab = modelTab
             )
         }
         try {
@@ -140,14 +151,35 @@ class DesktopVisualSnapshotTest {
     }
 
     @Test
-    fun `renders all 5 mandatory phase 4 visual snapshots`() {
+    fun `renders all mandatory phase 4 plus upgraded model manager and settings snapshots`() {
+        val catalog = HardwareDetector.curatedDesktopCatalog(sampleHw)
+        val extraModels = listOf(
+            DiscoveredLocalModel("OffconAI", File("/models/Qwen3.5-14B-Q4_K_M.gguf"), sampleModel, managedByOffcon = true),
+            DiscoveredLocalModel(
+                "LM Studio",
+                File("/home/user/.lmstudio/models/gemma-4-E4B-it-Q4_K_M.gguf"),
+                catalog[1].model.copy(localFilePath = "/home/user/.lmstudio/models/gemma-4-E4B-it-Q4_K_M.gguf", hasMmproj = true),
+                managedByOffcon = false
+            ),
+            DiscoveredLocalModel(
+                "Ollama",
+                File("/home/user/.ollama/models/blobs/sha256-abc123"),
+                catalog[0].model.copy(name = "qwen3.5:4b", localFilePath = "/home/user/.ollama/models/blobs/sha256-abc123"),
+                managedByOffcon = false
+            )
+        )
         val baseState = DesktopUiState(
-            prefs = DesktopPreferences(settings = GenerationSettings(darkModePreference = "dark", themeColorName = "offcon")),
+            prefs = DesktopPreferences(
+                settings = GenerationSettings(darkModePreference = "dark", themeColorName = "offcon"),
+                llamaServerBinaryPath = "/usr/local/bin/llama-server"
+            ),
             language = SharedLanguage.KO,
             hardware = sampleHw,
-            discoveredModels = listOf(DiscoveredLocalModel("LM Studio", File("/models/Qwen3.5-14B-Q4_K_M.gguf"), sampleModel)),
-            recommendedModels = HardwareDetector.recommendModels(sampleHw),
+            discoveredModels = extraModels,
+            catalogModels = catalog,
+            recommendedModels = catalog.take(3),
             activeModel = sampleModel,
+            isModelLoaded = true,
             conversations = sampleConversations,
             activeConversationId = "c1",
             watchedFolders = listOf(WatchedFolderStatus("/home/user/offconai/docs", fileCount = 14, chunkCount = 92, watching = true))
@@ -204,6 +236,33 @@ class DesktopVisualSnapshotTest {
         renderSnapshot(
             "05_first_run_wizard.png",
             baseState.copy(showFirstRunWizard = true)
+        )
+
+        // 6) Dedicated Model Manager — Installed Models
+        renderSnapshot(
+            "06_model_manager_installed.png",
+            baseState.copy(destination = DesktopDestination.MODELS),
+            modelTab = ModelManagerTab.INSTALLED
+        )
+
+        // 7) Dedicated Model Manager — Catalog & Hugging Face Lookup
+        renderSnapshot(
+            "07_model_manager_catalog.png",
+            baseState.copy(
+                destination = DesktopDestination.MODELS,
+                remoteLookupResults = listOf(
+                    RemoteGgufEntry("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q4_K_M.gguf", "https://huggingface.co/...", 2_680_000_000L, null, "Q4_K_M", false),
+                    RemoteGgufEntry("unsloth/Qwen3.5-4B-GGUF", "Qwen3.5-4B-Q8_0.gguf", "https://huggingface.co/...", 4_350_000_000L, null, "Q8_0", false)
+                )
+            ),
+            modelTab = ModelManagerTab.CATALOG
+        )
+
+        // 8) Redesigned Split-Pane Settings Dialog
+        renderSnapshot(
+            "08_settings_dialog_dark.png",
+            baseState.copy(messages = sampleMessages, showSettingsModal = true),
+            settingsTab = SettingsTab.ENGINE
         )
     }
 }
