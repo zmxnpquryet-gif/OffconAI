@@ -10,11 +10,25 @@ import java.util.TimeZone
 /**
  * Low-level HTTP/1.1 response, chunked transfer, and loopback-validated CORS header writer.
  */
-internal object HttpWireWriter {
+object HttpWireWriter {
+
+    fun isAllowedCorsOrigin(origin: String?): Boolean {
+        if (origin.isNullOrBlank()) return false
+        return try {
+            val uri = java.net.URI(origin.trim())
+            val scheme = uri.scheme?.lowercase() ?: return false
+            if (scheme != "http" && scheme != "https") return false
+            if (uri.rawUserInfo != null) return false
+            val host = uri.host?.lowercase() ?: return false
+            host == "localhost" || host == "127.0.0.1" || host == "::1"
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     fun validatedCorsOrigin(origin: String?): String? {
         if (origin.isNullOrBlank()) return null
-        return if (OllamaApiServer.isAllowedCorsOrigin(origin)) origin else null
+        return if (isAllowedCorsOrigin(origin)) origin else null
     }
 
     fun sendCorsPreflight(output: OutputStream, origin: String?) {

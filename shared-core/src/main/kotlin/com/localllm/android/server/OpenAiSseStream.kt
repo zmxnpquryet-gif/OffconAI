@@ -23,7 +23,7 @@ import java.io.OutputStream
  *     `finish_reason = "tool_calls"`; otherwise `finish_reason = "stop"`;
  *  4. `data: [DONE]`.
  */
-internal object OpenAiSseStream {
+object OpenAiSseStream {
 
     /**
      * @param dialect the tool dialect in use, or null when tools were not offered to

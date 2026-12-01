@@ -10,7 +10,7 @@ import org.json.JSONObject
 /**
  * Pure JSON request/response mappers for Ollama (`/api/`) and OpenAI (`/v1/`) protocols.
  */
-internal object ApiPayloadMapper {
+object ApiPayloadMapper {
 
     data class EffectiveRequestOptions(
         val settings: GenerationSettings,

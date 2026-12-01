@@ -52,19 +52,8 @@ class OllamaApiServer(
         private const val MAX_CONNECTIONS = 32
         private const val MAX_PREAUTH_CONNECTIONS = 8
 
-        internal fun isAllowedCorsOrigin(origin: String?): Boolean {
-            if (origin.isNullOrBlank()) return false
-            return try {
-                val uri = java.net.URI(origin.trim())
-                val scheme = uri.scheme?.lowercase() ?: return false
-                if (scheme != "http" && scheme != "https") return false
-                if (uri.rawUserInfo != null) return false
-                val host = uri.host?.lowercase() ?: return false
-                host == "localhost" || host == "127.0.0.1" || host == "::1"
-            } catch (_: Exception) {
-                false
-            }
-        }
+        internal fun isAllowedCorsOrigin(origin: String?): Boolean =
+            HttpWireWriter.isAllowedCorsOrigin(origin)
 
         internal fun readHttpLine(
             input: InputStream,

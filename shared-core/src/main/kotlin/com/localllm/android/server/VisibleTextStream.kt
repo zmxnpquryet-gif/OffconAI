@@ -22,7 +22,7 @@ import com.localllm.android.model.ToolCallTemplate
  * [finish] flushes the remainder once the turn — and therefore the visible text — is
  * final.
  */
-internal class VisibleTextStream(
+class VisibleTextStream(
     private val template: ToolCallTemplate,
     private val extractVisible: (String, ToolCallTemplate) -> String = { text, t ->
         McpToolProtocol.visibleText(text, t)
