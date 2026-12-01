@@ -108,6 +108,10 @@ val fetchSherpaAar = tasks.register("fetchSherpaAar") {
 
 tasks.matching { it.name == "preBuild" }.configureEach { dependsOn(fetchSherpaAar) }
 
+val enableAbiSplits = providers.gradleProperty("offcon.abiSplits")
+  .map { it.equals("true", ignoreCase = true) }
+  .getOrElse(false)
+
 android {
   namespace = "com.localllm.android"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -118,8 +122,20 @@ android {
     targetSdk = 36
     versionCode = 28
     versionName = "2.3.2"
-    ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
+    if (!enableAbiSplits) {
+      ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
+    }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+  if (enableAbiSplits) {
+    splits {
+      abi {
+        isEnable = true
+        reset()
+        include("arm64-v8a", "x86_64")
+        isUniversalApk = true
+      }
+    }
   }
   signingConfigs {
     if (hasReleaseSigning) {
@@ -173,6 +189,8 @@ android {
 }
 
 dependencies {
+  implementation(project(":shared-core"))
+  implementation(project(":shared-ui"))
   implementation(platform(libs.androidx.compose.bom))
   implementation(libs.androidx.activity.compose)
   implementation(libs.androidx.compose.ui)

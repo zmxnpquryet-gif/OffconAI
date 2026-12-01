@@ -25,4 +25,6 @@ dependencyResolutionManagement {
 rootProject.name = "OffconAI"
 
 include(":app")
+include(":shared-core")
+include(":shared-ui")
 include(":desktop")
