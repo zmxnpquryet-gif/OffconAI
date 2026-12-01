@@ -32,26 +32,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-data class McpTool(
-    val name: String,
-    val description: String,
-    val parameters: String
-)
-
-data class McpConnectionResult(
-    val isSuccess: Boolean,
-    val serverName: String,
-    val tools: List<McpTool>,
-    val latencyMs: Long,
-    val message: String
-)
-
-data class McpToolCallResult(
-    val isSuccess: Boolean,
-    val text: String,
-    val message: String
-)
-
 /**
  * Real MCP client speaking JSON-RPC 2.0.
  *

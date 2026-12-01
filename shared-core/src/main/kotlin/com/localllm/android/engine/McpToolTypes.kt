@@ -1,5 +1,30 @@
 package com.localllm.android.engine
 
+data class McpTool(
+    val name: String,
+    val description: String,
+    val parameters: String
+)
+
+data class McpConnectionResult(
+    val isSuccess: Boolean,
+    val serverName: String,
+    val tools: List<McpTool>,
+    val latencyMs: Long,
+    val message: String
+)
+
+data class McpToolCallResult(
+    val isSuccess: Boolean,
+    val text: String,
+    val message: String
+)
+
+object McpLimits {
+    const val MAX_TOOL_SCHEMA_CHARS: Int = 2000
+    const val MAX_TOOLS_CONTEXT_CHARS: Int = 4000
+}
+
 /** A tool invocation the model asked for. Never executed without user confirmation. */
 data class McpToolCall(
     val name: String,
