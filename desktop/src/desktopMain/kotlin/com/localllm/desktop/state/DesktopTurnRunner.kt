@@ -17,6 +17,7 @@ import com.localllm.shared.core.engine.SharedLlmEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.util.UUID
 
 /**
  * Executes a streaming chat turn with 45ms UI publish throttling, RAG hybrid evidence
@@ -44,7 +45,8 @@ internal object DesktopTurnRunner {
         toolTemplate: ToolCallTemplate = ToolCallTemplate.HERMES,
         onInvokeTool: suspend (McpToolCall) -> McpToolCallResult = {
             McpToolCallResult(false, "", "No MCP tool invoker configured")
-        }
+        },
+        messageId: String = UUID.randomUUID().toString()
     ) {
         val evidence = folderRag.hybridSearch(promptText, limit = 4)
         onEvidence(evidence)
@@ -122,6 +124,7 @@ internal object DesktopTurnRunner {
                         lastWasReasoning = chunk.isReasoning
                         onStreaming(
                             ChatMessage(
+                                id = messageId,
                                 conversationId = convId,
                                 role = MessageRole.ASSISTANT,
                                 content = roundContent,
@@ -161,6 +164,7 @@ internal object DesktopTurnRunner {
                 loopMessages += EngineChatMessage("user", toolResultsText)
                 onStreaming(
                     ChatMessage(
+                        id = messageId,
                         conversationId = convId,
                         role = MessageRole.ASSISTANT,
                         content = "",
@@ -182,6 +186,7 @@ internal object DesktopTurnRunner {
             val savedReasoning = mergedReasoning()
             store.upsertMessage(
                 ChatMessage(
+                    id = messageId,
                     conversationId = convId,
                     role = MessageRole.ASSISTANT,
                     content = cleanedContent.ifBlank { if (!savedReasoning.isNullOrBlank()) "" else "(empty response)" },
@@ -197,6 +202,7 @@ internal object DesktopTurnRunner {
                 if (finalContent.isNotBlank() || !savedReasoning.isNullOrBlank()) {
                     store.upsertMessage(
                         ChatMessage(
+                            id = messageId,
                             conversationId = convId,
                             role = MessageRole.ASSISTANT,
                             content = finalContent,
@@ -217,6 +223,7 @@ internal object DesktopTurnRunner {
             val combinedContent = if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else errorNote
             store.upsertMessage(
                 ChatMessage(
+                    id = messageId,
                     conversationId = convId,
                     role = MessageRole.ASSISTANT,
                     content = combinedContent,

@@ -294,17 +294,9 @@ class DesktopMtpAndMcpTest {
             DesktopFolderRag(File(dir, "rag.db")).use { rag ->
                 val conv = Conversation(id = "c-att", title = "Attach", modelId = "m")
                 store.upsertConversation(conv)
-                val att = com.localllm.android.model.ChatAttachment(
-                    uriString = noteFile.absolutePath,
-                    mimeType = "text/markdown",
-                    fileName = noteFile.name,
-                    isImage = false
-                )
+                val att = com.localllm.android.model.ChatAttachment(noteFile.absolutePath, "text/markdown", noteFile.name, false)
                 val userMsg = com.localllm.android.model.ChatMessage(
-                    conversationId = conv.id,
-                    role = com.localllm.android.model.MessageRole.USER,
-                    content = "Summarize this",
-                    attachment = att
+                    conversationId = conv.id, role = com.localllm.android.model.MessageRole.USER, content = "Summarize this", attachment = att
                 )
                 store.upsertMessage(userMsg)
                 val reloaded = store.listMessages(conv.id)
@@ -344,6 +336,56 @@ class DesktopMtpAndMcpTest {
                 assertTrue(capturedPrompt.contains("[Attached file: spec.md]"))
                 assertTrue(capturedPrompt.contains("Zero unsolicited network calls."))
                 assertTrue(capturedPrompt.contains("Summarize this"))
+            }
+        }
+    }
+
+    @Test
+    fun `turn runner preserves a single stable message id across all streaming updates and final save`() = runBlocking {
+        val dir = temp.newFolder("stable_id_test")
+        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
+            DesktopFolderRag(File(dir, "rag.db")).use { rag ->
+                val conv = Conversation(id = "c-stable", title = "Stable", modelId = "m")
+                store.upsertConversation(conv)
+                val fakeEngine = object : SharedLlmEngine {
+                    override val activeModel: LlmModel? = null
+                    override val isModelLoaded: Boolean = true
+                    override suspend fun loadModel(model: LlmModel, settings: GenerationSettings) = "ok"
+                    override suspend fun unloadModel() {}
+                    override fun stopGeneration() {}
+                    override fun generateStream(
+                        messages: List<EngineChatMessage>,
+                        settings: GenerationSettings,
+                        imagePaths: List<String>,
+                        maxTokens: Int?
+                    ) = flow {
+                        emit(GenerationChunk("a", true, "step 1", "", 10f, 10f, 1, false))
+                        kotlinx.coroutines.delay(60L)
+                        emit(GenerationChunk("b", true, "step 1 step 2", "", 12f, 10f, 2, false))
+                        kotlinx.coroutines.delay(60L)
+                        emit(GenerationChunk("ans", false, "step 1 step 2", "Final answer", 15f, 10f, 5, true))
+                    }
+                }
+                val streamingIds = mutableListOf<String>()
+                DesktopTurnRunner.runTurn(
+                    convId = conv.id,
+                    promptText = "Think please",
+                    history = emptyList(),
+                    attachments = emptyList(),
+                    baseSystemPrompt = "",
+                    settings = GenerationSettings(),
+                    engine = fakeEngine,
+                    folderRag = rag,
+                    store = store,
+                    onEvidence = {},
+                    onStreaming = { msg -> if (msg != null) streamingIds += msg.id },
+                    onFinished = {},
+                    messageId = "fixed-turn-id"
+                )
+                assertTrue("Expected >= 2 streaming emissions, got $streamingIds", streamingIds.size >= 2)
+                assertTrue(streamingIds.all { it == "fixed-turn-id" })
+                assertEquals("fixed-turn-id", store.listMessages(conv.id).last().id)
             }
         }
     }

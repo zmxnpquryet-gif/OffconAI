@@ -1,5 +1,7 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -130,7 +132,11 @@ fun DesktopChatPane(
                             onEdit = {
                                 draft = msg.content
                                 onEditMessage(msg.content)
-                            }
+                            },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(160),
+                                placementSpec = tween(180)
+                            )
                         )
                     }
                 }
@@ -169,7 +175,8 @@ private fun DesktopMessageRow(
     strings: DesktopStrings.Strings,
     onRegenerate: () -> Unit,
     onFork: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val clipboard = LocalClipboardManager.current
     val rowInteraction = remember { MutableInteractionSource() }
@@ -185,7 +192,7 @@ private fun DesktopMessageRow(
 
     if (message.role == MessageRole.USER) {
         Row(
-            modifier = Modifier.fillMaxWidth().hoverable(rowInteraction),
+            modifier = modifier.fillMaxWidth().hoverable(rowInteraction),
             horizontalArrangement = Arrangement.End
         ) {
             Column(
@@ -221,7 +228,7 @@ private fun DesktopMessageRow(
         }
     } else {
         Column(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .hoverable(rowInteraction)
         ) {
@@ -283,10 +290,14 @@ private fun MessageActionPill(label: String, emphasized: Boolean, onClick: () ->
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val alpha = if (hovered || emphasized) 1f else 0.55f
+    val pillBg by animateColorAsState(
+        targetValue = if (hovered) GlassTheme.colors.surfaceVariant else Color.Transparent,
+        animationSpec = tween(120)
+    )
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(7.dp))
-            .background(if (hovered) GlassTheme.colors.surfaceVariant else Color.Transparent)
+            .background(pillBg)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

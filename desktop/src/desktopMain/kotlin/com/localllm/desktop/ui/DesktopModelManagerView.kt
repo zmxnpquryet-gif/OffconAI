@@ -1,5 +1,7 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -151,36 +153,42 @@ fun DesktopModelManagerView(
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            Column(
-                modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                when (tab) {
-                    ModelManagerTab.INSTALLED -> InstalledModelsSection(
-                        state = state,
-                        strings = strings,
-                        filter = search,
-                        onLoad = onLoadModel,
-                        onUnload = onUnloadModel,
-                        onRequestDelete = { deleteCandidate = it },
-                        onAssignDrafter = onAssignDrafter,
-                        onGoToCatalog = { tab = ModelManagerTab.CATALOG }
-                    )
-                    ModelManagerTab.CATALOG -> ModelCatalogDownloadSection(
-                        state = state,
-                        strings = strings,
-                        onLookupHf = onLookupHf,
-                        onDownloadCatalog = onDownloadCatalog,
-                        onDownloadRemote = onDownloadRemote,
-                        onCancelDownload = onCancelDownload,
-                        onLoadModel = onLoadModel
-                    )
-                    ModelManagerTab.FOLDERS -> ModelFoldersSection(
-                        state = state,
-                        strings = strings,
-                        onAddFolder = onAddModelFolder,
-                        onRemoveFolder = onRemoveModelFolder
-                    )
+            Crossfade(
+                targetState = tab,
+                animationSpec = tween(150),
+                modifier = Modifier.weight(1f).fillMaxWidth()
+            ) { currentTab ->
+                Column(
+                    modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    when (currentTab) {
+                        ModelManagerTab.INSTALLED -> InstalledModelsSection(
+                            state = state,
+                            strings = strings,
+                            filter = search,
+                            onLoad = onLoadModel,
+                            onUnload = onUnloadModel,
+                            onRequestDelete = { deleteCandidate = it },
+                            onAssignDrafter = onAssignDrafter,
+                            onGoToCatalog = { tab = ModelManagerTab.CATALOG }
+                        )
+                        ModelManagerTab.CATALOG -> ModelCatalogDownloadSection(
+                            state = state,
+                            strings = strings,
+                            onLookupHf = onLookupHf,
+                            onDownloadCatalog = onDownloadCatalog,
+                            onDownloadRemote = onDownloadRemote,
+                            onCancelDownload = onCancelDownload,
+                            onLoadModel = onLoadModel
+                        )
+                        ModelManagerTab.FOLDERS -> ModelFoldersSection(
+                            state = state,
+                            strings = strings,
+                            onAddFolder = onAddModelFolder,
+                            onRemoveFolder = onRemoveModelFolder
+                        )
+                    }
                 }
             }
         }
@@ -191,10 +199,8 @@ fun DesktopModelManagerView(
                 title = { GText(strings.deleteModelTitle, style = GlassTheme.type.titleSmall) },
                 text = { GText("${target.model.name}\n\n${strings.deleteModelBody}", style = GlassTheme.type.bodySmall, color = GlassTheme.colors.onSurfaceVariant) },
                 confirmButton = {
-                    GTextButton(onClick = {
-                        onDeleteLocalModel(target)
-                        deleteCandidate = null
-                    }) { GText(strings.delete, color = GlassTheme.colors.error) }
+                    val textColor = GlassTheme.colors.error
+                    GTextButton(onClick = { onDeleteLocalModel(target); deleteCandidate = null }) { GText(strings.delete, color = textColor) }
                 },
                 dismissButton = {
                     GTextButton(onClick = { deleteCandidate = null }) { GText(strings.cancel) }

@@ -1,5 +1,8 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,12 +72,14 @@ fun DesktopPrimaryButton(
         isDark -> Color(0xFF0E1117)
         else -> Color.White
     }
+    val btnAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, animationSpec = tween(140))
+    val animatedBg by animateColorAsState(bg.copy(alpha = if (hovered && enabled) 0.88f else 1f), animationSpec = tween(120))
     Row(
         modifier = modifier
             .height(32.dp)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(btnAlpha)
             .clip(RoundedCornerShape(7.dp))
-            .background(bg.copy(alpha = if (hovered && enabled) 0.88f else 1f))
+            .background(animatedBg)
             .hoverable(interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -99,13 +104,22 @@ fun DesktopSecondaryButton(
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
     val colors = GlassTheme.colors
+    val btnAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, animationSpec = tween(140))
+    val animatedBg by animateColorAsState(
+        if (hovered && enabled) colors.surfaceVariant else colors.background.copy(alpha = 0.7f),
+        animationSpec = tween(120)
+    )
+    val animatedBorder by animateColorAsState(
+        if (hovered && enabled) colors.onSurfaceVariant.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.75f),
+        animationSpec = tween(120)
+    )
     Row(
         modifier = modifier
             .height(32.dp)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(btnAlpha)
             .clip(RoundedCornerShape(7.dp))
-            .background(if (hovered && enabled) colors.surfaceVariant else colors.background.copy(alpha = 0.7f))
-            .border(1.dp, if (hovered && enabled) colors.onSurfaceVariant.copy(alpha = 0.55f) else colors.outline.copy(alpha = 0.75f), RoundedCornerShape(7.dp))
+            .background(animatedBg)
+            .border(1.dp, animatedBorder, RoundedCornerShape(7.dp))
             .hoverable(interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -137,16 +151,18 @@ fun <T> DesktopSegmentedControl(
             val isSelected = value == selected
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
+            val segBg by animateColorAsState(
+                when {
+                    isSelected -> colors.surfaceVariant
+                    hovered -> colors.surface.copy(alpha = 0.7f)
+                    else -> Color.Transparent
+                },
+                animationSpec = tween(120)
+            )
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
-                    .background(
-                        when {
-                            isSelected -> colors.surfaceVariant
-                            hovered -> colors.surface.copy(alpha = 0.7f)
-                            else -> Color.Transparent
-                        }
-                    )
+                    .background(segBg)
                     .hoverable(interaction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = interaction, indication = null) { onSelect(value) }

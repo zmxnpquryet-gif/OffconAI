@@ -893,3 +893,15 @@
 - **검증 결과**:
   - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core: 6/6`, `desktop: 19/19`, `app: 366/366`, 0 failures, 0 skipped).
   - `07_model_manager_catalog.png`, `08_settings_dialog_dark.png` 시각 스냅샷 검수 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.
+
+## 2026-12-03 — `ReasoningCard` 내부 스크롤 요동 근본 해결 및 데스크톱 전체 UI 전환 애니메이션 추가
+
+- **원인 진단**:
+  - `ReasoningCard` 외곽 높이 고정(`200.dp`) 후에도 내부 텍스트·스크롤이 미친 듯이 뛰던 원인은 `DesktopWorkspaceState.sendMessage()`와 `DesktopTurnRunner.runTurn()`이 45ms 스트리밍 청크마다 `ChatMessage(...)`의 `id` 기본값(`UUID.randomUUID()`)을 새로 발급해 `DesktopChatPane`의 `LazyColumn(key = { it.id })`가 매 프레임 `ReasoningCard`와 `scrollState`를 통째로 파괴·재생성(맨 위 → 바닥 → 파괴 반복)했기 때문이었다.
+- **수정**:
+  - `DesktopTurnRunner.kt` & `DesktopWorkspaceState.kt`: 턴 시작 시 단일 `turnMessageId`를 생성해 스트리밍·도구 루프·취소·최종 저장 전체에 재사용(재마운트 0회, `DesktopMtpAndMcpTest` 회귀 테스트 추가).
+  - `ReasoningCard.kt`: `snapshotFlow { scrollState.maxValue }.distinctUntilChanged()` 기반 부드러운 자동 스크롤(수동 스크롤 시 방해 금지) + `AnimatedVisibility`(`180ms` `FastOutSlowInEasing`) 펼침/접힘 + 셰브론 회전 애니메이션 적용.
+  - `DesktopWorkspaceScaffold.kt`, `DesktopControls.kt`, `DesktopSidebar.kt`, `DesktopInspectorPane.kt`, `DesktopModelManagerView.kt`, `DesktopModals.kt`, `DesktopChatComposer.kt`, `DesktopChatPane.kt`: 사이드바/인스펙터 슬라이드 확장·축소, 화면·탭 `Crossfade`, 모달 페이드+스케일, 버튼·목록 hover 색상 `animateColorAsState`, 첨부 바 `AnimatedVisibility` 및 메시지 `animateItem` 적용.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core: 6/6`, `desktop: 20/20`, `app: 366/366`, 0 failures, 0 skipped).
+  - `02_chat_markdown_thinking_dark.png`, `04_inspector_open.png`, `08_settings_dialog_dark.png` 스냅샷 검수 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.

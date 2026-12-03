@@ -1,5 +1,8 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -253,18 +256,20 @@ fun DesktopSidebar(
 private fun SidebarNavButton(label: String, shortcut: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val bg by animateColorAsState(
+        targetValue = when {
+            selected -> GlassTheme.colors.surfaceVariant
+            hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(120)
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(34.dp)
             .clip(RoundedCornerShape(7.dp))
-            .background(
-                when {
-                    selected -> GlassTheme.colors.surfaceVariant
-                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
-                    else -> Color.Transparent
-                }
-            )
+            .background(bg)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -289,18 +294,20 @@ private fun ConversationSidebarRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val rowBg by animateColorAsState(
+        when {
+            selected -> GlassTheme.colors.surfaceVariant
+            hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(120)
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
             .clip(RoundedCornerShape(7.dp))
-            .background(
-                when {
-                    selected -> GlassTheme.colors.surfaceVariant
-                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f)
-                    else -> Color.Transparent
-                }
-            )
+            .background(rowBg)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

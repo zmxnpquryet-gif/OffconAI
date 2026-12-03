@@ -1,5 +1,15 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -165,20 +175,26 @@ fun DesktopWorkspaceScaffold(
                 )
             } else {
                 Row(modifier = Modifier.fillMaxSize()) {
-                    if (state.sidebarVisible) {
-                        DesktopSidebar(
-                            state = state,
-                            strings = strings,
-                            onNewChat = onNewChat,
-                            onNavigate = onNavigate,
-                            onSearchChange = onSearchChange,
-                            onSelectConversation = onSelectConversation,
-                            onRequestRename = { conv -> renameCandidate = conv; renameDraft = conv.title },
-                            onRequestDelete = { conv -> deleteCandidate = conv },
-                            onAddWatchedFolder = onAddWatchedFolder,
-                            onOpenSettings = { onSetSettingsModal(true) }
-                        )
-                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
+                    AnimatedVisibility(
+                        visible = state.sidebarVisible,
+                        enter = expandHorizontally(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                        exit = shrinkHorizontally(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(130))
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            DesktopSidebar(
+                                state = state,
+                                strings = strings,
+                                onNewChat = onNewChat,
+                                onNavigate = onNavigate,
+                                onSearchChange = onSearchChange,
+                                onSelectConversation = onSelectConversation,
+                                onRequestRename = { conv -> renameCandidate = conv; renameDraft = conv.title },
+                                onRequestDelete = { conv -> deleteCandidate = conv },
+                                onAddWatchedFolder = onAddWatchedFolder,
+                                onOpenSettings = { onSetSettingsModal(true) }
+                            )
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
+                        }
                     }
 
                     Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
@@ -195,58 +211,74 @@ fun DesktopWorkspaceScaffold(
                         )
                         DesktopDivider()
 
-                        when (state.destination) {
-                            DesktopDestination.CHAT -> DesktopChatPane(
-                                state = state,
-                                strings = strings,
-                                onSend = onSendMessage,
-                                onStop = onStopGeneration,
-                                onAttachFile = onAttachFile,
-                                onRemoveAttachment = onRemoveAttachment,
-                                onRegenerate = onRegenerate,
-                                onForkFrom = onForkFrom,
-                                onEditMessage = {},
-                                onOpenModels = { onNavigate(DesktopDestination.MODELS) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            DesktopDestination.MODELS -> DesktopModelManagerView(
-                                state = state,
-                                strings = strings,
-                                onLoadModel = onSelectModel,
-                                onUnloadModel = onUnloadModel,
-                                onImportGguf = onImportGguf,
-                                onAddModelFolder = onAddModelFolder,
-                                onRemoveModelFolder = onRemoveModelFolder,
-                                onRescan = onRescanModels,
-                                onDeleteLocalModel = onDeleteLocalModel,
-                                onAssignDrafter = onAssignDrafter,
-                                onLookupHf = onLookupHf,
-                                onDownloadCatalog = onDownloadModel,
-                                onDownloadRemote = onDownloadRemote,
-                                onCancelDownload = onCancelDownload,
-                                initialTab = initialModelTab,
-                                modifier = Modifier.weight(1f)
-                            )
+                        Crossfade(
+                            targetState = state.destination,
+                            animationSpec = tween(170, easing = FastOutSlowInEasing),
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        ) { dest ->
+                            when (dest) {
+                                DesktopDestination.CHAT -> DesktopChatPane(
+                                    state = state,
+                                    strings = strings,
+                                    onSend = onSendMessage,
+                                    onStop = onStopGeneration,
+                                    onAttachFile = onAttachFile,
+                                    onRemoveAttachment = onRemoveAttachment,
+                                    onRegenerate = onRegenerate,
+                                    onForkFrom = onForkFrom,
+                                    onEditMessage = {},
+                                    onOpenModels = { onNavigate(DesktopDestination.MODELS) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                DesktopDestination.MODELS -> DesktopModelManagerView(
+                                    state = state,
+                                    strings = strings,
+                                    onLoadModel = onSelectModel,
+                                    onUnloadModel = onUnloadModel,
+                                    onImportGguf = onImportGguf,
+                                    onAddModelFolder = onAddModelFolder,
+                                    onRemoveModelFolder = onRemoveModelFolder,
+                                    onRescan = onRescanModels,
+                                    onDeleteLocalModel = onDeleteLocalModel,
+                                    onAssignDrafter = onAssignDrafter,
+                                    onLookupHf = onLookupHf,
+                                    onDownloadCatalog = onDownloadModel,
+                                    onDownloadRemote = onDownloadRemote,
+                                    onCancelDownload = onCancelDownload,
+                                    initialTab = initialModelTab,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            }
                         }
                     }
 
-                    if (state.inspectorOpen && state.destination == DesktopDestination.CHAT) {
-                        Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
-                        DesktopInspectorPane(
-                            state = state,
-                            strings = strings,
-                            onSelectTab = onSelectInspectorTab,
-                            onClose = { onToggleInspector(null) },
-                            onSelectModel = onSelectModel,
-                            onAssignDrafter = onAssignDrafter,
-                            onUpdatePrefs = onUpdatePrefs,
-                            onResolveDiff = onResolveDiff
-                        )
+                    AnimatedVisibility(
+                        visible = state.inspectorOpen && state.destination == DesktopDestination.CHAT,
+                        enter = expandHorizontally(tween(200, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                        exit = shrinkHorizontally(tween(180, easing = FastOutSlowInEasing)) + fadeOut(tween(130))
+                    ) {
+                        Row(modifier = Modifier.fillMaxHeight()) {
+                            Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(GlassTheme.colors.outline.copy(alpha = 0.45f)))
+                            DesktopInspectorPane(
+                                state = state,
+                                strings = strings,
+                                onSelectTab = onSelectInspectorTab,
+                                onClose = { onToggleInspector(null) },
+                                onSelectModel = onSelectModel,
+                                onAssignDrafter = onAssignDrafter,
+                                onUpdatePrefs = onUpdatePrefs,
+                                onResolveDiff = onResolveDiff
+                            )
+                        }
                     }
                 }
             }
 
-            if (state.showCommandPalette) {
+            AnimatedVisibility(
+                visible = state.showCommandPalette,
+                enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.96f, animationSpec = tween(170, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.97f, animationSpec = tween(120))
+            ) {
                 DesktopCommandPaletteModal(
                     state = state,
                     strings = strings,
@@ -262,7 +294,11 @@ fun DesktopWorkspaceScaffold(
                 )
             }
 
-            if (state.showSettingsModal) {
+            AnimatedVisibility(
+                visible = state.showSettingsModal,
+                enter = fadeIn(tween(160)) + scaleIn(initialScale = 0.97f, animationSpec = tween(180, easing = FastOutSlowInEasing)),
+                exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.98f, animationSpec = tween(120))
+            ) {
                 DesktopSettingsModal(
                     state = state,
                     strings = strings,

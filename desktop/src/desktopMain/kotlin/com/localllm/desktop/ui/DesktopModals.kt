@@ -1,5 +1,8 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -150,29 +153,34 @@ fun DesktopSettingsModal(
                 }
                 DesktopDivider()
 
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp)
-                ) {
-                    when (activeTab) {
-                        SettingsTab.APPEARANCE -> AppearanceSettingsPane(state, strings, onUpdatePrefs)
-                        SettingsTab.ENGINE -> DesktopEngineSettingsPane(
-                            state = state,
-                            strings = strings,
-                            onUpdatePrefs = onUpdatePrefs,
-                            onSwitchEngine = onSwitchEngine,
-                            onInstallEngine = onInstallEngine,
-                            onSwitchConnectionMode = onSwitchConnectionMode,
-                            onSelectEndpointFormat = onSelectEndpointFormat,
-                            onProbeEndpoint = onProbeEndpoint,
-                            onSelectExternalModel = onSelectExternalModel
-                        )
-                        SettingsTab.MCP -> McpSettingsPane(state, strings, showToken, { showToken = !showToken }, onUpdatePrefs, onToggleStdioMcp, onToggleRemoteMcp)
-                        SettingsTab.API_P2P -> ApiAndP2pSettingsPane(state, strings, onUpdatePrefs, onSetLocalApi, onSetLanP2p)
+                Crossfade(
+                    targetState = activeTab,
+                    animationSpec = tween(150),
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                ) { currentTab ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(20.dp)
+                    ) {
+                        when (currentTab) {
+                            SettingsTab.APPEARANCE -> AppearanceSettingsPane(state, strings, onUpdatePrefs)
+                            SettingsTab.ENGINE -> DesktopEngineSettingsPane(
+                                state = state,
+                                strings = strings,
+                                onUpdatePrefs = onUpdatePrefs,
+                                onSwitchEngine = onSwitchEngine,
+                                onInstallEngine = onInstallEngine,
+                                onSwitchConnectionMode = onSwitchConnectionMode,
+                                onSelectEndpointFormat = onSelectEndpointFormat,
+                                onProbeEndpoint = onProbeEndpoint,
+                                onSelectExternalModel = onSelectExternalModel
+                            )
+                            SettingsTab.MCP -> McpSettingsPane(state, strings, showToken, { showToken = !showToken }, onUpdatePrefs, onToggleStdioMcp, onToggleRemoteMcp)
+                            SettingsTab.API_P2P -> ApiAndP2pSettingsPane(state, strings, onUpdatePrefs, onSetLocalApi, onSetLanP2p)
+                        }
                     }
                 }
             }
@@ -184,18 +192,20 @@ fun DesktopSettingsModal(
 private fun SettingsNavItem(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val itemBg by animateColorAsState(
+        when {
+            selected -> GlassTheme.colors.surfaceVariant
+            hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.45f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(120)
+    )
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .height(34.dp)
             .clip(RoundedCornerShape(7.dp))
-            .background(
-                when {
-                    selected -> GlassTheme.colors.surfaceVariant
-                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.45f)
-                    else -> Color.Transparent
-                }
-            )
+            .background(itemBg)
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

@@ -246,6 +246,7 @@ class DesktopWorkspaceController(
             conversationStore.renameConversation(convId, displayTitle.take(42))
         }
         val updatedMessages = conversationStore.listMessages(convId)
+        val turnMessageId = UUID.randomUUID().toString()
         _state.update {
             it.copy(
                 conversations = conversationStore.listConversations(),
@@ -253,14 +254,14 @@ class DesktopWorkspaceController(
                 messages = updatedMessages,
                 pendingAttachments = emptyList(),
                 isGenerating = true,
-                streamingMessage = ChatMessage(conversationId = convId, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
+                streamingMessage = ChatMessage(id = turnMessageId, conversationId = convId, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
             )
         }
         generationJob = scope.launch {
             val loadError = engineCoordinator.ensureModelLoadedForTurn()
             if (loadError != null) {
                 conversationStore.upsertMessage(
-                    ChatMessage(conversationId = convId, role = MessageRole.ASSISTANT, content = loadError)
+                    ChatMessage(id = turnMessageId, conversationId = convId, role = MessageRole.ASSISTANT, content = loadError)
                 )
                 _state.update {
                     it.copy(
@@ -286,7 +287,8 @@ class DesktopWorkspaceController(
                 onFinished = { msgs -> _state.update { it.copy(messages = msgs, streamingMessage = null, isGenerating = false) } },
                 mcpTools = mcpManager.activeTools(),
                 toolTemplate = _state.value.activeModel?.toolCallTemplate ?: ToolCallTemplate.HERMES,
-                onInvokeTool = { call -> mcpManager.callTool(call.name, call.argumentsJson) }
+                onInvokeTool = { call -> mcpManager.callTool(call.name, call.argumentsJson) },
+                messageId = turnMessageId
             )
         }
     }

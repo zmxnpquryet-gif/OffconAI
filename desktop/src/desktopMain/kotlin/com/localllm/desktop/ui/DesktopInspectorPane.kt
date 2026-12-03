@@ -1,5 +1,8 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,17 +92,19 @@ fun DesktopInspectorPane(
                 val selected = state.inspectorTab == tab
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
+                val tabBg by animateColorAsState(
+                    when {
+                        selected -> GlassTheme.colors.primary.copy(alpha = 0.16f)
+                        hovered -> GlassTheme.colors.surfaceVariant
+                        else -> Color.Transparent
+                    },
+                    animationSpec = tween(120)
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(
-                            when {
-                                selected -> GlassTheme.colors.primary.copy(alpha = 0.16f)
-                                hovered -> GlassTheme.colors.surfaceVariant
-                                else -> Color.Transparent
-                            }
-                        )
+                        .background(tabBg)
                         .hoverable(interaction)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(interactionSource = interaction, indication = null) { onSelectTab(tab) }
@@ -132,17 +137,22 @@ fun DesktopInspectorPane(
         Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(GlassTheme.colors.outline.copy(alpha = 0.35f)))
         Spacer(modifier = Modifier.height(12.dp))
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            when (state.inspectorTab) {
-                InspectorTab.MODEL -> ModelInspectorContent(state, strings, onSelectModel, onAssignDrafter, onUpdatePrefs)
-                InspectorTab.RAG -> RagInspectorContent(state, strings)
-                InspectorTab.TOOLS_DIFF -> ToolsInspectorContent(state, strings, onResolveDiff)
+        Crossfade(
+            targetState = state.inspectorTab,
+            animationSpec = tween(150),
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) { currentTab ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                when (currentTab) {
+                    InspectorTab.MODEL -> ModelInspectorContent(state, strings, onSelectModel, onAssignDrafter, onUpdatePrefs)
+                    InspectorTab.RAG -> RagInspectorContent(state, strings)
+                    InspectorTab.TOOLS_DIFF -> ToolsInspectorContent(state, strings, onResolveDiff)
+                }
             }
         }
     }

@@ -1,5 +1,13 @@
 package com.localllm.desktop.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -61,12 +69,17 @@ internal fun DesktopComposer(
 ) {
     Column(
         modifier = modifier
+            .animateContentSize(tween(150))
             .clip(RoundedCornerShape(16.dp))
             .background(GlassTheme.colors.surface)
             .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        if (attachments.isNotEmpty()) {
+        AnimatedVisibility(
+            visible = attachments.isNotEmpty(),
+            enter = fadeIn(tween(140)) + expandVertically(tween(160)),
+            exit = fadeOut(tween(110)) + shrinkVertically(tween(140))
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
