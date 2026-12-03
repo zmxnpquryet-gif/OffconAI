@@ -31,6 +31,7 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GLinearProgress
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.hardware.RecommendedModel
 import com.localllm.desktop.hardware.RemoteGgufEntry
 import com.localllm.desktop.i18n.DesktopStrings
@@ -56,6 +57,7 @@ internal fun ModelCatalogDownloadSection(
 ) {
     var repoInput by remember { mutableStateOf("") }
     var categoryFilter by remember { mutableStateOf("all") }
+    var engineFilter by remember { mutableStateOf<DesktopEngineKind?>(null) }
 
     // 1. Direct Hugging Face / URL Lookup Bar (explicit user click only)
     DesktopSectionGroup(
@@ -136,7 +138,7 @@ internal fun ModelCatalogDownloadSection(
         }
     }
 
-    // 2. Curated Desktop GGUF Catalog
+    // 2. Curated Multi-Engine Model Catalog
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -150,9 +152,17 @@ internal fun ModelCatalogDownloadSection(
         )
     }
 
-    val items = remember(state.catalogModels, categoryFilter) {
-        if (categoryFilter == "all") state.catalogModels
-        else state.catalogModels.filter { it.category == categoryFilter }
+    DesktopSegmentedControl(
+        options = listOf(null to "All Engines") + DesktopEngineKind.entries.map { it to it.label },
+        selected = engineFilter,
+        onSelect = { engineFilter = it }
+    )
+
+    val items = remember(state.catalogModels, categoryFilter, engineFilter) {
+        state.catalogModels.filter { rec ->
+            (categoryFilter == "all" || rec.category == categoryFilter) &&
+                (engineFilter == null || rec.engineKind == engineFilter)
+        }
     }
 
     Column(
@@ -163,9 +173,12 @@ internal fun ModelCatalogDownloadSection(
             .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
     ) {
         items.forEachIndexed { idx, rec ->
-            val installed = state.discoveredModels.firstOrNull {
-                it.file.name.equals(rec.model.fileName, ignoreCase = true)
-            }
+            val installed = if (rec.isDirectDownload) {
+                state.discoveredModels.firstOrNull {
+                    it.file.name.equals(rec.model.fileName, ignoreCase = true)
+                }
+            } else null
+            val engineAvailable = state.detectedEngines[rec.engineKind]?.isAvailable == true
             val progress = state.downloadProgress[rec.model.id]
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -175,6 +188,8 @@ internal fun ModelCatalogDownloadSection(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         GText(rec.model.name, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurface)
+                        DesktopTag(rec.engineKind.label, tint = Color(0xFF687CFF), background = Color(0x1F687CFF))
+                        DesktopTag(rec.formatTag, mono = true)
                         DesktopTag(rec.model.quantization, mono = true)
                         DesktopTag(rec.fitBadge, mono = true)
                         if (rec.model.hasMmproj) DesktopTag("Vision", tint = Color(0xFF38BDF8), background = Color(0x1F38BDF8))
@@ -187,17 +202,32 @@ internal fun ModelCatalogDownloadSection(
                     )
                 }
 
-                if (installed != null) {
-                    DesktopSecondaryButton(onClick = { onLoadModel(installed.model) }) {
-                        GText(strings.loadModel, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
+                when {
+                    installed != null -> {
+                        DesktopSecondaryButton(onClick = { onLoadModel(installed.model) }) {
+                            GText(strings.loadModel, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
+                        }
                     }
-                } else {
-                    DownloadActionControl(
-                        progress = progress,
-                        strings = strings,
-                        onDownload = { onDownloadCatalog(rec) },
-                        onCancel = { onCancelDownload(rec.model.id) }
-                    )
+                    !rec.isDirectDownload -> {
+                        DesktopPrimaryButton(
+                            onClick = { onDownloadCatalog(rec) },
+                            enabled = engineAvailable
+                        ) {
+                            GText(
+                                text = if (engineAvailable) "${rec.engineKind.label} · ${strings.loadModel}" else "${rec.engineKind.label} 미설치",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    else -> {
+                        DownloadActionControl(
+                            progress = progress,
+                            strings = strings,
+                            onDownload = { onDownloadCatalog(rec) },
+                            onCancel = { onCancelDownload(rec.model.id) }
+                        )
+                    }
                 }
             }
             if (idx < items.lastIndex) DesktopDivider()
