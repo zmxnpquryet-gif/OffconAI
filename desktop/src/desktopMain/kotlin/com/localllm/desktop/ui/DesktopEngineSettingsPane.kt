@@ -65,7 +65,7 @@ internal fun DesktopEngineSettingsPane(
     // Execution mode switcher
     DesktopSectionGroup(
         title = "실행 방식",
-        description = "로컬 엔진 직접 실행(llama.cpp · mistral.rs · PolyStrata · vLLM) 또는 실행 중인 로컬 API 엔드포인트에 바로 연결합니다."
+        description = "로컬 엔진 직접 실행(llama.cpp · Strata · PolyStrata · vLLM) 또는 실행 중인 로컬 API 엔드포인트에 바로 연결합니다."
     ) {
         DesktopSegmentedControl(
             options = listOf(
@@ -178,14 +178,14 @@ internal fun DesktopEngineSettingsPane(
                     }
                 }
 
-                DesktopEngineKind.MISTRAL_RS -> {
+                DesktopEngineKind.STRATA -> {
                     EnginePathBrowseRow(
-                        label = "mistral.rs 실행 파일 (mistralrs)",
-                        value = state.prefs.mistralRsBinaryPath,
-                        placeholder = detectedPath ?: "/usr/local/bin/mistralrs",
+                        label = "Strata 실행 파일 (strata / strata.py)",
+                        value = state.prefs.strataBinaryPath,
+                        placeholder = detectedPath ?: "/usr/local/bin/strata",
                         browseLabel = strings.browse,
-                        onChange = { p -> onUpdatePrefs { it.copy(mistralRsBinaryPath = p) } },
-                        onBrowse = { NativeFilePicker.pickFile("mistralrs")?.absolutePath?.let { p -> onUpdatePrefs { it.copy(mistralRsBinaryPath = p) } } }
+                        onChange = { p -> onUpdatePrefs { it.copy(strataBinaryPath = p) } },
+                        onBrowse = { NativeFilePicker.pickFile("Strata")?.absolutePath?.let { p -> onUpdatePrefs { it.copy(strataBinaryPath = p) } } }
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -193,13 +193,13 @@ internal fun DesktopEngineSettingsPane(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            GText("ISQ 즉시 양자화 (--isq)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
-                            GText("Safetensors HF 모델을 메모리 로드 시 즉시 양자화하는 비트 폭", fontSize = 11.5.sp, color = GlassTheme.colors.onSurfaceVariant)
+                            GText("VRAM 예약 여유 (--vram-reserve-mib)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
+                            GText("원본 Strata 계층형 MoE(VRAM/RAM/NVMe) 실행 시 남길 VRAM 크기(MiB)", fontSize = 11.5.sp, color = GlassTheme.colors.onSurfaceVariant)
                         }
                         DesktopSegmentedControl(
-                            options = listOf("q4k" to "Q4K", "q6k" to "Q6K", "q8_0" to "Q8_0", "afq4" to "AFQ4"),
-                            selected = state.prefs.mistralRsIsq,
-                            onSelect = { q -> onUpdatePrefs { it.copy(mistralRsIsq = q) } }
+                            options = listOf(256 to "256", 512 to "512", 1024 to "1024", 2048 to "2048"),
+                            selected = state.prefs.strataVramReserveMib,
+                            onSelect = { mib -> onUpdatePrefs { it.copy(strataVramReserveMib = mib) } }
                         )
                     }
                 }

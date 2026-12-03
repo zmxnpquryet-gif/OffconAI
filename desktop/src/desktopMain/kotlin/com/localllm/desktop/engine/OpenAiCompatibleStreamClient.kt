@@ -154,11 +154,11 @@ class OpenAiCompatibleStreamClient(
                                     fn?.optString("arguments")?.takeIf { it.isNotEmpty() }?.let { acc.args.append(it) }
                                 }
                             }
-                            Triple(
-                                delta?.optString("reasoning_content", "").orEmpty(),
-                                delta?.optString("content", "").orEmpty(),
-                                false
-                            )
+                            val rDelta = delta?.optString("reasoning_content", "").orEmpty()
+                                .ifEmpty { delta?.optString("reasoning", "").orEmpty() }
+                            val cDelta = delta?.optString("content", "").orEmpty()
+                                .ifEmpty { choice?.optJSONObject("message")?.optString("content", "").orEmpty() }
+                            Triple(rDelta, cDelta, false)
                         }
 
                         val tokenText = buildString {

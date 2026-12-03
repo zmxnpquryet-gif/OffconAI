@@ -878,3 +878,18 @@
 - **검증 결과**:
   - `:desktop:desktopTest`(신규 `DesktopMtpAndMcpTest` 포함), `:shared-core:test`, `:app:testDebugUnitTest`, `:desktop:createDistributable` 실행 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.
   - Skia 시각 스냅샷(`02_chat_markdown_thinking_dark.png`, `06_model_manager_installed.png`, `07_model_manager_catalog.png`, `08_settings_dialog_dark.png`) 검수 완료.
+
+## 2026-12-03 — 원본 Strata(`Niko1221/Strata`) 전환, PolyStrata/vLLM 장애 해결 및 파일 첨부 본문 주입 수정
+
+- **원인 진단**:
+  1. `mistral.rs` / UQFF 대신 원본 `Strata`(`Niko1221/Strata` v0.2.24) 탑재 필요.
+  2. `PolyStrata` 실행 실패 원인 4가지 확인: (a) `serve/server.py`가 GGUF에서 추출한 `tokenizer/vocab.json` 미지정 시 즉시 종료(`error: the model's tokenizer is missing`), (b) `rocm/` 하위 디렉터리 `LD_LIBRARY_PATH` 누락, (c) `MultiEngineManager` 모델 전환 시 `POLYSTRATA` 조기 반환 버그, (d) AMD Radeon 610M(`gfx1036`, `/dev/kfd` 권한 없음) 등 ROCm/CUDA 미지원 GPU에서 `no ROCm-capable device is detected` 오류가 원인 메시지 없이 삼켜짐.
+  3. `vLLM` 설치 실패 원인: `pip install`이 기본 `TMPDIR=/tmp`(2.8GB `tmpfs`)에 torch+CUDA 의존성을 풀다 용량 부족으로 실패하고, 비-CUDA 환경에서 CUDA 휠만 시도하며 출력을 버퍼링해 진행률/오류를 숨김.
+  4. 파일 첨부 누락 원인: `EncryptedConversationStore` `messages` 테이블에 `attachment` 컬럼 자체가 없어 `listMessages()` 조회 시 첨부가 `null`로 증발했고, `DesktopTurnRunner`가 비-이미지 첨부 파일 텍스트를 읽지 않았으며 `DesktopChatComposer`가 파일만 첨부한 상태의 전송을 막고 있었음.
+- **수정 및 생성**:
+  - `EncryptedConversationStore.kt`: `attachment_json TEXT` 컬럼(`ALTER TABLE` 마이그레이션 포함) 및 AES-256-GCM 암호화 저장/복원 추가.
+  - `DesktopAttachmentReader.kt` (115줄) 생성 및 `DesktopTurnRunner.kt`, `DesktopChatComposer.kt`, `DesktopChatPane.kt`, `DesktopWorkspaceState.kt` 수정: 텍스트·코드·마크다운·DOCX·PDF(`pdftotext`) 파일 본문을 읽어 프롬프트에 주입하고 파일 단독 첨부 전송 허용.
+  - `desktop/build.gradle.kts`, `InferenceEngineType.kt`, `DesktopSettingsStore.kt`, `DesktopModelCatalog.kt`, `DesktopEngineSettingsPane.kt`, `DesktopEngineProvisioner.kt`, `EngineLaunchSupport.kt`, `MultiEngineManager.kt`, `OpenAiCompatibleStreamClient.kt`: `mistral.rs`/UQFF 제거 후 원본 `Strata`(`v0.2.24`, Inkling 2 Mini / Qwen3.6 / Ornith 1.5 카탈로그)로 교체, `tools/strata_tokenizer.py` 자동 토크나이저 추출 및 `rocm` 경로·친화적 GPU 오류 안내·`reasoning`/비스트리밍 fallback 추가, `vLLM` 디스크 `TMPDIR`/`PIP_CACHE_DIR` 분리 및 CPU 휠 fallback·실시간 로그 진행률 적용.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core: 6/6`, `desktop: 19/19`, `app: 366/366`, 0 failures, 0 skipped).
+  - `07_model_manager_catalog.png`, `08_settings_dialog_dark.png` 시각 스냅샷 검수 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.

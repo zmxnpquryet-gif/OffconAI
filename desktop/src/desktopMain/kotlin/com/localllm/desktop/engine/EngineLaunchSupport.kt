@@ -52,44 +52,9 @@ internal object EngineLaunchSupport {
             }
         }
 
-        DesktopEngineKind.MISTRAL_RS -> buildList {
-            add(binary.absolutePath)
-            add("serve")
-            add("--host"); add("127.0.0.1")
-            add("--port"); add(port.toString())
-            add("--no-ui")
-            add("--max-model-len"); add(settings.contextWindow.coerceIn(512, 65536).toString())
-            if (prefs.computeBackend == ComputeBackend.CPU_COMPAT || !settings.enableGpuAcceleration) {
-                add("--cpu")
-            }
-            val localPath = model.localFilePath?.takeIf { it.isNotBlank() }
-            val isUqff = model.fileName.endsWith(".uqff", ignoreCase = true) ||
-                model.repoId.endsWith("-UQFF", ignoreCase = true) ||
-                localPath?.endsWith(".uqff", ignoreCase = true) == true
-            when {
-                localPath != null && localPath.endsWith(".gguf", ignoreCase = true) -> {
-                    add("-f"); add(localPath)
-                    val mmproj = model.localMmprojPath ?: prefs.activeMmprojPath.takeIf { it.isNotBlank() }
-                    if (mmproj != null && File(mmproj).isFile) {
-                        add("--mmproj"); add(mmproj)
-                    }
-                }
-                isUqff -> {
-                    val modelRef = localPath?.let { File(it).parentFile?.absolutePath ?: it }
-                        ?: model.repoId.ifBlank { model.name }
-                    val uqffTarget = model.fileName.takeIf { it.endsWith(".uqff", true) } ?: "q4k-0.uqff"
-                    add("-m"); add(modelRef)
-                    add("--from-uqff"); add(uqffTarget)
-                }
-                else -> {
-                    val modelRef = localPath ?: model.repoId.ifBlank { model.name }
-                    add("-m"); add(modelRef)
-                    add("--isq"); add(prefs.mistralRsIsq.ifBlank { "q4k" })
-                }
-            }
-        }
+        DesktopEngineKind.STRATA -> buildStrataFamilyCommand(DesktopEngineKind.STRATA, binary, model, settings, prefs, port)
 
-        DesktopEngineKind.POLYSTRATA -> buildPolystrataCommand(binary, model, settings, prefs, port)
+        DesktopEngineKind.POLYSTRATA -> buildStrataFamilyCommand(DesktopEngineKind.POLYSTRATA, binary, model, settings, prefs, port)
 
         DesktopEngineKind.VLLM -> buildList {
             add(binary.absolutePath)
@@ -105,7 +70,8 @@ internal object EngineLaunchSupport {
         }
     }
 
-    private fun buildPolystrataCommand(
+    private fun buildStrataFamilyCommand(
+        kind: DesktopEngineKind,
         binary: File,
         model: LlmModel,
         settings: GenerationSettings,
@@ -113,11 +79,12 @@ internal object EngineLaunchSupport {
         port: Int
     ): List<String> {
         val modelTarget = model.localFilePath?.takeIf { it.isNotBlank() } ?: model.repoId.ifBlank { model.name }
+        val reserveMib = if (kind == DesktopEngineKind.STRATA) prefs.strataVramReserveMib else prefs.polystrataVramReserveMib
         val baseDir = binary.parentFile
         val servePy = baseDir?.let { File(it, "terminal/serve/server.py") }?.takeIf { it.isFile }
             ?: baseDir?.let { File(it, "serve/server.py") }?.takeIf { it.isFile }
 
-        if (servePy != null && binary.name.startsWith("strata-poly", ignoreCase = true)) {
+        if (servePy != null && (binary.name.startsWith("strata", ignoreCase = true) || binary.name.startsWith("polystrata", ignoreCase = true))) {
             val isWin = System.getProperty("os.name").lowercase().contains("win")
             val venvPython = File(baseDir, if (isWin) ".venv/Scripts/python.exe" else ".venv/bin/python")
             val pythonExe = if (venvPython.isFile) venvPython.absolutePath else if (isWin) "python" else "python3"
@@ -125,23 +92,33 @@ internal object EngineLaunchSupport {
             val argsArr = JSONArray()
                 .put("--model").put(modelTarget)
                 .put("--max-context").put(settings.contextWindow.coerceIn(512, 65536).toString())
-            if (prefs.polystrataVramReserveMib > 0) {
-                argsArr.put("--vram-reserve-mib").put(prefs.polystrataVramReserveMib.toString())
+            if (reserveMib > 0) {
+                argsArr.put("--vram-reserve-mib").put(reserveMib.toString())
             }
+            val tokDir = ensureStrataTokenizer(baseDir, pythonExe, modelTarget)
             val cfgJson = JSONObject()
                 .put("exe", binary.absolutePath)
                 .put("args", argsArr)
                 .put("model_name", model.name)
+                .put("api_key", "none")
                 .put("open_browser", false)
+            if (tokDir != null) {
+                cfgJson.put("tokenizer", tokDir.absolutePath)
+            }
             runCatching { cfgFile.writeText(cfgJson.toString(2), StandardCharsets.UTF_8) }
-            return listOf(
-                pythonExe,
-                servePy.absolutePath,
-                "--engine", "strata",
-                "--config", cfgFile.absolutePath,
-                "--host", "127.0.0.1",
-                "--port", port.toString()
-            )
+            return buildList {
+                add(pythonExe)
+                add(servePy.absolutePath)
+                add("--engine"); add("strata")
+                add("--config"); add(cfgFile.absolutePath)
+                add("--host"); add("127.0.0.1")
+                add("--port"); add(port.toString())
+                add("--no-api-key")
+                add("--offline")
+                if (tokDir != null) {
+                    add("--tokenizer"); add(tokDir.absolutePath)
+                }
+            }
         }
 
         return buildList {
@@ -154,23 +131,42 @@ internal object EngineLaunchSupport {
             add("--model"); add(modelTarget)
             add("--host"); add("127.0.0.1")
             add("--port"); add(port.toString())
-            if (prefs.polystrataVramReserveMib > 0) {
-                add("--vram-reserve-mib"); add(prefs.polystrataVramReserveMib.toString())
+            if (reserveMib > 0) {
+                add("--vram-reserve-mib"); add(reserveMib.toString())
             }
         }
     }
 
+    private fun ensureStrataTokenizer(baseDir: File, pythonExe: String, modelTarget: String): File? {
+        val modelFile = File(modelTarget)
+        if (!modelFile.isFile || !modelFile.name.endsWith(".gguf", ignoreCase = true)) return null
+        val cacheParent = File(baseDir, "tok-cache/${modelFile.nameWithoutExtension}")
+        val tokDir = File(cacheParent, "tokenizer")
+        if (File(tokDir, "vocab.json").isFile) return tokDir
+        val tokScript = File(baseDir, "tools/strata_tokenizer.py")
+        if (!tokScript.isFile) return null
+        runCatching {
+            cacheParent.mkdirs()
+            val proc = ProcessBuilder(pythonExe, tokScript.absolutePath, "--gguf", modelFile.absolutePath, "--out", cacheParent.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            proc.waitFor()
+        }
+        return tokDir.takeIf { File(it, "vocab.json").isFile }
+    }
+
     fun configureLibraryEnvironment(pb: ProcessBuilder, binary: File) {
-        val dir = binary.parentFile?.absolutePath ?: return
+        val baseDir = binary.parentFile ?: return
+        val libDirs = listOfNotNull(
+            baseDir,
+            File(baseDir, "rocm").takeIf { it.isDirectory },
+            File(baseDir, "lib").takeIf { it.isDirectory }
+        ).joinToString(File.pathSeparator) { it.absolutePath }
         val env = pb.environment()
         val isWin = System.getProperty("os.name").lowercase().contains("win")
-        if (isWin) {
-            val cur = env["PATH"] ?: ""
-            env["PATH"] = if (cur.isBlank()) dir else "$dir${File.pathSeparator}$cur"
-        } else {
-            val cur = env["LD_LIBRARY_PATH"] ?: ""
-            env["LD_LIBRARY_PATH"] = if (cur.isBlank()) dir else "$dir:$cur"
-        }
+        val key = if (isWin) "PATH" else "LD_LIBRARY_PATH"
+        val cur = env[key].orEmpty()
+        env[key] = if (cur.isBlank()) libDirs else "$libDirs${File.pathSeparator}$cur"
     }
 
     fun resolveBinaryWithOrigin(
@@ -181,7 +177,7 @@ internal object EngineLaunchSupport {
     ): Pair<File?, EngineInstallOrigin> {
         val configured = when (kind) {
             DesktopEngineKind.LLAMA_CPP -> prefs.llamaServerBinaryPath
-            DesktopEngineKind.MISTRAL_RS -> prefs.mistralRsBinaryPath
+            DesktopEngineKind.STRATA -> prefs.strataBinaryPath
             DesktopEngineKind.POLYSTRATA -> prefs.polystrataBinaryPath
             DesktopEngineKind.VLLM -> prefs.vllmBinaryPath
         }.trim()
@@ -192,13 +188,13 @@ internal object EngineLaunchSupport {
 
         val subDir = when (kind) {
             DesktopEngineKind.LLAMA_CPP -> "llama-cpp"
-            DesktopEngineKind.MISTRAL_RS -> "mistral-rs"
+            DesktopEngineKind.STRATA -> "strata"
             DesktopEngineKind.POLYSTRATA -> "polystrata"
             DesktopEngineKind.VLLM -> "vllm"
         }
         val names = when (kind) {
             DesktopEngineKind.LLAMA_CPP -> listOf("llama-server", "llama-server.exe")
-            DesktopEngineKind.MISTRAL_RS -> listOf("mistralrs", "mistralrs.exe", "mistralrs-server", "mistralrs-server.exe")
+            DesktopEngineKind.STRATA -> listOf("strata", "strata.exe", "strata.py")
             DesktopEngineKind.POLYSTRATA -> listOf("strata-poly", "strata-poly.exe", "polystrata", "polystrata.py")
             DesktopEngineKind.VLLM -> listOf("vllm", ".venv/bin/vllm", ".venv/Scripts/vllm.exe")
         }
@@ -249,12 +245,10 @@ internal object EngineLaunchSupport {
     fun isModelCompatibleWithEngine(model: LlmModel, kind: DesktopEngineKind): Boolean {
         val local = model.localFilePath.orEmpty()
         val isGguf = local.endsWith(".gguf", ignoreCase = true) || model.fileName.endsWith(".gguf", ignoreCase = true)
-        val isUqff = local.endsWith(".uqff", ignoreCase = true) ||
-            model.fileName.endsWith(".uqff", ignoreCase = true) ||
-            model.repoId.endsWith("-UQFF", ignoreCase = true)
+        val isStrataPack = local.endsWith(".strata", ignoreCase = true) || model.fileName.endsWith(".strata", ignoreCase = true)
         return when (kind) {
             DesktopEngineKind.LLAMA_CPP -> isGguf
-            DesktopEngineKind.MISTRAL_RS -> isGguf || isUqff || model.repoId.isNotBlank()
+            DesktopEngineKind.STRATA -> isGguf || isStrataPack
             DesktopEngineKind.POLYSTRATA -> isGguf
             DesktopEngineKind.VLLM -> model.repoId.isNotBlank() || local.isNotBlank()
         }

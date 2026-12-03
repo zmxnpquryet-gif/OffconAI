@@ -24,9 +24,9 @@ import java.util.concurrent.atomic.AtomicLong
  * Multi-engine runtime manager for OffconAI Desktop.
  *
  * Switches cleanly between:
- *  - Managed local engines: [DesktopEngineKind.LLAMA_CPP], [DesktopEngineKind.MISTRAL_RS],
+ *  - Managed local engines: [DesktopEngineKind.LLAMA_CPP], [DesktopEngineKind.STRATA],
  *    [DesktopEngineKind.POLYSTRATA], [DesktopEngineKind.VLLM]
- *  - External API endpoints in 6 formats: Ollama, LM Studio, llama.cpp, mistral.rs, PolyStrata, vLLM
+ *  - External API endpoints in 6 formats: Ollama, LM Studio, llama.cpp, Strata, PolyStrata, vLLM
  */
 class MultiEngineManager(
     private val prefsProvider: () -> DesktopPreferences,
@@ -100,11 +100,6 @@ class MultiEngineManager(
 
             externalReady = false
             val kind = prefs.activeEngine
-            if (kind == DesktopEngineKind.POLYSTRATA && runningKind == DesktopEngineKind.POLYSTRATA && process?.isAlive == true) {
-                _activeModel = model
-                return@withContext "PolyStrata ready: ${model.name} (127.0.0.1:$managedPort)"
-            }
-
             stopSubprocessSync()
             synchronized(logTail) { logTail.clear() }
             val myEpoch = epoch.incrementAndGet()
@@ -128,15 +123,22 @@ class MultiEngineManager(
             _activeModel = model
             startLogDrain(proc)
 
-            val isRemotePull = model.localFilePath.isNullOrBlank() &&
-                (kind == DesktopEngineKind.MISTRAL_RS || kind == DesktopEngineKind.VLLM)
+            val isRemotePull = model.localFilePath.isNullOrBlank() && kind == DesktopEngineKind.VLLM
             val timeoutMs = if (isRemotePull) 300_000L else 60_000L
             val healthy = waitForHealth(proc, kind.defaultEndpointFormat, freePort, myEpoch, timeoutMs = timeoutMs)
             if (!healthy) {
-                val tail = recentLogs.takeLast(3).joinToString(" | ").take(240)
+                val tailLines = recentLogs.takeLast(8)
+                val joined = tailLines.joinToString(" | ")
                 stopSubprocessSync()
-                return@withContext if (tail.isNotBlank()) {
-                    "${kind.label} failed to become ready on 127.0.0.1:$freePort ($tail)"
+                val friendlyGpuError = when {
+                    "no ROCm-capable device" in joined || "cudaGetDeviceCount" in joined ->
+                        "${kind.label} GPU 초기화 실패: CUDA 또는 지원되는 AMD ROCm GPU(/dev/kfd 권한 포함)가 감지되지 않았습니다. 현재 환경에서는 llama.cpp(Vulkan)를 사용하세요."
+                    "tokenizer is missing" in joined ->
+                        "${kind.label} 토크나이저 추출 실패: 모델 GGUF 파일에서 토크나이저를 읽지 못했습니다."
+                    else -> null
+                }
+                return@withContext friendlyGpuError ?: if (joined.isNotBlank()) {
+                    "${kind.label} failed to become ready on 127.0.0.1:$freePort (${joined.take(240)})"
                 } else {
                     "${kind.label} failed to become ready on 127.0.0.1:$freePort."
                 }
@@ -203,7 +205,7 @@ class MultiEngineManager(
                     throw IllegalStateException("No managed ${kind.label} model loaded.")
                 }
                 val modelId = servedModelId?.takeIf { it.isNotBlank() } ?: when (kind) {
-                    DesktopEngineKind.MISTRAL_RS, DesktopEngineKind.VLLM ->
+                    DesktopEngineKind.VLLM ->
                         _activeModel?.repoId?.takeIf { it.contains("/") } ?: _activeModel?.id ?: _activeModel?.name ?: "local"
                     else -> _activeModel?.id ?: _activeModel?.name ?: "local"
                 }

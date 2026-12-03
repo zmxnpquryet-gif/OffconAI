@@ -141,7 +141,7 @@ class DesktopCoreFeaturesTest {
         assertTrue(ApiEndpointFormat.OLLAMA.isOllamaNative)
         assertEquals("/api/chat", ApiEndpointFormat.OLLAMA.chatPath)
         assertEquals("http://127.0.0.1:1234", ApiEndpointFormat.LM_STUDIO.defaultBaseUrl)
-        assertEquals("/health", ApiEndpointFormat.MISTRAL_RS_NATIVE.healthPath)
+        assertEquals("/health", ApiEndpointFormat.STRATA_NATIVE.healthPath)
 
         val streamClient = OpenAiCompatibleStreamClient()
         assertEquals(
@@ -346,71 +346,66 @@ class DesktopCoreFeaturesTest {
     }
 
     @Test
-    fun `mistral rs commands polystrata bridge and specialized engine catalog work cleanly`() {
+    fun `original strata commands polystrata tokenizer bridge and engine catalog work cleanly`() {
         val prefs = DesktopPreferences(
-            activeEngine = DesktopEngineKind.MISTRAL_RS,
-            mistralRsIsq = "q4k",
+            activeEngine = DesktopEngineKind.STRATA,
+            strataVramReserveMib = 1024,
             polystrataVramReserveMib = 1024
         )
         val manager = MultiEngineManager(prefsProvider = { prefs })
 
-        // 1) mistral.rs GGUF, UQFF, and ISQ command generation
-        val ggufModel = LlmModel("m1", "LFM3", "LiquidAI/LFM3", "LFM3.gguf", sizeBytes = 100L, localFilePath = "/models/LFM3.gguf")
-        val ggufCmd = manager.buildLaunchCommand(DesktopEngineKind.MISTRAL_RS, File("/bin/mistralrs"), ggufModel, GenerationSettings(), prefs, 8090)
-        assertTrue(ggufCmd.contains("-f"))
-        assertTrue(ggufCmd.contains("/models/LFM3.gguf"))
-        assertTrue(ggufCmd.contains("--no-ui"))
-
-        val uqffModel = LlmModel("m2", "Qwen3.5 UQFF", "mistralrs-community/Qwen3.5-4B-UQFF", "q4k-0.uqff", sizeBytes = 100L)
-        val uqffCmd = manager.buildLaunchCommand(DesktopEngineKind.MISTRAL_RS, File("/bin/mistralrs"), uqffModel, GenerationSettings(), prefs, 8091)
-        assertTrue(uqffCmd.contains("--from-uqff"))
-        assertTrue(uqffCmd.contains("q4k-0.uqff"))
-
-        val isqModel = LlmModel("m3", "Qwen3 Plain", "Qwen/Qwen3-4B", "Qwen/Qwen3-4B", sizeBytes = 100L)
-        val isqCmd = manager.buildLaunchCommand(DesktopEngineKind.MISTRAL_RS, File("/bin/mistralrs"), isqModel, GenerationSettings(), prefs, 8092)
-        assertTrue(isqCmd.contains("--isq"))
-        assertTrue(isqCmd.contains("q4k"))
-
-        // 2) Bundled mistralrs binary resolution
-        val fakeResources = temp.newFolder("mrs_resources")
-        val bundledMrs = File(fakeResources, "engines/mistral-rs/mistralrs").apply {
+        // 1) Original Strata bridge launch with cached GGUF tokenizer & rocm/ LD_LIBRARY_PATH
+        val strataDir = temp.newFolder("strata_dir")
+        val strataBin = File(strataDir, "strata").apply { writeText("bin"); setExecutable(true) }
+        File(strataDir, "rocm").mkdirs()
+        val servePy = File(strataDir, "serve/server.py").apply { parentFile.mkdirs(); writeText("# server") }
+        val ggufFile = File(strataDir, "Inkling.gguf").apply { writeText("stub") }
+        val tokVocab = File(strataDir, "tok-cache/Inkling/tokenizer/vocab.json").apply {
             parentFile.mkdirs()
-            writeText("#!/bin/sh\necho ok\n")
-            setExecutable(true)
+            writeText("{}")
         }
-        val (mrsFile, mrsOrigin) = manager.resolveBinaryWithOrigin(
-            DesktopEngineKind.MISTRAL_RS,
-            DesktopPreferences(),
-            resourcesDirOverride = fakeResources,
-            managedEnginesRootOverride = temp.newFolder("mrs_managed")
-        )
-        assertEquals(bundledMrs.absolutePath, mrsFile?.absolutePath)
-        assertEquals(EngineInstallOrigin.BUNDLED, mrsOrigin)
+        val ggufModel = LlmModel("m1", "Inkling 2", "unsloth/Inkling-2-Mini-GGUF", ggufFile.name, sizeBytes = 100L, localFilePath = ggufFile.absolutePath)
 
-        // 3) PolyStrata bridge launch when serve/server.py is present next to strata-poly
+        val strataCmd = manager.buildLaunchCommand(DesktopEngineKind.STRATA, strataBin, ggufModel, GenerationSettings(), prefs, 8090)
+        assertTrue(strataCmd.contains(servePy.absolutePath))
+        assertTrue(strataCmd.contains("--tokenizer"))
+        assertTrue(strataCmd.contains(tokVocab.parentFile.absolutePath))
+        assertTrue(strataCmd.contains("--no-api-key"))
+        val strataCfg = File(strataDir, "strata-offcon.json").readText()
+        assertTrue(strataCfg.contains(ggufFile.absolutePath))
+        assertTrue(strataCfg.contains(tokVocab.parentFile.absolutePath))
+
+        val pb = ProcessBuilder(strataCmd)
+        manager.configureLibraryEnvironment(pb, strataBin)
+        assertTrue(pb.environment()["LD_LIBRARY_PATH"].orEmpty().contains("${strataDir.absolutePath}/rocm"))
+
+        // 2) PolyStrata bridge launch also resolves server.py & VRAM reserve
         val polyDir = temp.newFolder("poly_dir")
-        val strataBin = File(polyDir, "strata-poly").apply { writeText("bin"); setExecutable(true) }
-        val serverPy = File(polyDir, "serve/server.py").apply { parentFile.mkdirs(); writeText("# server") }
-        val polyCmd = manager.buildLaunchCommand(DesktopEngineKind.POLYSTRATA, strataBin, ggufModel, GenerationSettings(), prefs, 8093)
-        assertTrue(polyCmd.contains(serverPy.absolutePath))
-        assertTrue(polyCmd.contains("--engine"))
+        val polyBin = File(polyDir, "strata-poly").apply { writeText("bin"); setExecutable(true) }
+        val polyServePy = File(polyDir, "serve/server.py").apply { parentFile.mkdirs(); writeText("# server") }
+        val polyCmd = manager.buildLaunchCommand(DesktopEngineKind.POLYSTRATA, polyBin, ggufModel, GenerationSettings(), prefs, 8093)
+        assertTrue(polyCmd.contains(polyServePy.absolutePath))
         assertTrue(polyCmd.contains("strata"))
-        assertTrue(File(polyDir, "strata-offcon.json").readText().contains("/models/LFM3.gguf"))
+        assertTrue(File(polyDir, "strata-offcon.json").readText().contains("--vram-reserve-mib"))
 
-        // 4) PolyStrata GPU variant selection (AMD Radeon iGPU vs NVIDIA CUDA)
+        // 3) GPU variant selection for original Strata & PolyStrata
         val provisioner = DesktopEngineProvisioner(managedRoot = temp.newFolder("prov"))
         val amdHw = HardwareProfile("Linux", 8, 16, "AMD Radeon 610M", 5, ComputeBackend.VULKAN)
         val nvHw = HardwareProfile("Linux", 16, 32, "RTX 4070", 12, ComputeBackend.CUDA)
+        assertTrue(provisioner.selectStrataUrl(false, amdHw).contains("hip-halo"))
+        assertTrue(provisioner.selectStrataUrl(false, nvHw).contains("cuda13"))
         assertTrue(provisioner.selectPolystrataUrl(false, amdHw).contains("hip-igpu"))
         assertTrue(provisioner.selectPolystrataUrl(false, nvHw).contains("cuda13"))
 
-        // 5) Curated catalog has specialized models for all 4 engines
+        // 4) Curated catalog has all 4 engines and zero UQFF entries
         val catalog = HardwareDetector.curatedDesktopCatalog(amdHw)
         val enginesInCatalog = catalog.map { it.engineKind }.toSet()
         assertEquals(DesktopEngineKind.entries.toSet(), enginesInCatalog)
+        assertFalse(catalog.any { it.formatTag.equals("UQFF", ignoreCase = true) })
+        assertTrue(catalog.any { it.engineKind == DesktopEngineKind.STRATA && it.model.name.contains("Inkling") })
         assertTrue(catalog.filter { it.isDirectDownload }.all { it.model.mainModelUrl.startsWith("https://huggingface.co/") })
 
-        // 6) Workspace controller handles sendMessage cleanly when no model is active (no raw IllegalStateException leak)
+        // 5) Workspace controller handles sendMessage cleanly when no model is active
         DesktopWorkspaceController(
             dataDir = temp.newFolder("ws_guard"),
             initialHardware = amdHw,
