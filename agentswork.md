@@ -860,3 +860,21 @@
 - **검증 결과**:
   - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`:shared-core` 6/6, `:desktop` 11/11, `:app` 366/366).
   - `/home/user/.local/opt/offconai-desktop` 재설치 및 창/패키지 아이콘(`offcon.png`) 반영 확인.
+
+## 2026-12-03 — ReasoningCard 흔들림 수정, 카탈로그 MTP·외부 모델 드래프터 지정, 외부 HTTP/SSE MCP 지원
+
+- **원인 진단 및 해결**:
+  1. `ReasoningCard` 높이 요동(흔들림): `OpenAiCompatibleStreamClient.kt`와 `DesktopLlamaServerEngine.kt`가 `reasoning_content` 델타 토큰마다 `<think>...</think>`를 감싸 `isReasoning` 상태가 매 토큰마다 토글되고 있었으며, `ReasoningCard.kt`가 `AnimatedVisibility` 스프링 애니메이션 + 무제한 높이로 viewport 전체를 늘렸다 줄였다 반복하고 있었다.
+     - 스트림 클라이언트 2종에서 `inStructuredReasoning` 상태로 `<think>`/`</think>`를 1회만 여닫도록 수정.
+     - `ReasoningCard.kt`를 `heightIn(max = 200.dp)` 내부 스크롤 + 직접 토글로 고정하고, 스트리밍 종료 전환 시점에만 자동 접힘하도록 수정(`DesktopChatPane.kt` `initialExpanded = message.isReasoningStreaming`).
+  2. 템플릿(카탈로그) 모델 MTP & 외부 다운로드 모델 드래프터 지정:
+     - Hugging Face 검증 파일 기반 `Gemma 4 E4B` (`mtp-gemma-4-E4B-it-Q8_0.gguf` + `mmproj`), `Gemma 4 26B-A4B · MoE` (`MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf`), `Qwen 3.6 35B-A3B · MoE` (`unsloth/Qwen3.6-35B-A3B-MTP-GGUF`), `Qwen 3.5 9B`/`14B`/`4B(Android)` (`Qwen3.5-0.8B-Q4_K_M.gguf`)에 `supportsMtp` 및 동반 파일 자동 다운로드/연결 적용.
+     - `LocalModelScanner.kt`가 단독 `mtp-*`/`dflash-*` 드래프터 파일을 주 모델 목록에서 제외하고 형제 파일 자동 연결.
+     - `DesktopSettingsStore.kt`(`activeDrafterPath`, `modelDrafterOverrides`), `EngineLaunchSupport.kt`(`--model-draft`, `--spec-type draft-mtp`/`draft-dflash`), 모델 관리자/인스펙터(`드래프터`/`해제` 피커), 설정(`llama.cpp` 전역 드래프터 및 MTP 토글) 연동.
+  3. 외부 MCP(Streamable HTTP / Legacy SSE) 지원 및 턴 루프 통합:
+     - `RemoteMcpClient.kt` 생성 (`POST` JSON / SSE Streamable HTTP + `GET` SSE `endpoint` + HTTPS/루프백·사설망 전용 Bearer 토큰 가드).
+     - `DesktopMcpManager.kt`로 로컬 `stdio` MCP와 외부 HTTP/SSE MCP 도구 통합 및 `DesktopTurnRunner.kt`에 최대 3라운드(`McpToolProtocol`) 도구 호출 루프 연결.
+     - `DesktopModals.kt`, `DesktopWorkspaceScaffold.kt`, `DesktopStrings`/`DesktopStringsLocalized`에 외부 MCP URL·연결·상태 UI(EN/KO/ZH 3개국어) 추가.
+- **검증 결과**:
+  - `:desktop:desktopTest`(신규 `DesktopMtpAndMcpTest` 포함), `:shared-core:test`, `:app:testDebugUnitTest`, `:desktop:createDistributable` 실행 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.
+  - Skia 시각 스냅샷(`02_chat_markdown_thinking_dark.png`, `06_model_manager_installed.png`, `07_model_manager_catalog.png`, `08_settings_dialog_dark.png`) 검수 완료.
