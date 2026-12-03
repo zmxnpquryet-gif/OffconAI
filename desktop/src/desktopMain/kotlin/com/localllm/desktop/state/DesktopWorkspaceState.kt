@@ -8,6 +8,7 @@ import com.localllm.android.model.MessageRole
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.EngineLaunchSupport
 import com.localllm.desktop.engine.MultiEngineManager
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HardwareDetector
@@ -46,7 +47,8 @@ import java.util.UUID
  */
 class DesktopWorkspaceController(
     private val dataDir: File = DesktopSettingsStore.defaultConfigDir(),
-    initialHardware: HardwareProfile? = null
+    initialHardware: HardwareProfile? = null,
+    private val userHome: File = File(System.getProperty("user.home", "."))
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val key = AesGcmCipher.loadOrCreateKeyFile(File(dataDir, "desktop.key"))
@@ -91,7 +93,7 @@ class DesktopWorkspaceController(
         val lang = SharedLanguage.fromCode(loaded.settings.languagePreference)
         SharedI18n.currentLanguage = lang
         val hw = initialHardware ?: HardwareDetector.detect()
-        val discovered = LocalModelScanner.scan(loaded.customModelFolders.map(::File))
+        val discovered = LocalModelScanner.scan(loaded.customModelFolders.map(::File), userHome = userHome)
         val catalog = HardwareDetector.curatedDesktopCatalog(hw)
         val convs = conversationStore.listConversations()
         val firstConvId = convs.firstOrNull()?.id
@@ -100,6 +102,7 @@ class DesktopWorkspaceController(
             ?: discovered.firstOrNull()?.model
         val watchedStatuses = loaded.watchedFolders.map { folderRag.folderStatus(it) }
 
+        val detectedEngines = engine.detectInstalledBinaries(loaded)
         _state.value = DesktopUiState(
             prefs = loaded,
             language = lang,
@@ -109,7 +112,7 @@ class DesktopWorkspaceController(
             recommendedModels = catalog.take(3),
             activeModel = activeModel,
             engineStatus = activeModel?.name ?: "",
-            detectedEngines = engine.detectInstalledBinaries(loaded),
+            detectedEngines = detectedEngines,
             conversations = convs,
             activeConversationId = firstConvId,
             messages = msgs,
@@ -117,6 +120,15 @@ class DesktopWorkspaceController(
             watchedFolders = watchedStatuses,
             apiServerKey = apiServer.apiKey
         )
+
+        if (initialHardware == null &&
+            loaded.connectionMode == EngineConnectionMode.MANAGED &&
+            activeModel != null &&
+            detectedEngines[loaded.activeEngine]?.isAvailable == true &&
+            EngineLaunchSupport.isModelCompatibleWithEngine(activeModel, loaded.activeEngine)
+        ) {
+            engineCoordinator.selectModel(activeModel)
+        }
     }
 
     fun updatePrefs(transform: (DesktopPreferences) -> DesktopPreferences) {
@@ -241,6 +253,24 @@ class DesktopWorkspaceController(
             )
         }
         generationJob = scope.launch {
+            val loadError = engineCoordinator.ensureModelLoadedForTurn()
+            if (loadError != null) {
+                conversationStore.upsertMessage(
+                    ChatMessage(
+                        conversationId = convId,
+                        role = MessageRole.ASSISTANT,
+                        content = loadError
+                    )
+                )
+                _state.update {
+                    it.copy(
+                        messages = conversationStore.listMessages(convId),
+                        streamingMessage = null,
+                        isGenerating = false
+                    )
+                }
+                return@launch
+            }
             DesktopTurnRunner.runTurn(
                 convId = convId,
                 promptText = text,
@@ -259,9 +289,9 @@ class DesktopWorkspaceController(
     }
 
     fun stopGeneration() {
-        generationJob?.cancel()
         engine.stopGeneration()
-        _state.update { it.copy(isGenerating = false, streamingMessage = null) }
+        generationJob?.cancel()
+        _state.update { it.copy(isGenerating = false) }
     }
 
     fun regenerateLastAssistant() {

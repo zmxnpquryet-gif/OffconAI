@@ -5,22 +5,27 @@ import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.DesktopEngineProvisioner
 import com.localllm.desktop.engine.EngineConnectionMode
+import com.localllm.desktop.engine.EngineLaunchSupport
 import com.localllm.desktop.engine.MultiEngineManager
 import com.localllm.desktop.hardware.DiscoveredLocalModel
 import com.localllm.desktop.hardware.HuggingFaceModelResolver
 import com.localllm.desktop.hardware.LocalModelScanner
 import com.localllm.desktop.hardware.RecommendedModel
 import com.localllm.desktop.hardware.RemoteGgufEntry
+import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.shared.core.engine.SharedModelDownloader
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
- * Cohesive coordinator for multi-engine switching (llama.cpp / PolyStrata / vLLM),
- * 5-format API endpoint probing, local model management, and HF downloads.
+ * Cohesive coordinator for multi-engine switching (llama.cpp / mistral.rs / PolyStrata / vLLM),
+ * 6-format API endpoint probing, serialized model loading, and HF downloads.
  */
 internal class DesktopEngineCoordinator(
     private val scope: CoroutineScope,
@@ -31,27 +36,48 @@ internal class DesktopEngineCoordinator(
     private val provisioner: DesktopEngineProvisioner = DesktopEngineProvisioner(),
     private val updatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit
 ) {
+    private val loadMutex = Mutex()
+    @Volatile private var activeLoadJob: Job? = null
+
     fun installManagedEngine(kind: DesktopEngineKind) {
         scope.launch {
-            provisioner.install(kind) { prog ->
+            provisioner.install(kind, state.value.hardware) { prog ->
                 state.update { it.copy(engineInstallProgress = prog) }
             }
             state.update { it.copy(detectedEngines = engine.detectInstalledBinaries(it.prefs)) }
         }
     }
+
     fun switchEngine(kind: DesktopEngineKind) {
+        activeLoadJob?.cancel()
         updatePrefs { it.copy(activeEngine = kind, connectionMode = EngineConnectionMode.MANAGED) }
-        scope.launch {
-            engine.unloadModel()
-            state.update { it.copy(isModelLoaded = false, engineStatus = "${kind.label} selected") }
+        val currentModel = state.value.activeModel
+        val available = state.value.detectedEngines[kind]?.isAvailable == true
+        activeLoadJob = scope.launch {
+            loadMutex.withLock {
+                engine.unloadModel()
+                if (available && currentModel != null && EngineLaunchSupport.isModelCompatibleWithEngine(currentModel, kind)) {
+                    loadModelInternal(currentModel)
+                } else {
+                    val statusMsg = if (!available) {
+                        "${kind.label} 미설치 — 설정 → 엔진 · GPU에서 설치하세요"
+                    } else {
+                        "${kind.label} selected"
+                    }
+                    state.update {
+                        it.copy(isModelLoaded = false, isModelLoading = false, engineStatus = statusMsg)
+                    }
+                }
+            }
         }
     }
 
     fun switchConnectionMode(mode: EngineConnectionMode) {
         updatePrefs { it.copy(connectionMode = mode) }
         if (mode == EngineConnectionMode.EXTERNAL_ENDPOINT) {
+            activeLoadJob?.cancel()
             scope.launch { engine.unloadModel() }
-            state.update { it.copy(isModelLoaded = false) }
+            state.update { it.copy(isModelLoaded = false, isModelLoading = false) }
         }
     }
 
@@ -92,6 +118,7 @@ internal class DesktopEngineCoordinator(
     }
 
     fun selectModel(model: LlmModel) {
+        activeLoadJob?.cancel()
         updatePrefs {
             it.copy(
                 activeModelPath = model.localFilePath.orEmpty(),
@@ -108,18 +135,82 @@ internal class DesktopEngineCoordinator(
                 engineStatus = "Loading ${model.name}…"
             )
         }
-        scope.launch {
-            val status = engine.loadModel(model, state.value.prefs.settings)
-            state.update {
-                it.copy(isModelLoading = false, isModelLoaded = engine.isModelLoaded, engineStatus = status)
+        activeLoadJob = scope.launch {
+            loadMutex.withLock {
+                loadModelInternal(model)
             }
         }
     }
 
+    fun loadCatalogModel(rec: RecommendedModel) {
+        val targetEngine = rec.engineKind
+        val detected = state.value.detectedEngines[targetEngine]
+        if (detected?.isAvailable == true && state.value.prefs.activeEngine != targetEngine) {
+            updatePrefs { it.copy(activeEngine = targetEngine, connectionMode = EngineConnectionMode.MANAGED) }
+        }
+        selectModel(rec.model)
+    }
+
+    /**
+     * Ensures an active engine/model is loaded before running an inference turn:
+     * joins any in-flight startup load, or auto-loads [DesktopUiState.activeModel] on demand.
+     * Returns `null` when ready, or a human-readable diagnostic error message.
+     */
+    suspend fun ensureModelLoadedForTurn(): String? {
+        if (engine.isModelLoaded) return null
+        runCatching { activeLoadJob?.join() }
+        if (engine.isModelLoaded) return null
+
+        val st = state.value
+        val strings = DesktopStrings.of(st.language)
+        if (st.prefs.connectionMode == EngineConnectionMode.EXTERNAL_ENDPOINT) {
+            val base = st.prefs.externalBaseUrl.ifBlank { st.prefs.endpointFormat.defaultBaseUrl }
+            val probe = engine.probeExternalEndpoint(st.prefs.endpointFormat, base, st.prefs.externalApiKey)
+            if (!probe.ok) return "${st.prefs.endpointFormat.label}: ${probe.message}"
+            val target = st.activeModel ?: probe.models.firstOrNull()?.let { name ->
+                LlmModel(name, name, st.prefs.endpointFormat.label, name, sizeBytes = 0L, isDownloaded = true)
+            } ?: return strings.noModelLoaded
+            return loadMutex.withLock {
+                loadModelInternal(target)
+                if (engine.isModelLoaded) null else state.value.engineStatus
+            }
+        }
+
+        val model = st.activeModel ?: return strings.noModelLoaded
+        val kind = st.prefs.activeEngine
+        if (st.detectedEngines[kind]?.isAvailable != true) {
+            return "${kind.label} 엔진이 설치되어 있지 않습니다. 설정 → 엔진 · GPU에서 설치하거나 내장 엔진(llama.cpp · mistral.rs)을 선택하세요."
+        }
+        return loadMutex.withLock {
+            if (!engine.isModelLoaded) {
+                loadModelInternal(model)
+            }
+            if (engine.isModelLoaded) null else state.value.engineStatus.ifBlank { "Failed to load ${model.name} on ${kind.label}." }
+        }
+    }
+
+    private suspend fun loadModelInternal(model: LlmModel) {
+        state.update {
+            it.copy(
+                activeModel = model,
+                isModelLoading = true,
+                isModelLoaded = false,
+                engineStatus = "Loading ${model.name}…"
+            )
+        }
+        val status = engine.loadModel(model, state.value.prefs.settings)
+        state.update {
+            it.copy(isModelLoading = false, isModelLoaded = engine.isModelLoaded, engineStatus = status)
+        }
+    }
+
     fun unloadModel() {
+        activeLoadJob?.cancel()
         scope.launch {
-            engine.unloadModel()
-            state.update { it.copy(isModelLoaded = false, isModelLoading = false, engineStatus = "Unloaded") }
+            loadMutex.withLock {
+                engine.unloadModel()
+                state.update { it.copy(isModelLoaded = false, isModelLoading = false, engineStatus = "Unloaded") }
+            }
         }
     }
 
@@ -163,11 +254,16 @@ internal class DesktopEngineCoordinator(
         }
     }
 
-    fun downloadRecommendedModel(rec: RecommendedModel) =
-        downloadUrl(rec.model.id, rec.model.mainModelUrl, rec.model.fileName, null, true, rec.model)
+    fun downloadRecommendedModel(rec: RecommendedModel) {
+        if (!rec.isDirectDownload) {
+            loadCatalogModel(rec)
+            return
+        }
+        downloadUrl(rec.model.id, rec.model.mainModelUrl, rec.model.fileName, null, true, rec.model, rec.engineKind)
+    }
 
     fun downloadRemoteEntry(entry: RemoteGgufEntry) =
-        downloadUrl(entry.fileName, entry.downloadUrl, entry.fileName, entry.sha256, !entry.isMmproj, null)
+        downloadUrl(entry.fileName, entry.downloadUrl, entry.fileName, entry.sha256, !entry.isMmproj, null, null)
 
     fun cancelDownload(id: String) = downloader.cancel(id)
 
@@ -182,7 +278,8 @@ internal class DesktopEngineCoordinator(
         fileName: String,
         expectedSha256: String?,
         autoLoad: Boolean,
-        baseModel: LlmModel?
+        baseModel: LlmModel?,
+        preferredEngine: DesktopEngineKind?
     ) {
         val targetFile = File(LocalModelScanner.offconModelsDir(), fileName)
         scope.launch {
@@ -194,7 +291,12 @@ internal class DesktopEngineCoordinator(
                 if (autoLoad) {
                     val discovered = state.value.discoveredModels.firstOrNull { it.file.absolutePath == targetFile.absolutePath }?.model
                     val modelToLoad = discovered ?: baseModel?.copy(isDownloaded = true, localFilePath = targetFile.absolutePath)
-                    if (modelToLoad != null) selectModel(modelToLoad)
+                    if (modelToLoad != null) {
+                        if (preferredEngine != null && state.value.detectedEngines[preferredEngine]?.isAvailable == true && state.value.prefs.activeEngine != preferredEngine) {
+                            updatePrefs { it.copy(activeEngine = preferredEngine, connectionMode = EngineConnectionMode.MANAGED) }
+                        }
+                        selectModel(modelToLoad)
+                    }
                 }
             }
         }

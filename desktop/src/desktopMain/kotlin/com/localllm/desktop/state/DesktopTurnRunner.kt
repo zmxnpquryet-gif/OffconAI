@@ -9,12 +9,18 @@ import com.localllm.desktop.rag.RagEvidenceChunk
 import com.localllm.shared.core.data.EncryptedConversationStore
 import com.localllm.shared.core.engine.EngineChatMessage
 import com.localllm.shared.core.engine.SharedLlmEngine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 
 /**
- * Executes a single streaming chat turn with RAG hybrid evidence retrieval,
- * vision image forwarding, and encrypted SQLite persistence.
+ * Executes a single streaming chat turn with 45ms UI publish throttling,
+ * RAG hybrid evidence retrieval, vision image forwarding, partial-stop preservation,
+ * and encrypted SQLite persistence.
  */
 internal object DesktopTurnRunner {
+
+    private const val UI_PUBLISH_INTERVAL_MS = 45L
 
     suspend fun runTurn(
         convId: String,
@@ -48,54 +54,91 @@ internal object DesktopTurnRunner {
             }
         }
         val imagePaths = attachments.filter { it.isImage }.map { it.uriString }
+        var finalContent = ""
+        var finalReasoning: String? = null
+        var lastTps = 0f
+        var lastPp = 0f
+        var lastTok = 0
+        var lastPublishMs = 0L
+        var lastWasReasoning = false
+
         try {
-            var finalContent = ""
-            var finalReasoning: String? = null
-            var lastTps = 0f
-            var lastPp = 0f
-            var lastTok = 0
             engine.generateStream(engineMessages, settings, imagePaths).collect { chunk ->
                 finalContent = chunk.currentContentText
                 finalReasoning = chunk.currentReasoningText.takeIf { it.isNotBlank() }
                 if (chunk.tps > 0f) lastTps = chunk.tps
                 if (chunk.promptSpeed > 0f) lastPp = chunk.promptSpeed
-                lastTok = chunk.totalTokens
-                onStreaming(
-                    ChatMessage(
-                        conversationId = convId,
-                        role = MessageRole.ASSISTANT,
-                        content = finalContent,
-                        reasoning = finalReasoning,
-                        isReasoningStreaming = chunk.isReasoning,
-                        tps = lastTps,
-                        promptSpeed = lastPp,
-                        contextTokens = lastTok,
-                        isStreaming = !chunk.isComplete
+                if (chunk.totalTokens > 0) lastTok = chunk.totalTokens
+
+                val now = System.currentTimeMillis()
+                val phaseChanged = chunk.isReasoning != lastWasReasoning
+                if (chunk.isComplete || lastPublishMs == 0L || phaseChanged || now - lastPublishMs >= UI_PUBLISH_INTERVAL_MS) {
+                    lastPublishMs = now
+                    lastWasReasoning = chunk.isReasoning
+                    onStreaming(
+                        ChatMessage(
+                            conversationId = convId,
+                            role = MessageRole.ASSISTANT,
+                            content = finalContent,
+                            reasoning = finalReasoning,
+                            isReasoningStreaming = chunk.isReasoning,
+                            tps = lastTps,
+                            promptSpeed = lastPp,
+                            contextTokens = lastTok,
+                            isStreaming = !chunk.isComplete
+                        )
                     )
-                )
+                }
             }
             store.upsertMessage(
                 ChatMessage(
                     conversationId = convId,
                     role = MessageRole.ASSISTANT,
-                    content = finalContent.ifBlank { "(empty response)" },
+                    content = finalContent.ifBlank { if (!finalReasoning.isNullOrBlank()) "" else "(empty response)" },
                     reasoning = finalReasoning,
                     tps = lastTps,
                     promptSpeed = lastPp,
                     contextTokens = lastTok
                 )
             )
+        } catch (ce: CancellationException) {
+            withContext(NonCancellable) {
+                if (finalContent.isNotBlank() || !finalReasoning.isNullOrBlank()) {
+                    store.upsertMessage(
+                        ChatMessage(
+                            conversationId = convId,
+                            role = MessageRole.ASSISTANT,
+                            content = finalContent,
+                            reasoning = finalReasoning,
+                            tps = lastTps,
+                            promptSpeed = lastPp,
+                            contextTokens = lastTok
+                        )
+                    )
+                }
+                onStreaming(null)
+                onFinished(store.listMessages(convId))
+            }
+            throw ce
         } catch (t: Throwable) {
+            val errorNote = "Local engine unavailable: ${t.message ?: "Select or load a model in Model Manager (Ctrl+M)."}"
+            val combinedContent = if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else if (!finalReasoning.isNullOrBlank()) errorNote else errorNote
             store.upsertMessage(
                 ChatMessage(
                     conversationId = convId,
                     role = MessageRole.ASSISTANT,
-                    content = "Local engine unavailable: ${t.message ?: "Load a GGUF model in Settings or First-Run Wizard."}"
+                    content = combinedContent,
+                    reasoning = finalReasoning,
+                    tps = lastTps,
+                    promptSpeed = lastPp,
+                    contextTokens = lastTok
                 )
             )
         } finally {
-            onStreaming(null)
-            onFinished(store.listMessages(convId))
+            withContext(NonCancellable) {
+                onStreaming(null)
+                onFinished(store.listMessages(convId))
+            }
         }
     }
 }

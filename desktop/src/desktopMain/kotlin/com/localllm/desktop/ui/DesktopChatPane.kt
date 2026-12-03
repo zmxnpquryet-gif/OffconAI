@@ -76,7 +76,11 @@ fun DesktopChatPane(
         if (state.streamingMessage != null) state.messages + state.streamingMessage else state.messages
     }
 
-    LaunchedEffect(allMessages.size, state.streamingMessage?.content?.length) {
+    LaunchedEffect(
+        allMessages.size,
+        state.streamingMessage?.content?.length,
+        state.streamingMessage?.reasoning?.length
+    ) {
         if (allMessages.isNotEmpty()) {
             listState.scrollToItem(allMessages.lastIndex)
         }

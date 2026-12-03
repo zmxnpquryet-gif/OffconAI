@@ -118,7 +118,11 @@ internal fun DesktopTopHeaderBar(
                         )
                 )
                 GText(
-                    text = state.activeModel?.name ?: strings.noModelLoaded,
+                    text = when {
+                        state.isModelLoading && state.activeModel != null -> "${state.activeModel.name} · ${strings.loadingBadge}"
+                        state.activeModel != null -> state.activeModel.name
+                        else -> strings.noModelLoaded
+                    },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     color = GlassTheme.colors.onSurface,
@@ -189,7 +193,7 @@ private fun TopEngineSwitcher(
                         .padding(6.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    GText("로컬 엔진 (3종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    GText("로컬 엔진 (4종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     DesktopEngineKind.entries.forEach { kind ->
                         val selected = state.prefs.connectionMode == EngineConnectionMode.MANAGED && state.prefs.activeEngine == kind
                         val info = state.detectedEngines[kind]
@@ -207,7 +211,7 @@ private fun TopEngineSwitcher(
                         )
                     }
                     DesktopDivider(modifier = Modifier.padding(vertical = 4.dp))
-                    GText("API 엔드포인트 (5종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    GText("API 엔드포인트 (6종)", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     ApiEndpointFormat.entries.forEach { fmt ->
                         val selected = state.prefs.connectionMode == EngineConnectionMode.EXTERNAL_ENDPOINT && state.prefs.endpointFormat == fmt
                         SwitcherRow(
