@@ -2,6 +2,7 @@ package com.localllm.desktop
 
 import androidx.compose.ui.ImageComposeScene
 import androidx.compose.ui.unit.Density
+import kotlinx.coroutines.runBlocking
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.GenerationSettings
@@ -106,9 +107,14 @@ class DesktopVisualSnapshotTest {
         state: DesktopUiState,
         settingsTab: SettingsTab = SettingsTab.APPEARANCE,
         modelTab: ModelManagerTab = ModelManagerTab.INSTALLED
-    ) {
+    ) = runBlocking {
         SharedI18n.currentLanguage = state.language
-        val scene = ImageComposeScene(width = 1360, height = 840, density = Density(1f)) {
+        val scene = ImageComposeScene(
+            width = 1360,
+            height = 840,
+            density = Density(1f),
+            coroutineContext = coroutineContext
+        ) {
             DesktopWorkspaceScaffold(
                 state = state,
                 onNewChat = {},
