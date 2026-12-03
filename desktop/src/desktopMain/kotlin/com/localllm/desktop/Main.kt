@@ -149,6 +149,7 @@ fun main() = application {
             onDismissWizard = controller::dismissFirstRunWizard,
             onResolveDiff = controller::resolveDiffApproval,
             onToggleStdioMcp = controller::toggleStdioMcp,
+            onToggleRemoteMcp = controller::toggleRemoteMcp,
             onSetLocalApi = controller::setLocalApiEnabled,
             onSetLanP2p = controller::setLanP2pEnabled
         )

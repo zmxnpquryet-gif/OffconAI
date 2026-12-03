@@ -72,6 +72,7 @@ fun DesktopSettingsModal(
     onProbeEndpoint: () -> Unit = {},
     onSelectExternalModel: (String) -> Unit = {},
     onToggleStdioMcp: () -> Unit,
+    onToggleRemoteMcp: () -> Unit = {},
     onSetLocalApi: (Boolean) -> Unit,
     onSetLanP2p: (Boolean) -> Unit,
     initialTab: SettingsTab = SettingsTab.APPEARANCE
@@ -170,7 +171,7 @@ fun DesktopSettingsModal(
                             onProbeEndpoint = onProbeEndpoint,
                             onSelectExternalModel = onSelectExternalModel
                         )
-                        SettingsTab.MCP -> McpSettingsPane(state, strings, showToken, { showToken = !showToken }, onUpdatePrefs, onToggleStdioMcp)
+                        SettingsTab.MCP -> McpSettingsPane(state, strings, showToken, { showToken = !showToken }, onUpdatePrefs, onToggleStdioMcp, onToggleRemoteMcp)
                         SettingsTab.API_P2P -> ApiAndP2pSettingsPane(state, strings, onUpdatePrefs, onSetLocalApi, onSetLanP2p)
                     }
                 }
@@ -254,7 +255,8 @@ private fun McpSettingsPane(
     showToken: Boolean,
     onToggleShowToken: () -> Unit,
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
-    onToggleStdioMcp: () -> Unit
+    onToggleStdioMcp: () -> Unit,
+    onToggleRemoteMcp: () -> Unit
 ) {
     DesktopSectionGroup(title = strings.stdioMcpCommand) {
         DesktopInputField(
@@ -270,6 +272,26 @@ private fun McpSettingsPane(
             }
             if (state.stdioMcpRunning) {
                 DesktopTag(strings.mcpRunningStatus(state.stdioMcpToolsCount), tint = Color(0xFF10B981), background = Color(0x1F10B981))
+            }
+        }
+    }
+
+    DesktopSectionGroup(title = strings.remoteMcpUrl) {
+        DesktopInputField(
+            value = state.prefs.remoteMcpUrl,
+            onValueChange = { url -> onUpdatePrefs { it.copy(remoteMcpUrl = url) } },
+            placeholder = "https://mcp.example.com/mcp",
+            mono = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DesktopPrimaryButton(onClick = onToggleRemoteMcp) {
+                GText(if (state.remoteMcpConnected) strings.disconnectMcp else strings.connectMcp, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            }
+            if (state.remoteMcpConnected) {
+                DesktopTag(strings.mcpConnectedStatus(state.remoteMcpToolsCount), tint = Color(0xFF10B981), background = Color(0x1F10B981))
+            } else if (state.remoteMcpStatus.isNotBlank()) {
+                GText(state.remoteMcpStatus, fontSize = 11.5.sp, color = GlassTheme.colors.error)
             }
         }
     }

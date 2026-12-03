@@ -61,6 +61,9 @@ data class DesktopUiState(
     val downloadProgress: Map<String, SharedDownloadProgress> = emptyMap(),
     val stdioMcpRunning: Boolean = false,
     val stdioMcpToolsCount: Int = 0,
+    val remoteMcpConnected: Boolean = false,
+    val remoteMcpToolsCount: Int = 0,
+    val remoteMcpStatus: String = "",
     val apiServerRunning: Boolean = false,
     val apiServerKey: String = "",
     val lanPairing: LanPairingInfo? = null

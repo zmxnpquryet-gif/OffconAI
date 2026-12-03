@@ -5,6 +5,7 @@ import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.MessageRole
+import com.localllm.android.model.ToolCallTemplate
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -17,7 +18,7 @@ import com.localllm.desktop.hardware.HuggingFaceModelResolver
 import com.localllm.desktop.hardware.LocalModelScanner
 import com.localllm.desktop.hardware.RecommendedModel
 import com.localllm.desktop.hardware.RemoteGgufEntry
-import com.localllm.desktop.mcp.StdioMcpHost
+import com.localllm.desktop.mcp.DesktopMcpManager
 import com.localllm.desktop.mcp.ToolApprovalScope
 import com.localllm.desktop.p2p.LanP2pBridge
 import com.localllm.desktop.rag.DesktopFolderRag
@@ -54,7 +55,7 @@ class DesktopWorkspaceController(
     private val key = AesGcmCipher.loadOrCreateKeyFile(File(dataDir, "desktop.key"))
     private val settingsStore = DesktopSettingsStore(dataDir, key)
     private val conversationStore = EncryptedConversationStore(File(dataDir, "conversations.db"), key)
-    private val stdioMcp = StdioMcpHost()
+    private val mcpManager = DesktopMcpManager()
 
     private val _state = MutableStateFlow(DesktopUiState())
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
@@ -284,7 +285,10 @@ class DesktopWorkspaceController(
                 store = conversationStore,
                 onEvidence = { ev -> _state.update { it.copy(ragEvidence = ev) } },
                 onStreaming = { msg -> _state.update { it.copy(streamingMessage = msg) } },
-                onFinished = { msgs -> _state.update { it.copy(messages = msgs, streamingMessage = null, isGenerating = false) } }
+                onFinished = { msgs -> _state.update { it.copy(messages = msgs, streamingMessage = null, isGenerating = false) } },
+                mcpTools = mcpManager.activeTools(),
+                toolTemplate = _state.value.activeModel?.toolCallTemplate ?: ToolCallTemplate.HERMES,
+                onInvokeTool = { call -> mcpManager.callTool(call.name, call.argumentsJson) }
             )
         }
     }
@@ -322,12 +326,30 @@ class DesktopWorkspaceController(
 
     fun toggleStdioMcp() {
         if (_state.value.stdioMcpRunning) {
-            stdioMcp.stop()
+            mcpManager.stopStdio()
             _state.update { it.copy(stdioMcpRunning = false, stdioMcpToolsCount = 0) }
         } else {
             scope.launch {
-                val res = stdioMcp.start(_state.value.prefs.stdioMcpCommand)
+                val res = mcpManager.startStdio(_state.value.prefs.stdioMcpCommand)
                 _state.update { it.copy(stdioMcpRunning = res.isSuccess, stdioMcpToolsCount = res.getOrNull()?.size ?: 0) }
+            }
+        }
+    }
+
+    fun toggleRemoteMcp() {
+        if (_state.value.remoteMcpConnected) {
+            mcpManager.disconnectRemote()
+            _state.update { it.copy(remoteMcpConnected = false, remoteMcpToolsCount = 0, remoteMcpStatus = "") }
+        } else {
+            scope.launch {
+                val res = mcpManager.connectRemote(_state.value.prefs.remoteMcpUrl, _state.value.prefs.mcpBearerToken)
+                _state.update {
+                    it.copy(
+                        remoteMcpConnected = res.isSuccess,
+                        remoteMcpToolsCount = res.getOrNull()?.size ?: 0,
+                        remoteMcpStatus = res.exceptionOrNull()?.message.orEmpty()
+                    )
+                }
             }
         }
     }
@@ -367,7 +389,7 @@ class DesktopWorkspaceController(
         stopGeneration()
         apiServer.stop()
         lanP2p.stop()
-        stdioMcp.close()
+        mcpManager.close()
         folderRag.close()
         conversationStore.close()
     }

@@ -1,15 +1,32 @@
 package com.localllm.desktop
 
+import com.localllm.android.engine.GenerationChunk
+import com.localllm.android.engine.McpTool
+import com.localllm.android.engine.McpToolCallResult
+import com.localllm.android.model.Conversation
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.ModelRuntimeType
 import com.localllm.android.model.PromptTemplateType
+import com.localllm.android.model.ToolCallTemplate
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineLaunchSupport
 import com.localllm.desktop.hardware.HardwareProfile
 import com.localllm.desktop.hardware.LocalModelScanner
+import com.localllm.desktop.mcp.RemoteMcpClient
+import com.localllm.desktop.rag.DesktopFolderRag
 import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.desktop.state.DesktopSettingsStore
+import com.localllm.desktop.state.DesktopTurnRunner
+import com.localllm.shared.core.crypto.AesGcmCipher
+import com.localllm.shared.core.data.EncryptedConversationStore
+import com.localllm.shared.core.engine.EngineChatMessage
+import com.localllm.shared.core.engine.SharedLlmEngine
+import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,6 +34,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
 
 class DesktopMtpAndMcpTest {
 
@@ -132,6 +151,138 @@ class DesktopMtpAndMcpTest {
         val loaded = store.load()
         assertEquals("/models/global-draft.gguf", loaded.activeDrafterPath)
         assertEquals("/models/ext-draft.gguf", loaded.modelDrafterOverrides["/models/ext.gguf"])
+    }
+
+    @Test
+    fun `remote mcp client connects via streamable http with bearer auth and calls tool`() = runBlocking {
+        var seenAuthHeader: String? = null
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/mcp") { ex ->
+            seenAuthHeader = ex.requestHeaders.getFirst("Authorization")
+            val bodyText = ex.requestBody.readBytes().toString(StandardCharsets.UTF_8)
+            val req = JSONObject(bodyText)
+            val id = req.opt("id")
+            val method = req.optString("method")
+            if (id == null) {
+                ex.sendResponseHeaders(202, -1)
+                ex.close()
+                return@createContext
+            }
+            val resultObj = when (method) {
+                "initialize" -> JSONObject().put("protocolVersion", "2024-11-05")
+                "tools/list" -> JSONObject().put(
+                    "tools",
+                    JSONArray().put(
+                        JSONObject()
+                            .put("name", "echo_weather")
+                            .put("description", "Returns city weather")
+                            .put("inputSchema", JSONObject().put("type", "object"))
+                    )
+                )
+                "tools/call" -> {
+                    val city = req.getJSONObject("params").getJSONObject("arguments").optString("city")
+                    JSONObject().put(
+                        "content",
+                        JSONArray().put(JSONObject().put("type", "text").put("text", "Sunny in $city"))
+                    )
+                }
+                else -> JSONObject()
+            }
+            val payload = JSONObject().put("jsonrpc", "2.0").put("id", id).put("result", resultObj).toString()
+            val bytes = payload.toByteArray(StandardCharsets.UTF_8)
+            ex.responseHeaders.add("Content-Type", "application/json")
+            ex.responseHeaders.add("Mcp-Session-Id", "sess-123")
+            ex.sendResponseHeaders(200, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        val client = RemoteMcpClient()
+        try {
+            val url = "http://127.0.0.1:${server.address.port}/mcp"
+            val connectRes = client.connect(url, bearerToken = "tok-abc")
+            assertTrue("Expected Streamable HTTP connect success", connectRes.isSuccess)
+            assertEquals("Bearer tok-abc", seenAuthHeader)
+            val tools = connectRes.getOrThrow()
+            assertEquals(listOf("echo_weather"), tools.map { it.name })
+
+            val callRes = client.callTool("echo_weather", """{"city":"Seoul"}""")
+            assertTrue(callRes.isSuccess)
+            assertEquals("Sunny in Seoul", callRes.text)
+        } finally {
+            client.disconnect()
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `remote mcp client blocks bearer token over plain public http`() = runBlocking {
+        val client = RemoteMcpClient()
+        val res = client.connect("http://mcp.public-example.org/mcp", bearerToken = "secret-token")
+        assertTrue(res.isFailure)
+        assertFalse(client.isConnected)
+    }
+
+    @Test
+    fun `turn runner injects mcp tools executes multi-round call and saves clean final answer`() = runBlocking {
+        val dir = temp.newFolder("turn_mcp")
+        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
+            DesktopFolderRag(File(dir, "rag.db")).use { rag ->
+                val conv = Conversation(id = "c-mcp", title = "MCP Test", modelId = "m")
+                store.upsertConversation(conv)
+                var roundIdx = 0
+                val seenToolMessages = mutableListOf<String>()
+                val fakeEngine = object : SharedLlmEngine {
+                    override val activeModel: LlmModel? = null
+                    override val isModelLoaded: Boolean = true
+                    override suspend fun loadModel(model: LlmModel, settings: GenerationSettings) = "ok"
+                    override suspend fun unloadModel() {}
+                    override fun stopGeneration() {}
+                    override fun generateStream(
+                        messages: List<EngineChatMessage>,
+                        settings: GenerationSettings,
+                        imagePaths: List<String>,
+                        maxTokens: Int?
+                    ) = flow {
+                        roundIdx++
+                        if (roundIdx == 1) {
+                            val callXml = "<tool_call>{\"name\":\"echo_weather\",\"arguments\":{\"city\":\"Busan\"}}</tool_call>"
+                            emit(GenerationChunk(callXml, false, "", callXml, 10f, 10f, 12, true))
+                        } else {
+                            seenToolMessages += messages.last().content
+                            val answer = "Busan is sunny right now."
+                            emit(GenerationChunk(answer, false, "", answer, 12f, 15f, 8, true))
+                        }
+                    }
+                }
+                val tools = listOf(McpTool("echo_weather", "Returns weather", """{"type":"object"}"""))
+                DesktopTurnRunner.runTurn(
+                    convId = conv.id,
+                    promptText = "Busan weather?",
+                    history = emptyList(),
+                    attachments = emptyList(),
+                    baseSystemPrompt = "",
+                    settings = GenerationSettings(),
+                    engine = fakeEngine,
+                    folderRag = rag,
+                    store = store,
+                    onEvidence = {},
+                    onStreaming = {},
+                    onFinished = {},
+                    mcpTools = tools,
+                    toolTemplate = ToolCallTemplate.HERMES,
+                    onInvokeTool = { call ->
+                        assertEquals("echo_weather", call.name)
+                        McpToolCallResult(true, "Sunny 21C in Busan", "OK")
+                    }
+                )
+                assertEquals(2, roundIdx)
+                assertTrue(seenToolMessages.single().contains("Sunny 21C in Busan"))
+                val saved = store.listMessages(conv.id).last()
+                assertEquals("Busan is sunny right now.", saved.content)
+                assertTrue(saved.reasoning.orEmpty().contains("[MCP echo_weather]"))
+            }
+        }
     }
 
     private fun ggufStub(): ByteArray =

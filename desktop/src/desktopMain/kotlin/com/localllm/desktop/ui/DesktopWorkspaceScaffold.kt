@@ -111,6 +111,7 @@ fun DesktopWorkspaceScaffold(
     onDismissWizard: () -> Unit,
     onResolveDiff: (String, ToolApprovalScope) -> Unit,
     onToggleStdioMcp: () -> Unit,
+    onToggleRemoteMcp: () -> Unit = {},
     onSetLocalApi: (Boolean) -> Unit,
     onSetLanP2p: (Boolean) -> Unit,
     initialSettingsTab: SettingsTab = SettingsTab.APPEARANCE,
@@ -274,6 +275,7 @@ fun DesktopWorkspaceScaffold(
                     onProbeEndpoint = onProbeEndpoint,
                     onSelectExternalModel = onSelectExternalModel,
                     onToggleStdioMcp = onToggleStdioMcp,
+                    onToggleRemoteMcp = onToggleRemoteMcp,
                     onSetLocalApi = onSetLocalApi,
                     onSetLanP2p = onSetLanP2p,
                     initialTab = initialSettingsTab

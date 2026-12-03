@@ -36,6 +36,7 @@ data class DesktopPreferences(
     val watchedFolders: List<String> = emptyList(),
     val customModelFolders: List<String> = emptyList(),
     val stdioMcpCommand: String = "",
+    val remoteMcpUrl: String = "",
     val mcpBearerToken: String = "",
     val apiServerEnabled: Boolean = false,
     val apiServerBindLan: Boolean = false,
@@ -99,6 +100,7 @@ class DesktopSettingsStore(
                 watchedFolders = json.optJSONArray("watched_folders").toStringList(),
                 customModelFolders = json.optJSONArray("custom_model_folders").toStringList(),
                 stdioMcpCommand = json.optString("stdio_mcp_command", ""),
+                remoteMcpUrl = json.optString("remote_mcp_url", ""),
                 mcpBearerToken = decryptField(json.optString("mcp_token_enc", "")),
                 apiServerEnabled = json.optBoolean("api_server_enabled", false),
                 apiServerBindLan = json.optBoolean("api_server_bind_lan", false),
@@ -148,6 +150,7 @@ class DesktopSettingsStore(
             .put("watched_folders", JSONArray(prefs.watchedFolders))
             .put("custom_model_folders", JSONArray(prefs.customModelFolders))
             .put("stdio_mcp_command", prefs.stdioMcpCommand)
+            .put("remote_mcp_url", prefs.remoteMcpUrl)
             .put("mcp_token_enc", encryptField(prefs.mcpBearerToken))
             .put("api_server_enabled", prefs.apiServerEnabled)
             .put("api_server_bind_lan", prefs.apiServerBindLan)
