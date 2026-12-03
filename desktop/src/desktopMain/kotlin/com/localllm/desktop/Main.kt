@@ -6,11 +6,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import org.jetbrains.skia.Image as SkiaImage
 import com.localllm.android.model.ChatAttachment
 import com.localllm.desktop.state.DesktopWorkspaceController
 import com.localllm.desktop.tray.DesktopSystemTray
@@ -52,6 +55,18 @@ fun main() = application {
         }
     }
 
+    val windowIcon = remember {
+        runCatching {
+            val resDir = System.getProperty("compose.application.resources.dir")?.let { File(it) }
+            val iconFile = listOfNotNull(
+                resDir?.let { File(it, "offcon.png") },
+                File("desktop/assets/offcon.png"),
+                File("assets/offcon.png")
+            ).firstOrNull { it.isFile }
+            iconFile?.let { BitmapPainter(SkiaImage.makeFromEncoded(it.readBytes()).toComposeImageBitmap()) }
+        }.getOrNull()
+    }
+
     val windowState = rememberWindowState(size = DpSize(1360.dp, 860.dp))
     Window(
         onCloseRequest = {
@@ -66,6 +81,7 @@ fun main() = application {
         visible = windowVisible,
         state = windowState,
         title = "OffconAI Desktop",
+        icon = windowIcon,
         resizable = true
     ) {
         window.minimumSize = Dimension(MIN_WINDOW_WIDTH_DP, MIN_WINDOW_HEIGHT_DP)
