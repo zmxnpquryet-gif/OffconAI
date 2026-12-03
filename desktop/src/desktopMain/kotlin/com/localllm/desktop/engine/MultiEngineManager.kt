@@ -3,7 +3,6 @@ package com.localllm.desktop.engine
 import com.localllm.android.engine.GenerationChunk
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
-import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.shared.core.SharedLog
 import com.localllm.shared.core.engine.EngineChatMessage
@@ -25,8 +24,9 @@ import java.util.concurrent.atomic.AtomicLong
  * Multi-engine runtime manager for OffconAI Desktop.
  *
  * Switches cleanly between:
- *  - Managed local engines: [DesktopEngineKind.LLAMA_CPP], [DesktopEngineKind.POLYSTRATA], [DesktopEngineKind.VLLM]
- *  - External API endpoints in 5 formats: Ollama, LM Studio, llama.cpp native, PolyStrata native, vLLM native
+ *  - Managed local engines: [DesktopEngineKind.LLAMA_CPP], [DesktopEngineKind.MISTRAL_RS],
+ *    [DesktopEngineKind.POLYSTRATA], [DesktopEngineKind.VLLM]
+ *  - External API endpoints in 6 formats: Ollama, LM Studio, llama.cpp, mistral.rs, PolyStrata, vLLM
  */
 class MultiEngineManager(
     private val prefsProvider: () -> DesktopPreferences,
@@ -45,6 +45,7 @@ class MultiEngineManager(
     @Volatile private var managedPort: Int = 0
     @Volatile private var runningKind: DesktopEngineKind? = null
     @Volatile private var _activeModel: LlmModel? = null
+    @Volatile private var servedModelId: String? = null
     @Volatile private var externalReady: Boolean = false
 
     override val activeModel: LlmModel? get() = _activeModel
@@ -63,11 +64,8 @@ class MultiEngineManager(
         Runtime.getRuntime().addShutdownHook(Thread { stopSubprocessSync() })
     }
 
-    fun detectInstalledBinaries(prefs: DesktopPreferences): Map<DesktopEngineKind, DetectedEngineInfo> = mapOf(
-        DesktopEngineKind.LLAMA_CPP to detectEngine(DesktopEngineKind.LLAMA_CPP, prefs),
-        DesktopEngineKind.POLYSTRATA to detectEngine(DesktopEngineKind.POLYSTRATA, prefs),
-        DesktopEngineKind.VLLM to detectEngine(DesktopEngineKind.VLLM, prefs)
-    )
+    fun detectInstalledBinaries(prefs: DesktopPreferences): Map<DesktopEngineKind, DetectedEngineInfo> =
+        DesktopEngineKind.entries.associateWith { kind -> detectEngine(kind, prefs) }
 
     fun detectEngine(kind: DesktopEngineKind, prefs: DesktopPreferences): DetectedEngineInfo {
         val (file, origin) = resolveBinaryWithOrigin(kind, prefs)
@@ -100,16 +98,15 @@ class MultiEngineManager(
                 }
             }
 
-            // Managed local subprocess mode (llama.cpp / PolyStrata / vLLM)
             externalReady = false
             val kind = prefs.activeEngine
-            // PolyStrata supports in-process model hot-swap if already alive on managedPort
             if (kind == DesktopEngineKind.POLYSTRATA && runningKind == DesktopEngineKind.POLYSTRATA && process?.isAlive == true) {
                 _activeModel = model
-                return@withContext "PolyStrata hot-swapped: ${model.name} (127.0.0.1:$managedPort)"
+                return@withContext "PolyStrata ready: ${model.name} (127.0.0.1:$managedPort)"
             }
 
             stopSubprocessSync()
+            synchronized(logTail) { logTail.clear() }
             val myEpoch = epoch.incrementAndGet()
             val binary = resolveBinaryWithOrigin(kind, prefs).first
                 ?: return@withContext "${kind.label} binary not found. Install or set path in Settings → Engine & GPU."
@@ -131,11 +128,23 @@ class MultiEngineManager(
             _activeModel = model
             startLogDrain(proc)
 
-            val healthy = waitForHealth(proc, kind.defaultEndpointFormat, freePort, myEpoch, timeoutMs = 60_000L)
+            val isRemotePull = model.localFilePath.isNullOrBlank() &&
+                (kind == DesktopEngineKind.MISTRAL_RS || kind == DesktopEngineKind.VLLM)
+            val timeoutMs = if (isRemotePull) 300_000L else 60_000L
+            val healthy = waitForHealth(proc, kind.defaultEndpointFormat, freePort, myEpoch, timeoutMs = timeoutMs)
             if (!healthy) {
+                val tail = recentLogs.takeLast(3).joinToString(" | ").take(240)
                 stopSubprocessSync()
-                return@withContext "${kind.label} failed to become ready on 127.0.0.1:$freePort."
+                return@withContext if (tail.isNotBlank()) {
+                    "${kind.label} failed to become ready on 127.0.0.1:$freePort ($tail)"
+                } else {
+                    "${kind.label} failed to become ready on 127.0.0.1:$freePort."
+                }
             }
+            servedModelId = runCatching {
+                streamClient.probeEndpoint(kind.defaultEndpointFormat, "http://127.0.0.1:$freePort", null)
+                    .models.firstOrNull()
+            }.getOrNull()
             "${kind.label} ready: ${model.name} (127.0.0.1:$freePort)"
         }
     }
@@ -193,7 +202,11 @@ class MultiEngineManager(
                 if (process?.isAlive != true || managedPort <= 0) {
                     throw IllegalStateException("No managed ${kind.label} model loaded.")
                 }
-                val modelId = _activeModel?.id ?: _activeModel?.name ?: "local"
+                val modelId = servedModelId?.takeIf { it.isNotBlank() } ?: when (kind) {
+                    DesktopEngineKind.MISTRAL_RS, DesktopEngineKind.VLLM ->
+                        _activeModel?.repoId?.takeIf { it.contains("/") } ?: _activeModel?.id ?: _activeModel?.name ?: "local"
+                    else -> _activeModel?.id ?: _activeModel?.name ?: "local"
+                }
                 streamClient.streamChat(
                     format = kind.defaultEndpointFormat,
                     baseUrl = "http://127.0.0.1:$managedPort",
@@ -215,134 +228,18 @@ class MultiEngineManager(
         settings: GenerationSettings,
         prefs: DesktopPreferences,
         port: Int
-    ): List<String> = when (kind) {
-        DesktopEngineKind.LLAMA_CPP -> buildList {
-            add(binary.absolutePath)
-            add("-m"); add(model.localFilePath.orEmpty())
-            add("--host"); add("127.0.0.1")
-            add("--port"); add(port.toString())
-            add("--ctx-size"); add(settings.contextWindow.coerceIn(512, 65536).toString())
-            val ngl = if (prefs.computeBackend == ComputeBackend.CPU_COMPAT || !settings.enableGpuAcceleration) 0 else settings.gpuLayers
-            add("-ngl"); add(ngl.toString())
-            add("--embeddings")
-            val mmproj = model.localMmprojPath ?: prefs.activeMmprojPath.takeIf { it.isNotBlank() }
-            if (mmproj != null && File(mmproj).isFile) {
-                add("--mmproj"); add(mmproj)
-            }
-        }
-        DesktopEngineKind.POLYSTRATA -> buildList {
-            if (binary.name.endsWith(".py")) {
-                add("python3"); add(binary.absolutePath)
-            } else {
-                add(binary.absolutePath)
-            }
-            add("serve")
-            add("--model"); add(model.localFilePath?.takeIf { it.isNotBlank() } ?: model.repoId.ifBlank { model.name })
-            add("--host"); add("127.0.0.1")
-            add("--port"); add(port.toString())
-            if (prefs.polystrataVramReserveMib > 0) {
-                add("--vram-reserve-mib"); add(prefs.polystrataVramReserveMib.toString())
-            }
-        }
-        DesktopEngineKind.VLLM -> buildList {
-            add(binary.absolutePath)
-            add("serve")
-            add(model.localFilePath?.takeIf { it.isNotBlank() } ?: model.repoId.ifBlank { model.name })
-            add("--host"); add("127.0.0.1")
-            add("--port"); add(port.toString())
-            add("--gpu-memory-utilization"); add(String.format(java.util.Locale.US, "%.2f", prefs.vllmGpuMemoryUtil.coerceIn(0.2f, 0.98f)))
-            if (prefs.vllmTensorParallel > 1) {
-                add("--tensor-parallel-size"); add(prefs.vllmTensorParallel.toString())
-            }
-        }
-    }
+    ): List<String> = EngineLaunchSupport.buildLaunchCommand(kind, binary, model, settings, prefs, port)
 
-    internal fun configureLibraryEnvironment(pb: ProcessBuilder, binary: File) {
-        val dir = binary.parentFile?.absolutePath ?: return
-        val env = pb.environment()
-        val isWin = System.getProperty("os.name").lowercase().contains("win")
-        if (isWin) {
-            val cur = env["PATH"] ?: ""
-            env["PATH"] = if (cur.isBlank()) dir else "$dir${File.pathSeparator}$cur"
-        } else {
-            val cur = env["LD_LIBRARY_PATH"] ?: ""
-            env["LD_LIBRARY_PATH"] = if (cur.isBlank()) dir else "$dir:$cur"
-        }
-    }
+    internal fun configureLibraryEnvironment(pb: ProcessBuilder, binary: File) =
+        EngineLaunchSupport.configureLibraryEnvironment(pb, binary)
 
     internal fun resolveBinaryWithOrigin(
         kind: DesktopEngineKind,
         prefs: DesktopPreferences,
         resourcesDirOverride: File? = null,
         managedEnginesRootOverride: File? = null
-    ): Pair<File?, EngineInstallOrigin> {
-        val configured = when (kind) {
-            DesktopEngineKind.LLAMA_CPP -> prefs.llamaServerBinaryPath
-            DesktopEngineKind.POLYSTRATA -> prefs.polystrataBinaryPath
-            DesktopEngineKind.VLLM -> prefs.vllmBinaryPath
-        }.trim()
-        if (configured.isNotBlank()) {
-            val f = File(configured)
-            if (isRunnableFile(f)) return f to EngineInstallOrigin.CUSTOM
-        }
-
-        val subDir = when (kind) {
-            DesktopEngineKind.LLAMA_CPP -> "llama-cpp"
-            DesktopEngineKind.POLYSTRATA -> "polystrata"
-            DesktopEngineKind.VLLM -> "vllm"
-        }
-        val names = when (kind) {
-            DesktopEngineKind.LLAMA_CPP -> listOf("llama-server", "llama-server.exe")
-            DesktopEngineKind.POLYSTRATA -> listOf("polystrata", "strata-poly", "strata-poly.exe", "polystrata.py")
-            DesktopEngineKind.VLLM -> listOf("vllm", ".venv/bin/vllm", ".venv/Scripts/vllm.exe")
-        }
-
-        // 1) Bundled directly inside the Compose Desktop jpackage resources directory
-        val bundledDirs = buildList {
-            resourcesDirOverride?.let { add(File(it, "engines/$subDir")) }
-            System.getProperty("compose.application.resources.dir")?.takeIf { it.isNotBlank() }?.let {
-                add(File(it, "engines/$subDir"))
-            }
-            // Dev / Gradle build fallback
-            add(File("build/bundled-engines/common/engines/$subDir"))
-            add(File("desktop/build/bundled-engines/common/engines/$subDir"))
-        }
-        for (dir in bundledDirs) {
-            for (name in names) {
-                val f = File(dir, name)
-                if (f.isFile) {
-                    if (!f.canExecute()) runCatching { f.setExecutable(true) }
-                    return f to EngineInstallOrigin.BUNDLED
-                }
-            }
-        }
-
-        // 2) OffconAI managed user-space engines directory (~/.local/share/OffconAI/engines/<kind>)
-        val managedRoot = managedEnginesRootOverride ?: defaultManagedEnginesDir()
-        val managedDir = File(managedRoot, subDir)
-        for (name in names) {
-            val f = File(managedDir, name)
-            if (f.isFile) {
-                if (!f.canExecute()) runCatching { f.setExecutable(true) }
-                return f to EngineInstallOrigin.MANAGED
-            }
-        }
-
-        // 3) System PATH and standard install paths
-        val home = System.getProperty("user.home", ".")
-        val pathDirs = System.getenv("PATH").orEmpty().split(File.pathSeparator).filter { it.isNotBlank() }
-        val systemDirs = listOf(File("$home/.local/bin"), File("/usr/local/bin"), File("/usr/bin")) + pathDirs.map(::File)
-        for (dir in systemDirs) {
-            for (name in names) {
-                val f = File(dir, name)
-                if (isRunnableFile(f)) return f to EngineInstallOrigin.SYSTEM
-            }
-        }
-        return null to EngineInstallOrigin.MISSING
-    }
-
-    private fun isRunnableFile(file: File): Boolean =
-        file.isFile && (file.canExecute() || file.name.endsWith(".py") || file.name.endsWith(".exe", true))
+    ): Pair<File?, EngineInstallOrigin> =
+        EngineLaunchSupport.resolveBinaryWithOrigin(kind, prefs, resourcesDirOverride, managedEnginesRootOverride)
 
     companion object {
         fun defaultManagedEnginesDir(userHome: File = File(System.getProperty("user.home", "."))): File =
@@ -383,6 +280,7 @@ class MultiEngineManager(
         managedPort = 0
         runningKind = null
         _activeModel = null
+        servedModelId = null
         if (proc != null) {
             runCatching {
                 proc.destroy()

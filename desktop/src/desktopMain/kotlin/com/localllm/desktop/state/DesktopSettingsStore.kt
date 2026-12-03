@@ -21,6 +21,8 @@ data class DesktopPreferences(
     val externalApiKey: String = "",
     val computeBackend: ComputeBackend = ComputeBackend.AUTO,
     val llamaServerBinaryPath: String = "",
+    val mistralRsBinaryPath: String = "",
+    val mistralRsIsq: String = "q4k",
     val polystrataBinaryPath: String = "",
     val polystrataVramReserveMib: Int = 512,
     val vllmBinaryPath: String = "",
@@ -79,6 +81,8 @@ class DesktopSettingsStore(
                 externalApiKey = decryptField(json.optString("external_api_key_enc", "")),
                 computeBackend = ComputeBackend.fromId(json.optString("compute_backend", "auto")),
                 llamaServerBinaryPath = json.optString("llama_binary", ""),
+                mistralRsBinaryPath = json.optString("mistralrs_binary", ""),
+                mistralRsIsq = json.optString("mistralrs_isq", "q4k").ifBlank { "q4k" },
                 polystrataBinaryPath = json.optString("polystrata_binary", ""),
                 polystrataVramReserveMib = json.optInt("polystrata_vram_reserve_mib", 512),
                 vllmBinaryPath = json.optString("vllm_binary", ""),
@@ -123,6 +127,8 @@ class DesktopSettingsStore(
             .put("external_api_key_enc", encryptField(prefs.externalApiKey))
             .put("compute_backend", prefs.computeBackend.id)
             .put("llama_binary", prefs.llamaServerBinaryPath)
+            .put("mistralrs_binary", prefs.mistralRsBinaryPath)
+            .put("mistralrs_isq", prefs.mistralRsIsq)
             .put("polystrata_binary", prefs.polystrataBinaryPath)
             .put("polystrata_vram_reserve_mib", prefs.polystrataVramReserveMib)
             .put("vllm_binary", prefs.vllmBinaryPath)

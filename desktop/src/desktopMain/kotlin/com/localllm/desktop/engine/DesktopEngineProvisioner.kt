@@ -1,5 +1,7 @@
 package com.localllm.desktop.engine
 
+import com.localllm.desktop.hardware.ComputeBackend
+import com.localllm.desktop.hardware.HardwareProfile
 import com.localllm.shared.core.engine.SharedModelDownloader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -18,9 +20,10 @@ data class EngineInstallProgress(
 /**
  * Explicit user-triggered local engine installer for OffconAI Desktop.
  *
- * - `llama.cpp` ships pre-bundled inside the app distribution (`lib/app/resources/engines/llama-cpp`),
- *   and can also be installed/repaired into `~/.local/share/OffconAI/engines/llama-cpp`.
- * - `PolyStrata` downloads the pinned official release archive into `~/.local/share/OffconAI/engines/polystrata`.
+ * - `llama.cpp` and `mistral.rs` ship pre-bundled inside the app distribution (`engines/...`),
+ *   and can also be repaired/reinstalled into `~/.local/share/OffconAI/engines/...`.
+ * - `PolyStrata` downloads the GPU-matched `v0.2.20-poly.9` engine (NVIDIA CUDA 13 or AMD HIP)
+ *   plus its `terminal/serve` OpenAI HTTP bridge & lightweight `.venv`.
  * - `vLLM` installs cleanly into an isolated venv at `~/.local/share/OffconAI/engines/vllm/.venv`.
  *
  * Offline-first invariant: zero automatic network calls; runs ONLY when user clicks Install.
@@ -31,6 +34,7 @@ class DesktopEngineProvisioner(
 ) {
     suspend fun install(
         kind: DesktopEngineKind,
+        hardware: HardwareProfile? = null,
         onProgress: (EngineInstallProgress) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
         val isWin = System.getProperty("os.name").lowercase().contains("win")
@@ -43,15 +47,88 @@ class DesktopEngineProvisioner(
                 expectedBinary = if (isWin) "llama-server.exe" else "llama-server",
                 onProgress = onProgress
             )
-            DesktopEngineKind.POLYSTRATA -> installArchiveEngine(
+            DesktopEngineKind.MISTRAL_RS -> installArchiveEngine(
                 kind = kind,
-                subDir = "polystrata",
-                url = if (isWin) POLYSTRATA_WIN_URL else POLYSTRATA_LINUX_URL,
-                archiveName = if (isWin) "strata-poly-win.zip" else "strata-poly-linux.tar.gz",
-                expectedBinary = if (isWin) "strata-poly.exe" else "strata-poly",
+                subDir = "mistral-rs",
+                url = if (isWin) MISTRALRS_WIN_CPU_URL else MISTRALRS_LINUX_CPU_URL,
+                archiveName = if (isWin) "mistralrs-$MISTRALRS_TAG-win-cpu.zip" else "mistralrs-$MISTRALRS_TAG-linux-cpu.tar.gz",
+                expectedBinary = if (isWin) "mistralrs.exe" else "mistralrs",
                 onProgress = onProgress
             )
+            DesktopEngineKind.POLYSTRATA -> installPolystrata(isWin, hardware, onProgress)
             DesktopEngineKind.VLLM -> installVllmVenv(isWin, onProgress)
+        }
+    }
+
+    private suspend fun installPolystrata(
+        isWin: Boolean,
+        hardware: HardwareProfile?,
+        onProgress: (EngineInstallProgress) -> Unit
+    ): Result<File> {
+        val url = selectPolystrataUrl(isWin, hardware)
+        val archiveName = if (isWin) "strata-poly-win.zip" else "strata-poly-linux.tar.gz"
+        val binRes = installArchiveEngine(
+            kind = DesktopEngineKind.POLYSTRATA,
+            subDir = "polystrata",
+            url = url,
+            archiveName = archiveName,
+            expectedBinary = if (isWin) "strata-poly.exe" else "strata-poly",
+            onProgress = onProgress,
+            finishOnExtract = false
+        )
+        val bin = binRes.getOrElse { return binRes }
+        val targetDir = File(managedRoot, "polystrata")
+
+        // Install PolyStrata's terminal/serve HTTP bridge + minimal Python runtime
+        val srcArchive = File(targetDir, "polystrata-src.tar.gz")
+        onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, "PolyStrata HTTP 서버 브리지 다운로드 중…", null))
+        val dlSrc = downloader.download("engine-polystrata-src", POLYSTRATA_SOURCE_URL, srcArchive)
+        if (dlSrc.isFailure) {
+            val msg = dlSrc.exceptionOrNull()?.message ?: "PolyStrata source download failed"
+            onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, msg, isFinished = true, isError = true))
+            return Result.failure(dlSrc.exceptionOrNull() ?: IllegalStateException(msg))
+        }
+
+        val bridgeRes = runCatching {
+            val tmp = File(targetDir, "src-tmp").apply { deleteRecursively(); mkdirs() }
+            val tarProc = ProcessBuilder("tar", "-xzf", srcArchive.absolutePath, "-C", tmp.absolutePath, "--strip-components=1")
+                .redirectErrorStream(true).start()
+            check(tarProc.waitFor() == 0) { "Failed to extract PolyStrata server scripts" }
+            srcArchive.delete()
+
+            val terminalSrc = File(tmp, "terminal")
+            listOf("serve", "strata_control", "strata_cli", "tools").forEach { sub ->
+                val srcSub = File(terminalSrc, sub)
+                if (srcSub.isDirectory) {
+                    val dstSub = File(targetDir, sub)
+                    dstSub.deleteRecursively()
+                    srcSub.copyRecursively(dstSub, overwrite = true)
+                }
+            }
+            tmp.deleteRecursively()
+
+            val pythonCmd = if (isWin) "python" else "python3"
+            val venvDir = File(targetDir, ".venv")
+            val pipBin = File(venvDir, if (isWin) "Scripts/pip.exe" else "bin/pip")
+            if (!pipBin.isFile) {
+                onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, "PolyStrata 격리 Python 환경(.venv) 생성 중…", null))
+                val venvProc = ProcessBuilder(pythonCmd, "-m", "venv", venvDir.absolutePath).redirectErrorStream(true).start()
+                check(venvProc.waitFor() == 0) { "Failed to create Python venv for PolyStrata" }
+            }
+            onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, "PolyStrata 브리지 의존성 설치 중…", null))
+            val pipProc = ProcessBuilder(
+                pipBin.absolutePath, "install", "--quiet",
+                "numpy", "jinja2", "regex", "pyyaml", "tqdm", "requests", "pillow", "psutil"
+            ).redirectErrorStream(true).start()
+            val tail = pipProc.inputStream.bufferedReader().readLines().takeLast(4).joinToString(" | ")
+            check(pipProc.waitFor() == 0) { "pip install failed: $tail" }
+            bin
+        }
+
+        return bridgeRes.onSuccess {
+            onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, "PolyStrata 설치 완료", 1f, isFinished = true))
+        }.onFailure { err ->
+            onProgress(EngineInstallProgress(DesktopEngineKind.POLYSTRATA, err.message ?: "Install failed", isFinished = true, isError = true))
         }
     }
 
@@ -61,7 +138,8 @@ class DesktopEngineProvisioner(
         url: String,
         archiveName: String,
         expectedBinary: String,
-        onProgress: (EngineInstallProgress) -> Unit
+        onProgress: (EngineInstallProgress) -> Unit,
+        finishOnExtract: Boolean = true
     ): Result<File> {
         val targetDir = File(managedRoot, subDir).apply { mkdirs() }
         val archiveFile = File(targetDir, archiveName)
@@ -93,7 +171,6 @@ class DesktopEngineProvisioner(
                     .redirectErrorStream(true)
                     .start()
                 if (proc.waitFor() != 0) {
-                    // Fallback without --strip-components for flat archives
                     val flat = ProcessBuilder("tar", "-xzf", archiveFile.absolutePath, "-C", targetDir.absolutePath)
                         .redirectErrorStream(true)
                         .start()
@@ -114,7 +191,7 @@ class DesktopEngineProvisioner(
 
         extractResult.fold(
             onSuccess = { bin ->
-                onProgress(EngineInstallProgress(kind, "${kind.label} 설치 완료", 1f, isFinished = true))
+                if (finishOnExtract) onProgress(EngineInstallProgress(kind, "${kind.label} 설치 완료", 1f, isFinished = true))
                 return Result.success(bin)
             },
             onFailure = { err ->
@@ -148,13 +225,41 @@ class DesktopEngineProvisioner(
         }
     }
 
+    internal fun selectPolystrataUrl(isWin: Boolean, hardware: HardwareProfile?): String {
+        val gpu = hardware?.gpuName?.lowercase().orEmpty()
+        val isAmd = hardware?.recommendedBackend != ComputeBackend.CUDA && ("radeon" in gpu || "amd" in gpu)
+        if (!isAmd) return if (isWin) POLYSTRATA_WIN_CUDA_URL else POLYSTRATA_LINUX_CUDA_URL
+        return when {
+            "rx 9" in gpu || "rdna 4" in gpu || "rdna4" in gpu -> if (isWin) POLYSTRATA_WIN_HIP_RDNA4 else POLYSTRATA_LINUX_HIP_RDNA4
+            "rx 7" in gpu || "rdna 3" in gpu || "rdna3" in gpu -> if (isWin) POLYSTRATA_WIN_HIP_RDNA3 else POLYSTRATA_LINUX_HIP_RDNA3
+            "rx 6" in gpu || "rdna 2" in gpu || "rdna2" in gpu -> if (isWin) POLYSTRATA_WIN_HIP_RDNA2 else POLYSTRATA_LINUX_HIP_RDNA2
+            "rx 5" in gpu || "rdna 1" in gpu || "rdna1" in gpu -> if (isWin) POLYSTRATA_WIN_HIP_RDNA1 else POLYSTRATA_LINUX_HIP_RDNA1
+            else -> if (isWin) POLYSTRATA_WIN_HIP_IGPU else POLYSTRATA_LINUX_HIP_IGPU
+        }
+    }
+
     companion object {
         const val LLAMA_TAG = "b12870"
         const val LLAMA_LINUX_VULKAN_URL = "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-vulkan-x64.tar.gz"
         const val LLAMA_WIN_VULKAN_URL = "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-win-vulkan-x64.zip"
 
-        const val POLYSTRATA_TAG = "v0.2.20-poly.8"
-        const val POLYSTRATA_LINUX_URL = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-cuda13-5f7cf81219316258.tar.gz"
-        const val POLYSTRATA_WIN_URL = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-5f7cf81219316258.zip"
+        const val MISTRALRS_TAG = "v0.9.5"
+        const val MISTRALRS_LINUX_CPU_URL = "https://github.com/EricLBuehler/mistral.rs/releases/download/$MISTRALRS_TAG/mistralrs-cpu-x86_64-unknown-linux-gnu.tar.gz"
+        const val MISTRALRS_WIN_CPU_URL = "https://github.com/EricLBuehler/mistral.rs/releases/download/$MISTRALRS_TAG/mistralrs-cpu-x86_64-pc-windows-msvc.zip"
+
+        const val POLYSTRATA_TAG = "v0.2.20-poly.9"
+        const val POLYSTRATA_SOURCE_URL = "https://github.com/simplexai-labs/PolyStrata/archive/refs/tags/$POLYSTRATA_TAG.tar.gz"
+        const val POLYSTRATA_LINUX_CUDA_URL = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-cuda13-6a6e023b1970c1e2.tar.gz"
+        const val POLYSTRATA_WIN_CUDA_URL = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-6a6e023b1970c1e2.zip"
+        const val POLYSTRATA_LINUX_HIP_IGPU = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-hip-igpu-798eb331d6e15658.tar.gz"
+        const val POLYSTRATA_WIN_HIP_IGPU = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-hip-igpu-798eb331d6e15658.zip"
+        const val POLYSTRATA_LINUX_HIP_RDNA1 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-hip-rdna1-798eb331d6e15658.tar.gz"
+        const val POLYSTRATA_WIN_HIP_RDNA1 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-hip-rdna1-798eb331d6e15658.zip"
+        const val POLYSTRATA_LINUX_HIP_RDNA2 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-hip-rdna2-798eb331d6e15658.tar.gz"
+        const val POLYSTRATA_WIN_HIP_RDNA2 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-hip-rdna2-798eb331d6e15658.zip"
+        const val POLYSTRATA_LINUX_HIP_RDNA3 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-hip-rdna3-798eb331d6e15658.tar.gz"
+        const val POLYSTRATA_WIN_HIP_RDNA3 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-hip-rdna3-798eb331d6e15658.zip"
+        const val POLYSTRATA_LINUX_HIP_RDNA4 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-linux-x64-hip-rdna4-798eb331d6e15658.tar.gz"
+        const val POLYSTRATA_WIN_HIP_RDNA4 = "https://github.com/simplexai-labs/PolyStrata/releases/download/$POLYSTRATA_TAG/strata-poly-windows-x64-hip-rdna4-798eb331d6e15658.zip"
     }
 }

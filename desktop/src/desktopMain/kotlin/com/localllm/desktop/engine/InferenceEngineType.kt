@@ -1,7 +1,7 @@
 package com.localllm.desktop.engine
 
 /**
- * The 3 core local inference engines managed by OffconAI Desktop.
+ * The 4 core local inference engines managed by OffconAI Desktop.
  */
 enum class DesktopEngineKind(
     val id: String,
@@ -12,19 +12,25 @@ enum class DesktopEngineKind(
     LLAMA_CPP(
         id = "llama_cpp",
         label = "llama.cpp",
-        summary = "GGUF · CPU / Vulkan / CUDA · mmproj",
+        summary = "GGUF · Vulkan GPU / CPU · mmproj 비전 · 임베딩",
         defaultEndpointFormat = ApiEndpointFormat.LLAMA_CPP_NATIVE
+    ),
+    MISTRAL_RS(
+        id = "mistral_rs",
+        label = "mistral.rs",
+        summary = "UQFF · ISQ (Safetensors 즉시 양자화) · GGUF · PagedAttention",
+        defaultEndpointFormat = ApiEndpointFormat.MISTRAL_RS_NATIVE
     ),
     POLYSTRATA(
         id = "polystrata",
         label = "PolyStrata",
-        summary = "Tiered VRAM/RAM/NVMe MoE · CUDA / HIP · Hot-swap",
+        summary = "계층형 VRAM/RAM/NVMe MoE · CUDA / AMD HIP · 대용량 MoE",
         defaultEndpointFormat = ApiEndpointFormat.POLYSTRATA_NATIVE
     ),
     VLLM(
         id = "vllm",
         label = "vLLM",
-        summary = "PagedAttention · AWQ / FP8 / Safetensors / GGUF",
+        summary = "PagedAttention · FP8 / AWQ / Safetensors · CUDA",
         defaultEndpointFormat = ApiEndpointFormat.VLLM_NATIVE
     );
 
@@ -82,6 +88,14 @@ enum class ApiEndpointFormat(
         id = "llama_cpp_native",
         label = "llama.cpp 기본",
         defaultBaseUrl = "http://127.0.0.1:8080",
+        chatPath = "/v1/chat/completions",
+        modelsPath = "/v1/models",
+        healthPath = "/health"
+    ),
+    MISTRAL_RS_NATIVE(
+        id = "mistral_rs_native",
+        label = "mistral.rs 기본",
+        defaultBaseUrl = "http://127.0.0.1:1234",
         chatPath = "/v1/chat/completions",
         modelsPath = "/v1/models",
         healthPath = "/health"

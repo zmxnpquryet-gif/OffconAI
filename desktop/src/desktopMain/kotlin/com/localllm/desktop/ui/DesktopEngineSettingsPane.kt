@@ -65,7 +65,7 @@ internal fun DesktopEngineSettingsPane(
     // Execution mode switcher
     DesktopSectionGroup(
         title = "실행 방식",
-        description = "로컬 엔진 직접 실행(llama.cpp · PolyStrata · vLLM) 또는 실행 중인 로컬 API 엔드포인트에 바로 연결합니다."
+        description = "로컬 엔진 직접 실행(llama.cpp · mistral.rs · PolyStrata · vLLM) 또는 실행 중인 로컬 API 엔드포인트에 바로 연결합니다."
     ) {
         DesktopSegmentedControl(
             options = listOf(
@@ -155,6 +155,32 @@ internal fun DesktopEngineSettingsPane(
                     )
                 }
 
+                DesktopEngineKind.MISTRAL_RS -> {
+                    EnginePathBrowseRow(
+                        label = "mistral.rs 실행 파일 (mistralrs)",
+                        value = state.prefs.mistralRsBinaryPath,
+                        placeholder = detectedPath ?: "/usr/local/bin/mistralrs",
+                        browseLabel = strings.browse,
+                        onChange = { p -> onUpdatePrefs { it.copy(mistralRsBinaryPath = p) } },
+                        onBrowse = { NativeFilePicker.pickFile("mistralrs")?.absolutePath?.let { p -> onUpdatePrefs { it.copy(mistralRsBinaryPath = p) } } }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            GText("ISQ 즉시 양자화 (--isq)", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
+                            GText("Safetensors HF 모델을 메모리 로드 시 즉시 양자화하는 비트 폭", fontSize = 11.5.sp, color = GlassTheme.colors.onSurfaceVariant)
+                        }
+                        DesktopSegmentedControl(
+                            options = listOf("q4k" to "Q4K", "q6k" to "Q6K", "q8_0" to "Q8_0", "afq4" to "AFQ4"),
+                            selected = state.prefs.mistralRsIsq,
+                            onSelect = { q -> onUpdatePrefs { it.copy(mistralRsIsq = q) } }
+                        )
+                    }
+                }
+
                 DesktopEngineKind.POLYSTRATA -> {
                     EnginePathBrowseRow(
                         label = "PolyStrata 실행 파일 (polystrata / polystrata.py)",
@@ -208,8 +234,8 @@ internal fun DesktopEngineSettingsPane(
     } else {
         val fmt = state.prefs.endpointFormat
         DesktopSectionGroup(
-            title = "API 엔드포인트 형식 (5종)",
-            description = "Ollama · LM Studio · 순정 3종(llama.cpp · PolyStrata · vLLM) 프로토콜 중 선택해 연결합니다."
+            title = "API 엔드포인트 형식 (6종)",
+            description = "Ollama · LM Studio · 순정 4종(llama.cpp · mistral.rs · PolyStrata · vLLM) 프로토콜 중 선택해 연결합니다."
         ) {
             GDropdownField(
                 selectedLabel = "${fmt.label}  (${fmt.chatPath})",
