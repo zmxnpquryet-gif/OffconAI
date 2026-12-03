@@ -153,6 +153,29 @@ internal fun DesktopEngineSettingsPane(
                         onChange = { p -> onUpdatePrefs { it.copy(activeMmprojPath = p) } },
                         onBrowse = { NativeFilePicker.pickFile(strings.mmprojPath)?.absolutePath?.let { p -> onUpdatePrefs { it.copy(activeMmprojPath = p) } } }
                     )
+                    EnginePathBrowseRow(
+                        label = "드래프터 모델 (MTP / Speculative GGUF)",
+                        value = state.prefs.activeDrafterPath,
+                        placeholder = "mtp-*.gguf 또는 경량 드래프터 GGUF",
+                        browseLabel = strings.browse,
+                        onChange = { p -> onUpdatePrefs { it.copy(activeDrafterPath = p) } },
+                        onBrowse = { NativeFilePicker.pickFile("드래프터 GGUF")?.absolutePath?.let { p -> onUpdatePrefs { it.copy(activeDrafterPath = p) } } }
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            GText("MTP / 추측 디코딩 활성화", fontSize = 12.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
+                            GText("드래프터 또는 내장 MTP 헤드가 있으면 자동으로 활성화", fontSize = 11.5.sp, color = GlassTheme.colors.onSurfaceVariant)
+                        }
+                        DesktopSegmentedControl(
+                            options = listOf(true to "켜짐", false to "꺼짐"),
+                            selected = state.prefs.settings.enableMtp,
+                            onSelect = { on -> onUpdatePrefs { it.copy(settings = it.settings.copy(enableMtp = on)) } }
+                        )
+                    }
                 }
 
                 DesktopEngineKind.MISTRAL_RS -> {

@@ -114,9 +114,16 @@ fun DesktopChatPane(
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
                     items(allMessages, key = { it.id }) { msg ->
+                        val activeMtp = state.prefs.settings.enableMtp && (
+                            state.activeModel?.supportsMtp == true ||
+                                !state.activeModel?.localMtpDrafterPath.isNullOrBlank() ||
+                                state.prefs.activeDrafterPath.isNotBlank() ||
+                                state.prefs.modelDrafterOverrides.containsKey(state.activeModel?.localFilePath.orEmpty())
+                            )
                         DesktopMessageRow(
                             message = msg,
                             effortLabel = ReasoningEffortTier.of(state.prefs.settings.reasoningEffort).localizedLabel(),
+                            isMtpOn = activeMtp,
                             strings = strings,
                             onRegenerate = onRegenerate,
                             onFork = { onForkFrom(msg.id) },
@@ -158,6 +165,7 @@ fun DesktopChatPane(
 private fun DesktopMessageRow(
     message: ChatMessage,
     effortLabel: String,
+    isMtpOn: Boolean,
     strings: DesktopStrings.Strings,
     onRegenerate: () -> Unit,
     onFork: () -> Unit,
@@ -244,7 +252,7 @@ private fun DesktopMessageRow(
                     tps = message.tps,
                     promptSpeed = message.promptSpeed,
                     contextTokens = message.contextTokens,
-                    isMtpOn = false
+                    isMtpOn = isMtpOn
                 )
 
                 if (!message.isStreaming) {

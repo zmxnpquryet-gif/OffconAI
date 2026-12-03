@@ -37,6 +37,19 @@ internal object EngineLaunchSupport {
             if (mmproj != null && File(mmproj).isFile) {
                 add("--mmproj"); add(mmproj)
             }
+            if (settings.enableMtp) {
+                val drafter = resolveDrafterPath(model, prefs)
+                if (drafter != null && File(drafter).isFile) {
+                    add("--model-draft"); add(drafter)
+                    val dLower = File(drafter).name.lowercase()
+                    when {
+                        "mtp" in dLower -> { add("--spec-type"); add("draft-mtp") }
+                        "dflash" in dLower -> { add("--spec-type"); add("draft-dflash") }
+                    }
+                } else if (model.supportsMtp && model.mtpDrafterUrl.isBlank() && model.mtpDrafterFileName == null) {
+                    add("--spec-type"); add("draft-mtp")
+                }
+            }
         }
 
         DesktopEngineKind.MISTRAL_RS -> buildList {
@@ -245,6 +258,14 @@ internal object EngineLaunchSupport {
             DesktopEngineKind.POLYSTRATA -> isGguf
             DesktopEngineKind.VLLM -> model.repoId.isNotBlank() || local.isNotBlank()
         }
+    }
+
+    fun resolveDrafterPath(model: LlmModel, prefs: DesktopPreferences): String? {
+        val modelKey = model.localFilePath.orEmpty()
+        val override = if (modelKey.isNotBlank()) prefs.modelDrafterOverrides[modelKey] else null
+        return override?.takeIf { it.isNotBlank() }
+            ?: model.localMtpDrafterPath?.takeIf { it.isNotBlank() }
+            ?: prefs.activeDrafterPath.takeIf { it.isNotBlank() }
     }
 
     private fun isRunnableFile(file: File): Boolean =

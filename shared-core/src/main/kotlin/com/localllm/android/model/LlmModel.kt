@@ -232,13 +232,16 @@ object ModelCatalog {
             promptTemplateType = PromptTemplateType.QWEN35,
             toolCallTemplate = ToolCallTemplate.QWEN_XML,
             sizeBytes = 2_740_937_888L,
+            supportsMtp = true,
             supportsReasoning = true,
             hasMmproj = true,
             mmprojFileName = "mmproj-F16.gguf",
             mmprojSizeBytes = 672_423_616L,
+            mtpDrafterFileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
             mainModelUrl = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/Qwen3.5-4B-Q4_K_M.gguf",
             visionTowerUrl = "https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/resolve/main/mmproj-F16.gguf",
-            description = "Qwen 3.5 4B Q4_K_M. Higher-quality phone/tablet model with reasoning, vision and tools. Needs more RAM than the 0.8B/2B variants. Apache-2.0.",
+            mtpDrafterUrl = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf",
+            description = "Qwen 3.5 4B Q4_K_M. Higher-quality phone/tablet model with reasoning, vision, tools and optional 0.8B draft acceleration. Apache-2.0.",
             quantization = "Q4_K_M"
         ),
         LlmModel(

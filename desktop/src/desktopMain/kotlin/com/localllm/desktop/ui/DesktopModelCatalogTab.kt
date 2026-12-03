@@ -193,6 +193,7 @@ internal fun ModelCatalogDownloadSection(
                         DesktopTag(rec.model.quantization, mono = true)
                         DesktopTag(rec.fitBadge, mono = true)
                         if (rec.model.hasMmproj) DesktopTag("Vision", tint = Color(0xFF38BDF8), background = Color(0x1F38BDF8))
+                        if (rec.model.supportsMtp) DesktopTag("MTP", tint = Color(0xFFA78BFA), background = Color(0x1FA78BFA))
                         FitLevelTag(rec.fitLevel, strings)
                     }
                     GText(

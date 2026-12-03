@@ -154,6 +154,7 @@ class DesktopWorkspaceController(
     fun addModelFolder(folder: File) = engineCoordinator.addModelFolder(folder)
     fun removeModelFolder(path: String) = engineCoordinator.removeModelFolder(path)
     fun deleteLocalModel(discovered: DiscoveredLocalModel) = engineCoordinator.deleteLocalModel(discovered)
+    fun assignModelDrafter(model: LlmModel, drafterFile: File?) = engineCoordinator.assignModelDrafter(model, drafterFile)
     fun lookupRemoteRepo(repoOrUrl: String) = engineCoordinator.lookupRemoteRepo(repoOrUrl)
     fun downloadRecommendedModel(rec: RecommendedModel) = engineCoordinator.downloadRecommendedModel(rec)
     fun downloadRemoteEntry(entry: RemoteGgufEntry) = engineCoordinator.downloadRemoteEntry(entry)

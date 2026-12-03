@@ -96,6 +96,7 @@ fun DesktopWorkspaceScaffold(
     onRemoveModelFolder: (String) -> Unit = {},
     onRescanModels: () -> Unit = {},
     onDeleteLocalModel: (DiscoveredLocalModel) -> Unit = {},
+    onAssignDrafter: (LlmModel, File?) -> Unit = { _, _ -> },
     onLookupHf: (String) -> Unit = {},
     onDownloadModel: (RecommendedModel) -> Unit,
     onDownloadRemote: (RemoteGgufEntry) -> Unit = {},
@@ -217,6 +218,7 @@ fun DesktopWorkspaceScaffold(
                                 onRemoveModelFolder = onRemoveModelFolder,
                                 onRescan = onRescanModels,
                                 onDeleteLocalModel = onDeleteLocalModel,
+                                onAssignDrafter = onAssignDrafter,
                                 onLookupHf = onLookupHf,
                                 onDownloadCatalog = onDownloadModel,
                                 onDownloadRemote = onDownloadRemote,
@@ -235,6 +237,7 @@ fun DesktopWorkspaceScaffold(
                             onSelectTab = onSelectInspectorTab,
                             onClose = { onToggleInspector(null) },
                             onSelectModel = onSelectModel,
+                            onAssignDrafter = onAssignDrafter,
                             onUpdatePrefs = onUpdatePrefs,
                             onResolveDiff = onResolveDiff
                         )

@@ -51,7 +51,7 @@ object LocalModelScanner {
                 .filter { file ->
                     val name = file.name.lowercase()
                     when {
-                        name.endsWith(".gguf") && !name.contains("mmproj") -> true
+                        name.endsWith(".gguf") && !name.contains("mmproj") && !isStandaloneDrafterFile(file) -> true
                         isOllamaBlobs && name.startsWith("sha256-") -> SharedModelFileValidator.isValidGgufFile(file)
                         else -> false
                     }
@@ -108,9 +108,15 @@ object LocalModelScanner {
         val baseName = file.name.removeSuffix(".gguf")
         val display = ollamaName ?: if (source == "Ollama") "Ollama ${baseName.take(16)}" else baseName
         val siblingMmproj = file.parentFile?.listFiles()?.firstOrNull {
-            it.isFile && it.name.lowercase().contains("mmproj") && it.name.lowercase().endsWith(".gguf")
+            it.isFile && it.name.lowercase().contains("mmproj") && it.name.lowercase().endsWith(".gguf") &&
+                sharesModelFamily(baseName, it.name)
+        }
+        val siblingDrafter = file.parentFile?.listFiles()?.firstOrNull {
+            it.isFile && it.absolutePath != file.absolutePath && it.name.lowercase().endsWith(".gguf") &&
+                isDrafterCandidateFor(baseName, it)
         }
         val lower = display.lowercase()
+        val hasEmbeddedMtp = "-mtp" in lower || "_mtp" in lower
         val template = when {
             "gemma" in lower -> PromptTemplateType.GEMMA4
             "qwen" in lower -> PromptTemplateType.QWEN35
@@ -129,15 +135,50 @@ object LocalModelScanner {
             promptTemplateType = template,
             toolCallTemplate = ToolCallTemplates.detect(display, source),
             sizeBytes = file.length(),
+            supportsMtp = hasEmbeddedMtp || siblingDrafter != null,
             supportsReasoning = "qwen" in lower || "deepseek" in lower || "r1" in lower || "gemma" in lower,
             hasMmproj = siblingMmproj != null,
             mmprojFileName = siblingMmproj?.name,
+            mtpDrafterFileName = siblingDrafter?.name,
             isDownloaded = true,
             isVisionDownloaded = siblingMmproj != null,
+            isMtpDownloaded = hasEmbeddedMtp || siblingDrafter != null,
             localFilePath = file.absolutePath,
             localMmprojPath = siblingMmproj?.absolutePath,
+            localMtpDrafterPath = siblingDrafter?.absolutePath,
             quantization = quant,
             description = "$source · ${file.parentFile?.name.orEmpty()}"
         )
+    }
+
+    private fun isStandaloneDrafterFile(file: File): Boolean {
+        val name = file.name.lowercase()
+        return name.startsWith("mtp-") ||
+            name.startsWith("dflash-") ||
+            (name.contains("draft") && file.length() < 900_000_000L)
+    }
+
+    private fun isDrafterCandidateFor(baseName: String, candidate: File): Boolean {
+        val candLower = candidate.name.lowercase()
+        val baseLower = baseName.lowercase()
+        if (isStandaloneDrafterFile(candidate)) return sharesModelFamily(baseLower, candLower)
+        // Allow compact Qwen3.5-0.8B as a companion drafter for larger Qwen3.5 models in the same dir
+        if ("qwen3.5-0.8b" in candLower && "qwen3.5" in baseLower && "0.8b" !in baseLower) return true
+        return false
+    }
+
+    private fun sharesModelFamily(baseName: String, companionName: String): Boolean {
+        val b = baseName.lowercase()
+        val c = companionName.lowercase()
+        return when {
+            "gemma-4-e4b" in b -> "gemma-4-e4b" in c
+            "gemma-4-e2b" in b -> "gemma-4-e2b" in c
+            "gemma-4-26b" in b -> "gemma-4-26b" in c
+            "lfm3-vl-2b" in b -> "lfm3-vl-2b" in c
+            "lfm3-omni-2b" in b -> "lfm3-omni-2b" in c
+            "qwen3.5" in b -> "qwen3.5" in c
+            "qwen3.6" in b -> "qwen3.6" in c
+            else -> c.contains(b.substringBefore('-'))
+        }
     }
 }

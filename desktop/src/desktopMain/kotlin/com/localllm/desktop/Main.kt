@@ -134,6 +134,7 @@ fun main() = application {
             onRemoveModelFolder = controller::removeModelFolder,
             onRescanModels = controller::rescanLocalModels,
             onDeleteLocalModel = controller::deleteLocalModel,
+            onAssignDrafter = controller::assignModelDrafter,
             onLookupHf = controller::lookupRemoteRepo,
             onDownloadModel = controller::downloadRecommendedModel,
             onDownloadRemote = controller::downloadRemoteEntry,

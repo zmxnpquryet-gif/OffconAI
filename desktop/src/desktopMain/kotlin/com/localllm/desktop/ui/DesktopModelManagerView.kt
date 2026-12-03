@@ -66,6 +66,7 @@ fun DesktopModelManagerView(
     onRemoveModelFolder: (String) -> Unit,
     onRescan: () -> Unit,
     onDeleteLocalModel: (DiscoveredLocalModel) -> Unit,
+    onAssignDrafter: (LlmModel, File?) -> Unit = { _, _ -> },
     onLookupHf: (String) -> Unit,
     onDownloadCatalog: (RecommendedModel) -> Unit,
     onDownloadRemote: (RemoteGgufEntry) -> Unit,
@@ -162,6 +163,7 @@ fun DesktopModelManagerView(
                         onLoad = onLoadModel,
                         onUnload = onUnloadModel,
                         onRequestDelete = { deleteCandidate = it },
+                        onAssignDrafter = onAssignDrafter,
                         onGoToCatalog = { tab = ModelManagerTab.CATALOG }
                     )
                     ModelManagerTab.CATALOG -> ModelCatalogDownloadSection(
@@ -210,6 +212,7 @@ private fun InstalledModelsSection(
     onLoad: (LlmModel) -> Unit,
     onUnload: () -> Unit,
     onRequestDelete: (DiscoveredLocalModel) -> Unit,
+    onAssignDrafter: (LlmModel, File?) -> Unit,
     onGoToCatalog: () -> Unit
 ) {
     val filtered = remember(state.discoveredModels, filter) {
@@ -249,6 +252,8 @@ private fun InstalledModelsSection(
         filtered.forEachIndexed { idx, item ->
             val isActive = state.activeModel?.localFilePath == item.file.absolutePath
             val fit = state.hardware.fitFor(item.file.length())
+            val assignedDrafter = state.prefs.modelDrafterOverrides[item.file.absolutePath] ?: item.model.localMtpDrafterPath
+            val drafterName = assignedDrafter?.let { File(it).name }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -284,16 +289,35 @@ private fun InstalledModelsSection(
                         if (item.model.hasMmproj) {
                             DesktopTag("Vision", tint = Color(0xFF38BDF8), background = Color(0x1F38BDF8))
                         }
+                        if (assignedDrafter != null || item.model.supportsMtp) {
+                            DesktopTag("MTP", tint = Color(0xFFA78BFA), background = Color(0x1FA78BFA))
+                        }
                         FitLevelTag(fit, strings)
                     }
                     GText(
-                        text = "${item.model.displaySize} · ${item.file.parentFile?.absolutePath.orEmpty()}",
+                        text = buildString {
+                            append("${item.model.displaySize} · ${item.file.parentFile?.absolutePath.orEmpty()}")
+                            if (drafterName != null) append(" · Drafter: $drafterName")
+                        },
                         fontSize = 11.5.sp,
                         color = GlassTheme.colors.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         style = GlassTheme.type.labelSmall.copy(fontFamily = OffconFonts.mono)
                     )
+                }
+
+                DesktopSecondaryButton(onClick = {
+                    NativeFilePicker.pickFile("드래프터 GGUF 선택 (MTP / Draft)", directoriesOnly = false)?.let { f ->
+                        onAssignDrafter(item.model, f)
+                    }
+                }) {
+                    GText(if (drafterName != null) "드래프터 변경" else "드래프터", fontSize = 11.5.sp, color = GlassTheme.colors.onSurface)
+                }
+                if (assignedDrafter != null) {
+                    DesktopSecondaryButton(onClick = { onAssignDrafter(item.model, null) }) {
+                        GText("해제", fontSize = 11.5.sp, color = GlassTheme.colors.onSurfaceVariant)
+                    }
                 }
 
                 if (isActive && (state.isModelLoaded || state.isModelLoading)) {

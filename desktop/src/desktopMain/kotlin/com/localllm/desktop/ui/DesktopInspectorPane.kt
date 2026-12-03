@@ -47,6 +47,7 @@ import com.localllm.desktop.state.DesktopPreferences
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.desktop.state.InspectorTab
 import com.localllm.shared.ui.OffconFonts
+import java.io.File
 import java.util.Locale
 
 /**
@@ -63,6 +64,7 @@ fun DesktopInspectorPane(
     onSelectTab: (InspectorTab) -> Unit,
     onClose: () -> Unit,
     onSelectModel: (LlmModel) -> Unit,
+    onAssignDrafter: (LlmModel, File?) -> Unit = { _, _ -> },
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
     onResolveDiff: (String, ToolApprovalScope) -> Unit
 ) {
@@ -138,7 +140,7 @@ fun DesktopInspectorPane(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             when (state.inspectorTab) {
-                InspectorTab.MODEL -> ModelInspectorContent(state, strings, onSelectModel, onUpdatePrefs)
+                InspectorTab.MODEL -> ModelInspectorContent(state, strings, onSelectModel, onAssignDrafter, onUpdatePrefs)
                 InspectorTab.RAG -> RagInspectorContent(state, strings)
                 InspectorTab.TOOLS_DIFF -> ToolsInspectorContent(state, strings, onResolveDiff)
             }
@@ -151,6 +153,7 @@ private fun ModelInspectorContent(
     state: DesktopUiState,
     strings: DesktopStrings.Strings,
     onSelectModel: (LlmModel) -> Unit,
+    onAssignDrafter: (LlmModel, File?) -> Unit,
     onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit
 ) {
     val s = state.prefs.settings
@@ -161,6 +164,38 @@ private fun ModelInspectorContent(
         options = modelOptions,
         onSelect = onSelectModel
     )
+
+    state.activeModel?.let { model ->
+        val assigned = state.prefs.modelDrafterOverrides[model.localFilePath.orEmpty()]
+            ?: model.localMtpDrafterPath
+            ?: state.prefs.activeDrafterPath.takeIf { it.isNotBlank() }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                GText("MTP 드래프터", style = GlassTheme.type.labelMedium, color = GlassTheme.colors.onSurface)
+                GText(
+                    text = assigned?.let { File(it).name } ?: if (model.supportsMtp) "내장 MTP 헤드" else "지정 안 됨",
+                    style = GlassTheme.type.labelSmall.copy(fontFamily = OffconFonts.mono),
+                    color = GlassTheme.colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                DesktopSecondaryButton(onClick = {
+                    NativeFilePicker.pickFile("드래프터 GGUF")?.let { f -> onAssignDrafter(model, f) }
+                }) { GText(strings.browse, fontSize = 11.sp, color = GlassTheme.colors.onSurface) }
+                if (assigned != null) {
+                    DesktopSecondaryButton(onClick = { onAssignDrafter(model, null) }) {
+                        GText("×", fontSize = 11.sp, color = GlassTheme.colors.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+    }
 
     GText(strings.gpuBackend, style = GlassTheme.type.labelMedium, color = GlassTheme.colors.onSurface)
     GDropdownField(

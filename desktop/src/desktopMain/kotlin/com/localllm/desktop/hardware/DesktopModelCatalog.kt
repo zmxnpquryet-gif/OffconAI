@@ -32,7 +32,13 @@ internal object DesktopModelCatalog {
             engineKind: DesktopEngineKind = DesktopEngineKind.LLAMA_CPP,
             formatTag: String = "GGUF",
             quantOverride: String? = null,
-            isDirectDownload: Boolean = true
+            isDirectDownload: Boolean = true,
+            supportsMtp: Boolean = false,
+            mtpDrafterFileName: String? = null,
+            mtpDrafterUrl: String = "",
+            mmprojFileName: String? = null,
+            mmprojSizeBytes: Long = 0L,
+            visionTowerUrl: String = ""
         ): RecommendedModel {
             val fit = profile.fitFor(sizeBytes)
             val gb = String.format(Locale.US, "%.1f GB", sizeBytes / (1024.0 * 1024.0 * 1024.0))
@@ -47,11 +53,17 @@ internal object DesktopModelCatalog {
                 promptTemplateType = template,
                 toolCallTemplate = toolTemplate,
                 sizeBytes = sizeBytes,
+                supportsMtp = supportsMtp,
                 supportsReasoning = reasoning,
                 hasMmproj = vision,
+                mmprojSizeBytes = mmprojSizeBytes,
+                mmprojFileName = mmprojFileName,
+                mtpDrafterFileName = mtpDrafterFileName,
                 description = desc,
                 quantization = quant,
-                mainModelUrl = url
+                mainModelUrl = url,
+                visionTowerUrl = visionTowerUrl,
+                mtpDrafterUrl = mtpDrafterUrl
             )
             return RecommendedModel(
                 model = model,
@@ -92,10 +104,16 @@ internal object DesktopModelCatalog {
                 sizeBytes = 4_900_000_000L,
                 reasoning = true,
                 vision = true,
-                desc = "텍스트·이미지 멀티모달 · 코딩/문서 요약",
+                desc = "텍스트·이미지 멀티모달 · 공식 MTP 드래프터 가속 지원",
                 category = "vision",
                 gpuTps = "~52 tok/s",
-                cpuTps = "~14 tok/s"
+                cpuTps = "~14 tok/s",
+                supportsMtp = true,
+                mtpDrafterFileName = "mtp-gemma-4-E4B-it-Q8_0.gguf",
+                mtpDrafterUrl = "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/mtp-gemma-4-E4B-it-Q8_0.gguf",
+                mmprojFileName = "mmproj-gemma-4-E4B-it-Q8_0.gguf",
+                mmprojSizeBytes = 559_874_848L,
+                visionTowerUrl = "https://huggingface.co/ggml-org/gemma-4-E4B-it-GGUF/resolve/main/mmproj-gemma-4-E4B-it-Q8_0.gguf"
             ),
             entry(
                 id = "qwen3.5-14b-q4km",
@@ -107,10 +125,13 @@ internal object DesktopModelCatalog {
                 sizeBytes = 9_100_000_000L,
                 reasoning = true,
                 vision = false,
-                desc = "고성능 코딩 · 긴 컨텍스트 분석 · 심층 추론",
+                desc = "고성능 코딩 · 긴 컨텍스트 분석 · 0.8B 추측 드래프터 가속",
                 category = "coding",
                 gpuTps = "~38 tok/s",
-                cpuTps = "~7 tok/s"
+                cpuTps = "~7 tok/s",
+                supportsMtp = true,
+                mtpDrafterFileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
+                mtpDrafterUrl = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
             ),
             entry(
                 id = "lfm3-1.7b-q4km",
@@ -140,7 +161,10 @@ internal object DesktopModelCatalog {
                 desc = "경량 비전 언어 모델 · 스크린샷/문서 이미지 분석",
                 category = "vision",
                 gpuTps = "~110 tok/s",
-                cpuTps = "~35 tok/s"
+                cpuTps = "~35 tok/s",
+                mmprojFileName = "mmproj-LFM3-VL-2B-Q8_0.gguf",
+                mmprojSizeBytes = 203_031_872L,
+                visionTowerUrl = "https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/resolve/main/mmproj-LFM3-VL-2B-Q8_0.gguf"
             ),
             entry(
                 id = "qwen3.5-9b-q4km",
@@ -152,10 +176,13 @@ internal object DesktopModelCatalog {
                 sizeBytes = 5_850_000_000L,
                 reasoning = true,
                 vision = false,
-                desc = "8~12GB VRAM 최적화 · 코딩 및 한국어 실무",
+                desc = "8~12GB VRAM 최적화 · 코딩 및 0.8B 추측 드래프터 가속",
                 category = "coding",
                 gpuTps = "~46 tok/s",
-                cpuTps = "~10 tok/s"
+                cpuTps = "~10 tok/s",
+                supportsMtp = true,
+                mtpDrafterFileName = "Qwen3.5-0.8B-Q4_K_M.gguf",
+                mtpDrafterUrl = "https://huggingface.co/unsloth/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_K_M.gguf"
             ),
 
             // ---- mistral.rs (UQFF · PagedAttention · Native Rust) ----
@@ -240,21 +267,22 @@ internal object DesktopModelCatalog {
             entry(
                 id = "poly-qwen3.6-35b-a3b",
                 name = "Qwen 3.6 35B-A3B · MoE",
-                repoId = "unsloth/Qwen3.6-35B-A3B-GGUF",
+                repoId = "unsloth/Qwen3.6-35B-A3B-MTP-GGUF",
                 fileName = "Qwen3.6-35B-A3B-UD-Q2_K_XL.gguf",
                 template = PromptTemplateType.QWEN35,
                 toolTemplate = ToolCallTemplate.QWEN_XML,
-                sizeBytes = 12_290_628_576L,
+                sizeBytes = 12_574_128_416L,
                 reasoning = true,
                 vision = true,
-                desc = "PolyStrata 대표 MoE · 8GB VRAM에서도 활성 3B 전문가 캐싱으로 고속 추론",
+                desc = "PolyStrata 대표 MoE · 내장 MTP 헤드 + 8GB VRAM 고속 추론",
                 category = "coding",
                 gpuTps = "~70 tok/s",
                 cpuTps = "~12 tok/s",
                 engineKind = DesktopEngineKind.POLYSTRATA,
                 formatTag = "MoE GGUF",
                 quantOverride = "UD-Q2_K_XL",
-                isDirectDownload = true
+                isDirectDownload = true,
+                supportsMtp = true
             ),
             entry(
                 id = "poly-gemma4-26b-a4b",
@@ -266,14 +294,20 @@ internal object DesktopModelCatalog {
                 sizeBytes = 10_546_934_240L,
                 reasoning = true,
                 vision = true,
-                desc = "PolyStrata 멀티모달 MoE · 26B 중 활성 4B만 연산",
+                desc = "PolyStrata 멀티모달 MoE · 공식 MTP 드래프터 포함",
                 category = "vision",
                 gpuTps = "~65 tok/s",
                 cpuTps = "~11 tok/s",
                 engineKind = DesktopEngineKind.POLYSTRATA,
                 formatTag = "MoE GGUF",
                 quantOverride = "UD-Q2_K_XL",
-                isDirectDownload = true
+                isDirectDownload = true,
+                supportsMtp = true,
+                mtpDrafterFileName = "mtp-gemma-4-26B-A4B-it-Q8_0.gguf",
+                mtpDrafterUrl = "https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF/resolve/main/MTP/mtp-gemma-4-26B-A4B-it-Q8_0.gguf",
+                mmprojFileName = "mmproj-gemma-4-26B-A4B-it-Q8_0.gguf",
+                mmprojSizeBytes = 806_408_320L,
+                visionTowerUrl = "https://huggingface.co/ggml-org/gemma-4-26B-A4B-it-GGUF/resolve/main/mmproj-gemma-4-26B-A4B-it-Q8_0.gguf"
             ),
             entry(
                 id = "poly-lfm25-24b-a2b",

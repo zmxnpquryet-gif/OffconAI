@@ -262,6 +262,31 @@ internal class DesktopEngineCoordinator(
         downloadUrl(rec.model.id, rec.model.mainModelUrl, rec.model.fileName, null, true, rec.model, rec.engineKind)
     }
 
+    fun assignModelDrafter(model: LlmModel, drafterFile: File?) {
+        val modelPath = model.localFilePath.orEmpty()
+        val drafterPath = drafterFile?.takeIf { it.isFile }?.absolutePath
+        updatePrefs { prefs ->
+            val updatedMap = prefs.modelDrafterOverrides.toMutableMap()
+            if (modelPath.isNotBlank()) {
+                if (drafterPath != null) updatedMap[modelPath] = drafterPath
+                else updatedMap.remove(modelPath)
+            }
+            val nextGlobal = if (state.value.activeModel?.localFilePath == modelPath) drafterPath.orEmpty() else prefs.activeDrafterPath
+            prefs.copy(modelDrafterOverrides = updatedMap, activeDrafterPath = nextGlobal)
+        }
+        val updatedModel = model.copy(
+            localMtpDrafterPath = drafterPath,
+            mtpDrafterFileName = drafterFile?.name,
+            supportsMtp = drafterPath != null || model.supportsMtp,
+            isMtpDownloaded = drafterPath != null
+        )
+        rescanLocalModels()
+        if (state.value.activeModel?.localFilePath == modelPath) {
+            state.update { it.copy(activeModel = updatedModel) }
+            if (state.value.isModelLoaded) selectModel(updatedModel)
+        }
+    }
+
     fun downloadRemoteEntry(entry: RemoteGgufEntry) =
         downloadUrl(entry.fileName, entry.downloadUrl, entry.fileName, entry.sha256, !entry.isMmproj, null, null)
 
@@ -287,10 +312,39 @@ internal class DesktopEngineCoordinator(
                 state.update { it.copy(downloadProgress = it.downloadProgress + (downloadId to p)) }
             }
             if (result.isSuccess) {
+                var mmprojLocalPath: String? = null
+                var drafterLocalPath: String? = null
+                val hfToken = state.value.prefs.settings.hfToken
+                if (baseModel != null) {
+                    if (baseModel.visionTowerUrl.isNotBlank()) {
+                        val mmName = baseModel.mmprojFileName ?: baseModel.visionTowerUrl.substringAfterLast('/')
+                        val mmTarget = File(LocalModelScanner.offconModelsDir(), mmName)
+                        if (!mmTarget.isFile) {
+                            downloader.download("$downloadId-mmproj", baseModel.visionTowerUrl, mmTarget, null, hfToken) {}
+                        }
+                        if (mmTarget.isFile) mmprojLocalPath = mmTarget.absolutePath
+                    }
+                    if (baseModel.mtpDrafterUrl.isNotBlank()) {
+                        val drName = baseModel.mtpDrafterFileName ?: baseModel.mtpDrafterUrl.substringAfterLast('/')
+                        val drTarget = File(LocalModelScanner.offconModelsDir(), drName)
+                        if (!drTarget.isFile) {
+                            downloader.download("$downloadId-mtp", baseModel.mtpDrafterUrl, drTarget, null, hfToken) {}
+                        }
+                        if (drTarget.isFile) drafterLocalPath = drTarget.absolutePath
+                    }
+                }
                 rescanLocalModels()
                 if (autoLoad) {
                     val discovered = state.value.discoveredModels.firstOrNull { it.file.absolutePath == targetFile.absolutePath }?.model
-                    val modelToLoad = discovered ?: baseModel?.copy(isDownloaded = true, localFilePath = targetFile.absolutePath)
+                    val modelToLoad = (discovered ?: baseModel?.copy(isDownloaded = true, localFilePath = targetFile.absolutePath))?.let { m ->
+                        m.copy(
+                            localMmprojPath = mmprojLocalPath ?: m.localMmprojPath,
+                            isVisionDownloaded = (mmprojLocalPath ?: m.localMmprojPath) != null,
+                            localMtpDrafterPath = drafterLocalPath ?: m.localMtpDrafterPath,
+                            isMtpDownloaded = (drafterLocalPath ?: m.localMtpDrafterPath) != null || m.isMtpDownloaded,
+                            supportsMtp = m.supportsMtp || drafterLocalPath != null
+                        )
+                    }
                     if (modelToLoad != null) {
                         if (preferredEngine != null && state.value.detectedEngines[preferredEngine]?.isAvailable == true && state.value.prefs.activeEngine != preferredEngine) {
                             updatePrefs { it.copy(activeEngine = preferredEngine, connectionMode = EngineConnectionMode.MANAGED) }

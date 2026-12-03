@@ -30,6 +30,8 @@ data class DesktopPreferences(
     val vllmTensorParallel: Int = 1,
     val activeModelPath: String = "",
     val activeMmprojPath: String = "",
+    val activeDrafterPath: String = "",
+    val modelDrafterOverrides: Map<String, String> = emptyMap(),
     val systemPrompt: String = "",
     val watchedFolders: List<String> = emptyList(),
     val customModelFolders: List<String> = emptyList(),
@@ -65,6 +67,7 @@ class DesktopSettingsStore(
                 repetitionPenalty = json.optDouble("repetition_penalty", base.repetitionPenalty.toDouble()).toFloat(),
                 gpuLayers = json.optInt("gpu_layers", base.gpuLayers),
                 enableGpuAcceleration = json.optBoolean("enable_gpu", base.enableGpuAcceleration),
+                enableMtp = json.optBoolean("enable_mtp", base.enableMtp),
                 darkModePreference = json.optString("dark_mode", "dark"),
                 themeColorName = json.optString("theme_color", "offcon"),
                 languagePreference = json.optString("language", "en"),
@@ -90,6 +93,8 @@ class DesktopSettingsStore(
                 vllmTensorParallel = json.optInt("vllm_tensor_parallel", 1),
                 activeModelPath = json.optString("active_model_path", ""),
                 activeMmprojPath = json.optString("active_mmproj_path", ""),
+                activeDrafterPath = json.optString("active_drafter_path", ""),
+                modelDrafterOverrides = json.optJSONObject("model_drafter_overrides").toStringMap(),
                 systemPrompt = json.optString("system_prompt", ""),
                 watchedFolders = json.optJSONArray("watched_folders").toStringList(),
                 customModelFolders = json.optJSONArray("custom_model_folders").toStringList(),
@@ -115,6 +120,7 @@ class DesktopSettingsStore(
             .put("repetition_penalty", s.repetitionPenalty.toDouble())
             .put("gpu_layers", s.gpuLayers)
             .put("enable_gpu", s.enableGpuAcceleration)
+            .put("enable_mtp", s.enableMtp)
             .put("dark_mode", s.darkModePreference)
             .put("theme_color", s.themeColorName)
             .put("language", s.languagePreference)
@@ -136,6 +142,8 @@ class DesktopSettingsStore(
             .put("vllm_tensor_parallel", prefs.vllmTensorParallel)
             .put("active_model_path", prefs.activeModelPath)
             .put("active_mmproj_path", prefs.activeMmprojPath)
+            .put("active_drafter_path", prefs.activeDrafterPath)
+            .put("model_drafter_overrides", JSONObject(prefs.modelDrafterOverrides))
             .put("system_prompt", prefs.systemPrompt)
             .put("watched_folders", JSONArray(prefs.watchedFolders))
             .put("custom_model_folders", JSONArray(prefs.customModelFolders))
@@ -159,6 +167,14 @@ class DesktopSettingsStore(
         if (this@toStringList == null) return@buildList
         for (i in 0 until length()) {
             optString(i).takeIf { it.isNotBlank() }?.let(::add)
+        }
+    }
+
+    private fun JSONObject?.toStringMap(): Map<String, String> = buildMap {
+        if (this@toStringMap == null) return@buildMap
+        keys().forEach { k ->
+            val v = optString(k)
+            if (k.isNotBlank() && v.isNotBlank()) put(k, v)
         }
     }
 
