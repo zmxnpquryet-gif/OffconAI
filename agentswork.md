@@ -819,3 +819,44 @@
 - **검증 및 로컬 설치**:
   - `:desktop:createDistributable :desktop:desktopTest` — **BUILD SUCCESSFUL**.
   - `/home/user/.local/opt/offconai-desktop/lib/app/resources/engines/llama-cpp/llama-server --version` 및 `--list-devices` 직접 실행 확인 (`Vulkan0: AMD Radeon 610M (RADV RAPHAEL_MENDOCINO) (4879 MiB, 3861 MiB free)`), GUI 스모크 실행 오류 0건(`gui_exit=124`).
+
+## 2026-12-03 — 데스크탑 미로드 엔진 오류 수정, `mistral.rs` 내장 번들링, PolyStrata 런타임 수정 및 엔진별 특화 카탈로그 구축
+
+- **원인 진단**:
+  1. `Local engine unavailable: No managed llama.cpp model loaded.` 오류 원인: `DesktopWorkspaceController.init`이 `activeModel` UI 상태만 채우고 실제 `engine.loadModel(activeModel)`을 기동 시 호출하지 않아 헤더/사이드바에 모델명이 표시되더라도 서브프로세스가 미실행 상태였고, `sendMessage` 및 `switchEngine`도 미로드 상태에서 자동 로드를 수행하지 않았다.
+  2. 타 엔진 조사 결과:
+     - `mistral.rs` (`v0.9.5`): 단일 정적 Rust 바이너리(`mistralrs` Linux 36.3 MB / Windows 34.2 MB)로 Python/CUDA 없이 모든 CPU 환경에 직접 내장 가능하며 UQFF, ISQ(Safetensors 즉시 양자화), GGUF, PagedAttention 및 OpenAI `/v1/chat/completions`·`/health`를 지원.
+     - `PolyStrata` (`v0.2.20-poly.9`): `strata-poly` 바이너리가 HTTP 서버가 아니라 stdin/stdout IPC 워커(`--serve`)이며 실제 OpenAI/Anthropic HTTP 서버는 `terminal/serve/server.py --engine strata --config <json>`임을 확인. 기존 `MultiEngineManager`의 `strata-poly serve --model ...` 호출과 `CUDA13` 단일 URL(`v0.2.20-poly.8`)이 실제 실행 구조와 불일치했으며, GPU 아키텍처별 바이너리(82~550 MB)와 Python 브리지 의존성 때문에 범용 설치본 직접 번들 대신 GPU 자동 감지 원클릭 설치 + `server.py` 브리지 연동으로 수정.
+     - `vLLM`: PyTorch+CUDA 휠(수 GB) 규모로 앱 설치본 직접 내장 불가 — 격리 `.venv` 설치 및 외부 API 엔드포인트 유지.
+- **생성한 파일**:
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/EngineLaunchSupport.kt` (252줄): 4종 엔진(`llama.cpp`, `mistral.rs`, `PolyStrata`, `vLLM`)의 실행 명령 생성(GGUF/UQFF/ISQ/PolyStrata `strata-offcon.json` 브리지), 내장/관리/시스템 바이너리 탐색, 환경 변수 주입 분리.
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/hardware/DesktopModelCatalog.kt` (358줄): Hugging Face API로 검증된 4종 엔진 특화 카탈로그 16종(`llama.cpp` GGUF 6종, `mistral.rs` UQFF 4종, `PolyStrata` 계층형 MoE GGUF 3종, `vLLM` FP8/AWQ 3종) 분리.
+- **기존 파일 수정 및 수정 사유**:
+  - `desktop/build.gradle.kts` (`stageBundledMistralRs` 태스크 추가 및 `createDistributable` 실행 권한 복원 대상에 `mistralrs` 추가 — 이유: `llama-server` 외에 `mistral.rs v0.9.5`를 앱 리소스에 직접 내장하기 위함).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/InferenceEngineType.kt` (`MISTRAL_RS` 엔진 및 `MISTRAL_RS_NATIVE` 엔드포인트 형식 추가 — 이유: 4종 로컬 엔진·6종 API 형식 체계화).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/state/DesktopSettingsStore.kt` (`mistralRsBinaryPath`, `mistralRsIsq` 영속화 추가).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/MultiEngineManager.kt` (`EngineLaunchSupport` 위임, 로드 직후 `/v1/models` 실모델 ID 조회 및 실패 로그 tail 진단 추가, 400줄 이하 유지).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/engine/DesktopEngineProvisioner.kt` (`MISTRAL_RS` 설치/복구, `POLYSTRATA v0.2.20-poly.9` AMD HIP iGPU/RDNA·NVIDIA CUDA 자동 분기 및 `terminal/serve` + `.venv` 설치 구현 — 이유: 기존 `strata-poly` 단독 다운로드만으로는 HTTP 서버가 기동되지 않는 문제를 해결하기 위함).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/state/DesktopEngineCoordinator.kt` & `DesktopWorkspaceState.kt` & `DesktopTurnRunner.kt` & `DesktopHeaderBar.kt` (앱 기동 시 관리형 모델 자동 로드, `sendMessage` 시 `ensureModelLoadedForTurn()` 직렬화 자동 로드/대기, 엔진 전환 시 호환 모델 자동 재로드, 헤더 `로딩 중…` 상태 표시 — 이유: `No managed llama.cpp model loaded` 오류 재발 방지).
+  - `desktop/src/desktopMain/kotlin/com/localllm/desktop/hardware/HardwareDetector.kt` & `DesktopModelCatalogTab.kt` & `DesktopEngineSettingsPane.kt` (`RecommendedModel`에 엔진·포맷·직접다운로드 구분 추가, 카탈로그 엔진 필터 바 및 `mistral.rs` ISQ 설정 UI 추가).
+  - `desktop/src/desktopTest/kotlin/com/localllm/desktop/DesktopCoreFeaturesTest.kt` (`mistral.rs` GGUF/UQFF/ISQ 명령·번들 탐색, `PolyStrata` `server.py` 브리지·GPU 선택, 4종 엔진 카탈로그, 미로드 전송 가드 테스트 추가).
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL**
+    - `:shared-core:test`: 2 suites, 6 tests, 0 failures, 0 skipped
+    - `:desktop:desktopTest`: 2 suites, 11 tests, 0 failures, 0 skipped
+    - `:app:testDebugUnitTest`: 54 suites, 366 tests, 0 failures, 0 skipped
+  - Skia 시각 스냅샷(`07_model_manager_catalog.png`, `08_settings_dialog_dark.png`, `09_settings_api_endpoints.png`) 직접 열람 검수 완료.
+  - `/home/user/.local/opt/offconai-desktop` 재설치 및 내장 바이너리 확인(`llama-server` + `mistralrs 0.9.5`), GUI 스모크 실행 시 기동 즉시 `llama-server` 자동 시작(`AUTO_STARTED_LLAMA_SERVER`) 검증 완료.
+
+## 2026-12-03 — 스트리밍 중단 시 `Socket closed` 덮어쓰기 수정, UI 스로틀링 및 앱 아이콘 적용
+
+- **원인 진단**: 사용자 녹화 영상(`compressed.mp4`) 분석 결과 `LFM3-1.7B-Q4_K_M` 추론 스트리밍 도중 중단(`Esc`/중단 버튼 또는 `stopGeneration()`)이 호출되면 `activeCall.cancel()`로 발생한 `IOException("Socket closed")`를 `DesktopTurnRunner`가 일반 `Throwable`로 잡아 기존 800여 토큰의 추론/응답을 전부 버리고 `"Local engine unavailable: Socket closed"`로 덮어쓰는 버그와, 독/작업표시줄 아이콘 미지정 문제를 확인했다.
+- **수정 내용**:
+  - `OpenAiCompatibleStreamClient.kt`: `IOException` 발생 시 `call.isCanceled()` 또는 epoch 변경 여부를 확인해 의도된 중단이면 예외를 전파하지 않고 스트림을 정상 종료하도록 수정.
+  - `DesktopTurnRunner.kt`: 45ms UI 발행 스로틀링 추가, `CancellationException` 및 중간 오류 시 이미 생성된 `finalReasoning`/`finalContent`를 보존해 SQLite에 저장하도록 수정.
+  - `DesktopWorkspaceState.kt` & `DesktopChatPane.kt`: `stopGeneration()` 호출 순서(`engine.stopGeneration()` → `generationJob?.cancel()`) 정리 및 `reasoning?.length` 변경 시에도 채팅 목록 하단 자동 스크롤 유지.
+  - `Main.kt` & `desktop/build.gradle.kts`: `desktop/assets/offcon.png` / `offcon.ico`를 창 아이콘과 `nativeDistributions` Linux/Windows 패키지 아이콘으로 연결(`stageDesktopIcon` 태스크).
+  - `DesktopCoreFeaturesTest.kt`: 스트리밍 도중 취소 시 부분 추론/응답 보존 단위 테스트 추가.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`:shared-core` 6/6, `:desktop` 11/11, `:app` 366/366).
+  - `/home/user/.local/opt/offconai-desktop` 재설치 및 창/패키지 아이콘(`offcon.png`) 반영 확인.
