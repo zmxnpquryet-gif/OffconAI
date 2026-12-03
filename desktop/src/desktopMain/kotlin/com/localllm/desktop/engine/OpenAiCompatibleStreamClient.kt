@@ -115,6 +115,7 @@ class OpenAiCompatibleStreamClient(
         val startedNs = System.nanoTime()
         var firstTokenNs = 0L
         var generatedTokens = 0
+        var inStructuredReasoning = false
 
         try {
             try {
@@ -160,7 +161,22 @@ class OpenAiCompatibleStreamClient(
                             )
                         }
 
-                        val tokenText = if (reasoningDelta.isNotEmpty()) "<think>$reasoningDelta</think>" else contentDelta
+                        val tokenText = buildString {
+                            if (reasoningDelta.isNotEmpty()) {
+                                if (!inStructuredReasoning) {
+                                    append("<think>")
+                                    inStructuredReasoning = true
+                                }
+                                append(reasoningDelta)
+                            }
+                            if (contentDelta.isNotEmpty()) {
+                                if (inStructuredReasoning) {
+                                    append("</think>")
+                                    inStructuredReasoning = false
+                                }
+                                append(contentDelta)
+                            }
+                        }
                         if (tokenText.isNotEmpty()) {
                             if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
                             generatedTokens++
@@ -187,6 +203,10 @@ class OpenAiCompatibleStreamClient(
                 }
             } catch (ioe: IOException) {
                 if (!call.isCanceled() && epochCheck()) throw ioe
+            }
+            if (inStructuredReasoning) {
+                reasoningParser.processChunk("</think>")
+                inStructuredReasoning = false
             }
             reasoningParser.finish()
             val finalContent = if (assembledTools.isNotEmpty()) {

@@ -153,61 +153,85 @@ class DesktopLlamaServerEngine(
         val startedNs = System.nanoTime()
         var firstTokenNs = 0L
         var generatedTokens = 0
+        var inStructuredReasoning = false
 
         try {
-            call.execute().use { resp ->
-                if (!resp.isSuccessful) {
-                    throw IOException("llama-server returned HTTP ${resp.code}")
-                }
-                val source = resp.body?.source() ?: throw IOException("Empty SSE body")
-                while (!source.exhausted()) {
-                    if (epoch.get() != myEpoch) break
-                    val line = source.readUtf8Line() ?: break
-                    if (!line.startsWith("data:")) continue
-                    val data = line.removePrefix("data:").trim()
-                    if (data.isEmpty() || data == "[DONE]") break
-                    val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
-                    val choice = obj.optJSONArray("choices")?.optJSONObject(0) ?: continue
-                    val delta = choice.optJSONObject("delta") ?: continue
-
-                    // Assemble multi-chunk tool_calls deltas cleanly.
-                    delta.optJSONArray("tool_calls")?.let { tcArr ->
-                        for (i in 0 until tcArr.length()) {
-                            val item = tcArr.optJSONObject(i) ?: continue
-                            val idx = item.optInt("index", i)
-                            val acc = assembledTools.getOrPut(idx) { ToolCallAccumulator() }
-                            val fn = item.optJSONObject("function")
-                            fn?.optString("name")?.takeIf { it.isNotEmpty() }?.let { acc.name.append(it) }
-                            fn?.optString("arguments")?.takeIf { it.isNotEmpty() }?.let { acc.args.append(it) }
-                        }
+            try {
+                call.execute().use { resp ->
+                    if (!resp.isSuccessful) {
+                        throw IOException("llama-server returned HTTP ${resp.code}")
                     }
+                    val source = resp.body?.source() ?: throw IOException("Empty SSE body")
+                    while (!source.exhausted()) {
+                        if (epoch.get() != myEpoch || call.isCanceled()) break
+                        val line = source.readUtf8Line() ?: break
+                        if (!line.startsWith("data:")) continue
+                        val data = line.removePrefix("data:").trim()
+                        if (data.isEmpty() || data == "[DONE]") break
+                        val obj = runCatching { JSONObject(data) }.getOrNull() ?: continue
+                        val choice = obj.optJSONArray("choices")?.optJSONObject(0) ?: continue
+                        val delta = choice.optJSONObject("delta") ?: continue
 
-                    val reasoningDelta = delta.optString("reasoning_content", "")
-                    val contentDelta = delta.optString("content", "")
-                    val tokenText = if (reasoningDelta.isNotEmpty()) "<think>$reasoningDelta</think>" else contentDelta
-                    if (tokenText.isEmpty()) continue
+                        // Assemble multi-chunk tool_calls deltas cleanly.
+                        delta.optJSONArray("tool_calls")?.let { tcArr ->
+                            for (i in 0 until tcArr.length()) {
+                                val item = tcArr.optJSONObject(i) ?: continue
+                                val idx = item.optInt("index", i)
+                                val acc = assembledTools.getOrPut(idx) { ToolCallAccumulator() }
+                                val fn = item.optJSONObject("function")
+                                fn?.optString("name")?.takeIf { it.isNotEmpty() }?.let { acc.name.append(it) }
+                                fn?.optString("arguments")?.takeIf { it.isNotEmpty() }?.let { acc.args.append(it) }
+                            }
+                        }
 
-                    if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
-                    generatedTokens++
-                    val elapsedSec = ((System.nanoTime() - firstTokenNs).coerceAtLeast(1L)) / 1e9f
-                    val tps = if (elapsedSec > 0.05f) generatedTokens / elapsedSec else 0f
-                    val ppSec = ((firstTokenNs - startedNs).coerceAtLeast(1L)) / 1e9f
-                    val promptSpeed = if (ppSec > 0.01f) (messages.sumOf { it.content.length } / 4f) / ppSec else 0f
+                        val reasoningDelta = delta.optString("reasoning_content", "")
+                        val contentDelta = delta.optString("content", "")
+                        val tokenText = buildString {
+                            if (reasoningDelta.isNotEmpty()) {
+                                if (!inStructuredReasoning) {
+                                    append("<think>")
+                                    inStructuredReasoning = true
+                                }
+                                append(reasoningDelta)
+                            }
+                            if (contentDelta.isNotEmpty()) {
+                                if (inStructuredReasoning) {
+                                    append("</think>")
+                                    inStructuredReasoning = false
+                                }
+                                append(contentDelta)
+                            }
+                        }
+                        if (tokenText.isEmpty()) continue
 
-                    reasoningParser.processChunk(tokenText)
-                    emit(
-                        GenerationChunk(
-                            token = if (reasoningDelta.isNotEmpty()) reasoningDelta else contentDelta,
-                            isReasoning = reasoningParser.isInReasoningMode,
-                            currentReasoningText = reasoningParser.reasoningBuffer.toString(),
-                            currentContentText = reasoningParser.contentBuffer.toString(),
-                            tps = tps,
-                            promptSpeed = promptSpeed,
-                            totalTokens = generatedTokens,
-                            isComplete = false
+                        if (firstTokenNs == 0L) firstTokenNs = System.nanoTime()
+                        generatedTokens++
+                        val elapsedSec = ((System.nanoTime() - firstTokenNs).coerceAtLeast(1L)) / 1e9f
+                        val tps = if (elapsedSec > 0.05f) generatedTokens / elapsedSec else 0f
+                        val ppSec = ((firstTokenNs - startedNs).coerceAtLeast(1L)) / 1e9f
+                        val promptSpeed = if (ppSec > 0.01f) (messages.sumOf { it.content.length } / 4f) / ppSec else 0f
+
+                        reasoningParser.processChunk(tokenText)
+                        emit(
+                            GenerationChunk(
+                                token = if (reasoningDelta.isNotEmpty()) reasoningDelta else contentDelta,
+                                isReasoning = reasoningParser.isInReasoningMode,
+                                currentReasoningText = reasoningParser.reasoningBuffer.toString(),
+                                currentContentText = reasoningParser.contentBuffer.toString(),
+                                tps = tps,
+                                promptSpeed = promptSpeed,
+                                totalTokens = generatedTokens,
+                                isComplete = false
+                            )
                         )
-                    )
+                    }
                 }
+            } catch (ioe: IOException) {
+                if (!call.isCanceled() && epoch.get() == myEpoch) throw ioe
+            }
+            if (inStructuredReasoning) {
+                reasoningParser.processChunk("</think>")
+                inStructuredReasoning = false
             }
             reasoningParser.finish()
             val finalContent = if (assembledTools.isNotEmpty()) {

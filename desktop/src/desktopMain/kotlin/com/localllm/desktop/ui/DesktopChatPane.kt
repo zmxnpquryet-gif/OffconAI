@@ -222,7 +222,7 @@ private fun DesktopMessageRow(
                     reasoningText = message.reasoning!!,
                     isStreaming = message.isReasoningStreaming,
                     reasoningEffortLabel = effortLabel,
-                    initialExpanded = message.isReasoningStreaming || message.content.length < 40
+                    initialExpanded = message.isReasoningStreaming
                 )
                 Spacer(modifier = Modifier.height(10.dp))
             }

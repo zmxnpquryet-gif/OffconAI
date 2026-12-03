@@ -1,6 +1,5 @@
 ﻿package com.localllm.android.ui.chat
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,10 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -46,12 +48,24 @@ fun ReasoningCard(
     initialExpanded: Boolean = isStreaming
 ) {
     var isExpanded by remember { mutableStateOf(initialExpanded) }
+    var wasStreaming by remember { mutableStateOf(isStreaming) }
+    val scrollState = rememberScrollState()
     val headerInteraction = remember { MutableInteractionSource() }
     val hovered by headerInteraction.collectIsHoveredAsState()
 
+    // Only auto-collapse on a genuine streaming -> finished transition so layout never bounces.
     LaunchedEffect(isStreaming) {
-        if (!isStreaming) {
+        if (wasStreaming && !isStreaming) {
             isExpanded = false
+        } else if (!wasStreaming && isStreaming) {
+            isExpanded = true
+        }
+        wasStreaming = isStreaming
+    }
+
+    LaunchedEffect(reasoningText.length, isStreaming, isExpanded) {
+        if (isStreaming && isExpanded) {
+            scrollState.scrollTo(scrollState.maxValue)
         }
     }
 
@@ -118,8 +132,14 @@ fun ReasoningCard(
             )
         }
 
-        AnimatedVisibility(visible = isExpanded) {
-            Column(modifier = Modifier.padding(top = 8.dp)) {
+        if (isExpanded) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .heightIn(max = 200.dp)
+                    .verticalScroll(scrollState)
+            ) {
                 GText(
                     text = reasoningText,
                     style = GlassTheme.type.bodySmall.copy(
