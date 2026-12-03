@@ -145,7 +145,7 @@ fun DesktopChatPane(
             strings = strings,
             onSend = {
                 val text = draft.trim()
-                if (text.isNotEmpty()) {
+                if (text.isNotEmpty() || state.pendingAttachments.isNotEmpty()) {
                     onSend(text)
                     draft = ""
                 }

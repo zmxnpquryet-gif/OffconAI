@@ -66,8 +66,18 @@ internal object DesktopTurnRunner {
         }
         val loopMessages = buildList {
             if (sysPrompt.isNotBlank()) add(EngineChatMessage("system", sysPrompt))
-            history.takeLast(12).forEach { m ->
-                add(EngineChatMessage(if (m.role == MessageRole.USER) "user" else "assistant", m.content))
+            val recent = history.takeLast(12)
+            recent.forEachIndexed { idx, m ->
+                val isLastUser = m.role == MessageRole.USER && idx == recent.lastIndex && attachments.isNotEmpty()
+                val text = if (isLastUser) {
+                    DesktopAttachmentReader.buildUserMessageWithAttachments(m.content, attachments)
+                } else {
+                    m.content
+                }
+                add(EngineChatMessage(if (m.role == MessageRole.USER) "user" else "assistant", text))
+            }
+            if (attachments.isNotEmpty() && recent.none { it.role == MessageRole.USER }) {
+                add(EngineChatMessage("user", DesktopAttachmentReader.buildUserMessageWithAttachments(promptText, attachments)))
             }
         }.toMutableList()
         val imagePaths = attachments.filter { it.isImage }.map { it.uriString }

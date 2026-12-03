@@ -229,19 +229,21 @@ class DesktopWorkspaceController(
 
     fun sendMessage(rawInput: String) {
         val text = rawInput.trim()
-        if (text.isEmpty() || _state.value.isGenerating) return
+        val attachments = _state.value.pendingAttachments
+        if ((text.isEmpty() && attachments.isEmpty()) || _state.value.isGenerating) return
+        val displayTitle = text.ifBlank { attachments.firstOrNull()?.fileName ?: "File" }
         val convId = _state.value.activeConversationId ?: run {
-            val created = Conversation(title = text.take(42), modelId = _state.value.activeModel?.id ?: "local")
+            val created = Conversation(title = displayTitle.take(42), modelId = _state.value.activeModel?.id ?: "local")
             conversationStore.upsertConversation(created)
             created.id
         }
-        val attachments = _state.value.pendingAttachments
+        val storedText = text.ifEmpty { attachments.joinToString(", ") { it.fileName } }
         conversationStore.upsertMessage(
-            ChatMessage(conversationId = convId, role = MessageRole.USER, content = text, attachment = attachments.firstOrNull())
+            ChatMessage(conversationId = convId, role = MessageRole.USER, content = storedText, attachment = attachments.firstOrNull())
         )
         val existingConv = _state.value.conversations.firstOrNull { it.id == convId }
         if (existingConv != null && (existingConv.title == "New chat" || existingConv.title.isBlank())) {
-            conversationStore.renameConversation(convId, text.take(42))
+            conversationStore.renameConversation(convId, displayTitle.take(42))
         }
         val updatedMessages = conversationStore.listMessages(convId)
         _state.update {
@@ -258,11 +260,7 @@ class DesktopWorkspaceController(
             val loadError = engineCoordinator.ensureModelLoadedForTurn()
             if (loadError != null) {
                 conversationStore.upsertMessage(
-                    ChatMessage(
-                        conversationId = convId,
-                        role = MessageRole.ASSISTANT,
-                        content = loadError
-                    )
+                    ChatMessage(conversationId = convId, role = MessageRole.ASSISTANT, content = loadError)
                 )
                 _state.update {
                     it.copy(
@@ -275,7 +273,7 @@ class DesktopWorkspaceController(
             }
             DesktopTurnRunner.runTurn(
                 convId = convId,
-                promptText = text,
+                promptText = storedText,
                 history = updatedMessages,
                 attachments = attachments,
                 baseSystemPrompt = _state.value.prefs.systemPrompt,

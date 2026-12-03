@@ -285,6 +285,69 @@ class DesktopMtpAndMcpTest {
         }
     }
 
+    @Test
+    fun `attachments persist in encrypted store and inject file contents into llm prompt`() = runBlocking {
+        val dir = temp.newFolder("att_test")
+        val noteFile = File(dir, "spec.md").apply { writeText("# Offcon Spec\nZero unsolicited network calls.") }
+        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
+            DesktopFolderRag(File(dir, "rag.db")).use { rag ->
+                val conv = Conversation(id = "c-att", title = "Attach", modelId = "m")
+                store.upsertConversation(conv)
+                val att = com.localllm.android.model.ChatAttachment(
+                    uriString = noteFile.absolutePath,
+                    mimeType = "text/markdown",
+                    fileName = noteFile.name,
+                    isImage = false
+                )
+                val userMsg = com.localllm.android.model.ChatMessage(
+                    conversationId = conv.id,
+                    role = com.localllm.android.model.MessageRole.USER,
+                    content = "Summarize this",
+                    attachment = att
+                )
+                store.upsertMessage(userMsg)
+                val reloaded = store.listMessages(conv.id)
+                assertEquals(att, reloaded.single().attachment)
+
+                var capturedPrompt = ""
+                val fakeEngine = object : SharedLlmEngine {
+                    override val activeModel: LlmModel? = null
+                    override val isModelLoaded: Boolean = true
+                    override suspend fun loadModel(model: LlmModel, settings: GenerationSettings) = "ok"
+                    override suspend fun unloadModel() {}
+                    override fun stopGeneration() {}
+                    override fun generateStream(
+                        messages: List<EngineChatMessage>,
+                        settings: GenerationSettings,
+                        imagePaths: List<String>,
+                        maxTokens: Int?
+                    ) = flow {
+                        capturedPrompt = messages.last().content
+                        emit(GenerationChunk("Done", false, "", "Done", 10f, 10f, 4, true))
+                    }
+                }
+                DesktopTurnRunner.runTurn(
+                    convId = conv.id,
+                    promptText = "Summarize this",
+                    history = reloaded,
+                    attachments = listOf(att),
+                    baseSystemPrompt = "",
+                    settings = GenerationSettings(),
+                    engine = fakeEngine,
+                    folderRag = rag,
+                    store = store,
+                    onEvidence = {},
+                    onStreaming = {},
+                    onFinished = {}
+                )
+                assertTrue(capturedPrompt.contains("[Attached file: spec.md]"))
+                assertTrue(capturedPrompt.contains("Zero unsolicited network calls."))
+                assertTrue(capturedPrompt.contains("Summarize this"))
+            }
+        }
+    }
+
     private fun ggufStub(): ByteArray =
         byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte()) + ByteArray(1_100_000)
 }

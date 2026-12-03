@@ -121,7 +121,7 @@ internal fun DesktopComposer(
                         if (event.type == KeyEventType.KeyDown) {
                             when {
                                 event.key == Key.Enter && !event.isShiftPressed -> {
-                                    if (!isGenerating && draft.isNotBlank()) onSend()
+                                    if (!isGenerating && (draft.isNotBlank() || attachments.isNotEmpty())) onSend()
                                     true
                                 }
                                 event.key == Key.Escape && isGenerating -> {
@@ -174,7 +174,7 @@ internal fun DesktopComposer(
                 )
             }
 
-            val canSend = draft.isNotBlank()
+            val canSend = draft.isNotBlank() || attachments.isNotEmpty()
             DesktopPrimaryButton(
                 onClick = { if (isGenerating) onStop() else if (canSend) onSend() },
                 enabled = isGenerating || canSend,

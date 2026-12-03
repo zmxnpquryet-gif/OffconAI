@@ -2,10 +2,12 @@ package com.localllm.shared.core.data
 
 import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.MessageRole
 import com.localllm.shared.core.crypto.AesGcmCipher
+import org.json.JSONObject
 import java.io.File
 import javax.crypto.SecretKey
 
@@ -53,10 +55,12 @@ class EncryptedConversationStore(
                 tps REAL NOT NULL,
                 prompt_speed REAL NOT NULL,
                 context_tokens INTEGER NOT NULL,
+                attachment_json TEXT,
                 FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE
             )
             """.trimIndent()
         )
+        runCatching { exec("ALTER TABLE messages ADD COLUMN attachment_json TEXT") }
         exec("CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, timestamp)")
     }
 
@@ -124,14 +128,15 @@ class EncryptedConversationStore(
     fun upsertMessage(message: ChatMessage) = synchronized(lock) {
         connection.prepare(
             """
-            INSERT INTO messages (id, conversation_id, role, content, reasoning, timestamp, tps, prompt_speed, context_tokens)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO messages (id, conversation_id, role, content, reasoning, timestamp, tps, prompt_speed, context_tokens, attachment_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 content = excluded.content,
                 reasoning = excluded.reasoning,
                 tps = excluded.tps,
                 prompt_speed = excluded.prompt_speed,
-                context_tokens = excluded.context_tokens
+                context_tokens = excluded.context_tokens,
+                attachment_json = excluded.attachment_json
             """.trimIndent()
         ).use { stmt ->
             stmt.bindText(1, message.id)
@@ -144,6 +149,8 @@ class EncryptedConversationStore(
             stmt.bindDouble(7, message.tps.toDouble())
             stmt.bindDouble(8, message.promptSpeed.toDouble())
             stmt.bindLong(9, message.contextTokens.toLong())
+            val encodedAtt = message.attachment?.let(::encodeAttachment)
+            if (encodedAtt != null) stmt.bindText(10, AesGcmCipher.encrypt(encodedAtt, key)) else stmt.bindNull(10)
             stmt.step()
         }
     }
@@ -152,12 +159,15 @@ class EncryptedConversationStore(
         val out = mutableListOf<ChatMessage>()
         connection.prepare(
             """
-            SELECT id, conversation_id, role, content, reasoning, timestamp, tps, prompt_speed, context_tokens
+            SELECT id, conversation_id, role, content, reasoning, timestamp, tps, prompt_speed, context_tokens, attachment_json
             FROM messages WHERE conversation_id = ? ORDER BY timestamp ASC
             """.trimIndent()
         ).use { stmt ->
             stmt.bindText(1, conversationId)
             while (stmt.step()) {
+                val att = if (stmt.isNull(9)) null else runCatching {
+                    decodeAttachment(AesGcmCipher.decrypt(stmt.getText(9), key))
+                }.getOrNull()
                 out += ChatMessage(
                     id = stmt.getText(0),
                     conversationId = stmt.getText(1),
@@ -167,11 +177,29 @@ class EncryptedConversationStore(
                     timestamp = stmt.getLong(5),
                     tps = stmt.getDouble(6).toFloat(),
                     promptSpeed = stmt.getDouble(7).toFloat(),
-                    contextTokens = stmt.getLong(8).toInt()
+                    contextTokens = stmt.getLong(8).toInt(),
+                    attachment = att
                 )
             }
         }
         out
+    }
+
+    private fun encodeAttachment(att: ChatAttachment): String = JSONObject()
+        .put("uri", att.uriString)
+        .put("mime", att.mimeType)
+        .put("name", att.fileName)
+        .put("img", att.isImage)
+        .toString()
+
+    private fun decodeAttachment(raw: String): ChatAttachment {
+        val obj = JSONObject(raw)
+        return ChatAttachment(
+            uriString = obj.optString("uri"),
+            mimeType = obj.optString("mime", "application/octet-stream"),
+            fileName = obj.optString("name"),
+            isImage = obj.optBoolean("img", false)
+        )
     }
 
     fun deleteMessagesFrom(conversationId: String, fromTimestamp: Long) = synchronized(lock) {
