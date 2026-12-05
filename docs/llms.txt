@@ -1,13 +1,17 @@
-# OffconAI
+# OffconAI (formerly Localllmandroid)
 
-> OffconAI is an offline, local-first LLM app for Android and desktop. Run GGUF models with llama.cpp or LiteRT-LM, plus vision, native voice, document RAG and local tools, on hardware you own.
+> OffconAI is an offline, local-first LLM app for Android, Windows and Linux. On Android it runs GGUF models with llama.cpp and Google LiteRT-LM; on desktop it manages four native engines — llama.cpp, Strata, PolyStrata and vLLM — with vision, native voice, document RAG and local tools, on hardware you own.
 
 Canonical: https://zmxnpquryet-gif.github.io/OffconAI/
 Repository: https://github.com/zmxnpquryet-gif/OffconAI
 
 ## What it is
 
-OffconAI is a private alternative to cloud AI for on-device work. Inference runs locally with llama.cpp (GGUF) and Google LiteRT-LM. The app includes an Ollama/OpenAI-compatible local API, an MCP tool client with per-call approval, encrypted chat storage, on-device document RAG with PDF/Office OCR, and native Omni voice or local STT/TTS.
+OffconAI is the current name of the project previously published as **Localllmandroid**. The Android application ID remains `com.localllm.android`, so existing installs upgrade in place and keep encrypted conversations and downloaded models.
+
+It is a private alternative to cloud AI for on-device work. Android inference runs locally with llama.cpp (`v1.0.0`, GGUF) and LiteRT-LM (`0.17.0`), with MTP drafter speculative decoding, a local MCP client (local stdio and remote HTTP/SSE, per-call approval), an Ollama/OpenAI-compatible local API on port 11434, an encrypted on-device document RAG with PDF/Office OCR, AES-256-GCM storage with Android Keystore, and native LFM3 Omni voice (16 kHz PCM in, text plus 24 kHz PCM out) or a local Whisper STT → LLM → TTS pipeline.
+
+The desktop app is a Kotlin Compose Multiplatform workspace sharing its core and design system with Android. It manages four inference engines (llama.cpp, Strata, PolyStrata, vLLM) across five API endpoint formats, ships a 16-entry one-click GGUF/FP8/AWQ model catalog with verified sizes, provides folder RAG (WatchService, SQLite FTS5 plus embeddings) and local stdio MCP with inline diff approval, and is packaged as a Windows Inno Setup installer and Linux `.deb`/archive.
 
 ## Key pages
 
@@ -16,8 +20,9 @@ OffconAI is a private alternative to cloud AI for on-device work. Inference runs
 - Source: https://github.com/zmxnpquryet-gif/OffconAI
 - Architecture: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/ARCHITECTURE.md
 - Model catalog: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/MODEL_CATALOG.md
+- Desktop notes: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/desktop.md
 - UI/UX notes: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/UIUX.md
 
 ## Topics
 
-offline LLM Android, on-device AI, GGUF, llama.cpp, LiteRT-LM, local RAG, MCP tools, Ollama API, OpenAI-compatible API, private AI, native voice.
+OffconAI, Localllmandroid, offline LLM Android, on-device AI, GGUF, llama.cpp, LiteRT-LM, Strata, PolyStrata, vLLM, Compose Multiplatform desktop, local RAG, MCP tools, Ollama API, OpenAI-compatible API, private AI, native voice, speculative decoding.

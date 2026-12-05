@@ -3,26 +3,27 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f4f5f8">
-  <title>OffconAI — Offline LLM for Android &amp; Desktop</title>
-  <meta name="description" content="OffconAI is an offline, local-first LLM app for Android and desktop. Run GGUF models with llama.cpp or LiteRT-LM, plus vision, voice, RAG and local tools on your own hardware.">
-  <meta name="keywords" content="OffconAI, offline LLM Android, local AI app, on-device AI, GGUF, llama.cpp, LiteRT-LM, private ChatGPT alternative, local RAG, MCP, Ollama API, OpenAI-compatible API">
+  <meta name="theme-color" content="#f4f3ee">
+  <title>OffconAI — Offline LLM for Android &amp; Desktop (formerly Localllmandroid)</title>
+  <meta name="description" content="OffconAI (formerly Localllmandroid) is an offline, local-first LLM app for Android, Windows and Linux. Run GGUF models on llama.cpp or LiteRT-LM, and four native engines on desktop — llama.cpp, Strata, PolyStrata and vLLM — with vision, native voice, document RAG and MCP tools. No account, no telemetry.">
+  <meta name="keywords" content="OffconAI, Localllmandroid, offline LLM Android, local AI app, on-device AI, GGUF, llama.cpp, LiteRT-LM, Strata, PolyStrata, vLLM, private ChatGPT alternative, local RAG, MCP tools, Ollama API, OpenAI-compatible API, Compose Multiplatform desktop">
   <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
   <meta name="author" content="OffconAI">
+  <meta name="application-name" content="OffconAI">
   <link rel="canonical" href="https://zmxnpquryet-gif.github.io/OffconAI/">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <meta property="og:site_name" content="OffconAI">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="OffconAI — Offline LLM for Android &amp; Desktop">
-  <meta property="og:description" content="Run GGUF models with llama.cpp or LiteRT-LM, plus vision, voice, RAG and local tools on hardware you control.">
+  <meta property="og:title" content="OffconAI — AI that stays with you. (formerly Localllmandroid)">
+  <meta property="og:description" content="Offline language, vision and voice models on the phone and computer you already own. llama.cpp, LiteRT-LM, Strata, PolyStrata and vLLM. No account. No telemetry.">
   <meta property="og:url" content="https://zmxnpquryet-gif.github.io/OffconAI/">
   <meta property="og:type" content="website">
-  <meta property="og:image" content="https://zmxnpquryet-gif.github.io/OffconAI/screenshots/ui-home.png">
-  <meta property="og:image:alt" content="OffconAI running an on-device model on Android">
+  <meta property="og:image" content="https://zmxnpquryet-gif.github.io/OffconAI/screenshots/desktop-chat.png">
+  <meta property="og:image:alt" content="OffconAI desktop workspace running a local Qwen model with encrypted SQLite storage">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="OffconAI — Offline LLM for Android &amp; Desktop">
-  <meta name="twitter:description" content="A private, local-first AI workspace. No account, no telemetry, no cloud round trips.">
-  <meta name="twitter:image" content="https://zmxnpquryet-gif.github.io/OffconAI/screenshots/ui-home.png">
+  <meta name="twitter:description" content="A private, local-first AI workspace. llama.cpp, LiteRT-LM, Strata, PolyStrata, vLLM. No account, no telemetry, no cloud round trips.">
+  <meta name="twitter:image" content="https://zmxnpquryet-gif.github.io/OffconAI/screenshots/desktop-chat.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -31,6 +32,7 @@
         "@type": "Organization",
         "@id": "https://zmxnpquryet-gif.github.io/OffconAI/#organization",
         "name": "OffconAI",
+        "alternateName": "Localllmandroid",
         "url": "https://zmxnpquryet-gif.github.io/OffconAI/",
         "logo": "https://zmxnpquryet-gif.github.io/OffconAI/assets/offcon-mark.svg",
         "sameAs": ["https://github.com/zmxnpquryet-gif/OffconAI"]
@@ -40,29 +42,74 @@
         "@id": "https://zmxnpquryet-gif.github.io/OffconAI/#website",
         "url": "https://zmxnpquryet-gif.github.io/OffconAI/",
         "name": "OffconAI",
-        "description": "Offline, local-first AI workspace for Android and desktop.",
+        "alternateName": ["OffconAI", "Localllmandroid"],
+        "description": "Offline, local-first AI workspace for Android, Windows and Linux. Formerly named Localllmandroid.",
         "publisher": { "@id": "https://zmxnpquryet-gif.github.io/OffconAI/#organization" }
       },
       {
         "@type": "SoftwareApplication",
+        "@id": "https://zmxnpquryet-gif.github.io/OffconAI/#app",
         "name": "OffconAI",
+        "alternateName": ["Localllmandroid", "Local LLM Android"],
+        "disambiguatingDescription": "OffconAI is the current name of the open-source project previously published as Localllmandroid.",
         "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "Android 7.0+, Windows, Linux",
+        "operatingSystem": "Android 7.0+, Windows 10/11, Linux",
         "softwareVersion": "2.3.2",
         "downloadUrl": "https://github.com/zmxnpquryet-gif/OffconAI/releases/latest",
+        "installUrl": "https://github.com/zmxnpquryet-gif/OffconAI/releases/latest",
         "codeRepository": "https://github.com/zmxnpquryet-gif/OffconAI",
         "license": "https://www.apache.org/licenses/LICENSE-2.0",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "description": "Run GGUF language, vision and native voice models on-device with llama.cpp and LiteRT-LM. Includes local RAG, MCP tools and an Ollama/OpenAI-compatible API.",
+        "description": "Run GGUF language, vision and native voice models on-device with llama.cpp and LiteRT-LM on Android, and with llama.cpp, Strata, PolyStrata or vLLM on desktop. Includes encrypted document RAG, MCP tools with per-call approval and an Ollama/OpenAI-compatible local API.",
         "featureList": [
-          "Offline LLM inference on Android",
-          "llama.cpp GGUF and LiteRT-LM runtimes",
+          "Offline LLM inference on Android, Windows and Linux",
+          "llama.cpp GGUF and LiteRT-LM runtimes on Android",
+          "Four desktop engines: llama.cpp, Strata, PolyStrata and vLLM",
+          "16-entry one-click desktop model catalog",
+          "MTP drafter speculative decoding",
+          "Remote HTTP/SSE and local MCP tools with per-call approval",
           "On-device document RAG and OCR",
-          "Native Omni voice and local STT/TTS",
-          "MCP tools with per-call approval",
-          "Ollama and OpenAI-compatible local API"
+          "LFM3 Omni native voice plus local STT/TTS",
+          "AES-256-GCM storage with Android Keystore",
+          "Ollama and OpenAI-compatible local API on port 11434"
         ],
         "sameAs": ["https://github.com/zmxnpquryet-gif/OffconAI"]
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://zmxnpquryet-gif.github.io/OffconAI/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Is OffconAI the same app as Localllmandroid?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. OffconAI is the current name of the project formerly published as Localllmandroid. The Android application ID remains com.localllm.android, so existing installations upgrade in place and keep their encrypted conversations and downloaded models." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does OffconAI work offline?",
+            "acceptedAnswer": { "@type": "Answer", "text": "Yes. After a model is downloaded, inference, chat history, document RAG using lightweight on-device FNV-1a hash embeddings, and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used for explicit model downloads, MCP connections, opt-in update checks, or the optional LAN API." }
+          },
+          {
+            "@type": "Question",
+            "name": "Which models can I run?",
+            "acceptedAnswer": { "@type": "Answer", "text": "On Android, OffconAI runs llama.cpp GGUF models and LiteRT-LM bundles, including vision projectors and LFM3 Omni native audio. The Android catalog curates eight models. On desktop, the catalog curates sixteen entries across llama.cpp GGUF, original Strata .strata/GGUF MoE builds, PolyStrata MoE builds, and vLLM FP8/AWQ checkpoints. Any compatible model can also be added by URL, mirror, Hugging Face repository or local file." }
+          },
+          {
+            "@type": "Question",
+            "name": "What is the desktop app built with?",
+            "acceptedAnswer": { "@type": "Answer", "text": "The desktop app is a Kotlin Compose Multiplatform workspace that shares its design system and core with the Android app. It manages four inference engines (llama.cpp, Strata, PolyStrata and vLLM), supports five API endpoint formats, and ships with a Windows Inno Setup installer and Linux .deb and archive builds." }
+          },
+          {
+            "@type": "Question",
+            "name": "Does OffconAI collect telemetry?",
+            "acceptedAnswer": { "@type": "Answer", "text": "No analytics or telemetry are built in. Conversations and credentials are stored locally, and the chat database is encrypted with Android Keystore AES-256-GCM." }
+          },
+          {
+            "@type": "Question",
+            "name": "Is OffconAI free?",
+            "acceptedAnswer": { "@type": "Answer", "text": "The app is Apache-2.0 licensed. Model files are downloaded separately and keep their own licenses." }
+          }
+        ]
       }
     ]
   }
@@ -71,464 +118,618 @@
     @font-face {
       font-family: "DM Sans";
       src: url("assets/fonts/dm-sans-400.ttf") format("truetype");
-      font-style: normal;
-      font-weight: 400;
-      font-display: swap;
+      font-style: normal; font-weight: 400; font-display: swap;
     }
     @font-face {
       font-family: "DM Sans";
       src: url("assets/fonts/dm-sans-500.ttf") format("truetype");
-      font-style: normal;
-      font-weight: 500;
-      font-display: swap;
+      font-style: normal; font-weight: 500; font-display: swap;
     }
     @font-face {
       font-family: "DM Sans";
       src: url("assets/fonts/dm-sans-600.ttf") format("truetype");
-      font-style: normal;
-      font-weight: 600;
-      font-display: swap;
+      font-style: normal; font-weight: 600; font-display: swap;
     }
     @font-face {
       font-family: "DM Sans";
       src: url("assets/fonts/dm-sans-700.ttf") format("truetype");
-      font-style: normal;
-      font-weight: 700;
-      font-display: swap;
+      font-style: normal; font-weight: 700; font-display: swap;
     }
     @font-face {
       font-family: "Instrument Serif";
       src: url("assets/fonts/instrument-serif-regular.ttf") format("truetype");
-      font-style: normal;
-      font-weight: 400;
-      font-display: swap;
+      font-style: normal; font-weight: 400; font-display: swap;
     }
     @font-face {
       font-family: "Instrument Serif";
       src: url("assets/fonts/instrument-serif-italic.ttf") format("truetype");
-      font-style: italic;
-      font-weight: 400;
-      font-display: swap;
+      font-style: italic; font-weight: 400; font-display: swap;
     }
+
     :root {
-      --canvas: #f4f5f8;
-      --paper: #ffffff;
-      --ink: #0b1020;
-      --ink-soft: #111a30;
-      --muted: #657086;
-      --subtle: #98a1b2;
-      --accent: #687cff;
-      --accent-deep: #5268ed;
-      --accent-soft: #e9ecff;
-      --mint: #b9f8d0;
-      --line: #e3e7ee;
-      --display: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-      --sans: "DM Sans", "Segoe UI Variable", "Pretendard", "Noto Sans", sans-serif;
-      --shadow: 0 28px 80px rgba(11, 16, 32, .14);
+      --paper: #f4f3ee;
+      --paper-2: #ecebe4;
+      --card: #fbfaf6;
+      --ink: #0c0f14;
+      --ink-2: #141922;
+      --ink-3: #1d2532;
+      --text: #11151b;
+      --muted: #5b6470;
+      --faint: #8b929d;
+      --line: rgba(12, 15, 20, .13);
+      --line-2: rgba(12, 15, 20, .07);
+      --signal: #2743e8;
+      --signal-ink: #1c31b8;
+      --mint: #b9f5d0;
+      --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+      --sans: "DM Sans", "Segoe UI Variable", "Pretendard", "Noto Sans", system-ui, sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", "Cascadia Code", Menlo, Consolas, monospace;
+      --max: 1240px;
+      --ease: cubic-bezier(.2, .7, .2, 1);
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
     body {
       margin: 0;
-      overflow-x: hidden;
-      background:
-        radial-gradient(circle at 88% 6%, rgba(104, 124, 255, .10), transparent 23rem),
-        var(--canvas);
-      color: var(--ink);
+      background: var(--paper);
+      color: var(--text);
       font-family: var(--sans);
       font-size: 16px;
       line-height: 1.6;
-      text-rendering: optimizeLegibility;
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+      overflow-x: hidden;
     }
-    ::selection { background: var(--accent); color: white; }
+    body::after {
+      content: "";
+      position: fixed; inset: 0; z-index: 60; pointer-events: none;
+      opacity: .032; mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+    }
+    ::selection { background: var(--ink); color: var(--paper); }
     a { color: inherit; text-decoration: none; }
     img { display: block; max-width: 100%; }
-    button, a { -webkit-tap-highlight-color: transparent; }
-    :focus-visible { outline: 3px solid rgba(104, 124, 255, .45); outline-offset: 4px; }
-    .skip-link {
-      position: fixed; top: 12px; left: 12px; z-index: 100;
-      padding: 10px 16px; border-radius: 999px; background: var(--ink); color: white;
-      transform: translateY(-180%);
-    }
-    .skip-link:focus { transform: translateY(0); }
-    .shell { width: min(1180px, calc(100% - 48px)); margin-inline: auto; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 4px; }
+    h1, h2, h3, p, ul, ol, figure { margin: 0; }
 
+    .shell { width: min(var(--max), calc(100% - 64px)); margin-inline: auto; }
+    .mono { font-family: var(--mono); }
+
+    .skip {
+      position: fixed; top: 10px; left: 10px; z-index: 100;
+      padding: 10px 16px; border-radius: 8px; background: var(--ink); color: #fff;
+      font-size: 13px; transform: translateY(-200%); transition: transform .2s;
+    }
+    .skip:focus { transform: none; }
+
+    /* ── Navigation ─────────────────────────────────────────── */
     .nav-wrap {
       position: sticky; top: 0; z-index: 50;
-      background: rgba(244, 245, 248, .94);
-      box-shadow: 0 1px 0 rgba(11, 16, 32, .06);
+      background: rgba(244, 243, 238, .82);
+      backdrop-filter: saturate(180%) blur(16px);
+      -webkit-backdrop-filter: saturate(180%) blur(16px);
+      border-bottom: 1px solid var(--line-2);
     }
     .nav {
-      min-height: 76px;
-      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 28px;
+      display: flex; align-items: center; justify-content: space-between; gap: 26px;
+      min-height: 66px;
     }
-    .brand { display: inline-flex; align-items: center; gap: 11px; width: fit-content; }
-    .brand img { width: 36px; height: 36px; border-radius: 10px; }
-    .brand-name { font-size: 18px; font-weight: 700; letter-spacing: -.035em; }
-    .brand-by { color: var(--subtle); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-    .nav-links { display: flex; align-items: center; justify-content: center; gap: 32px; }
-    .nav-links a { color: #4d586e; font-size: 14px; font-weight: 600; transition: color .18s ease; }
-    .nav-links a:hover { color: var(--ink); }
-    .nav-action { justify-self: end; }
-    .button {
-      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-      min-height: 48px; padding: 0 21px; border-radius: 999px;
-      font-size: 14px; font-weight: 700; line-height: 1;
-      transition: transform .2s ease, background .2s ease, box-shadow .2s ease;
+    .brand { display: inline-flex; align-items: center; gap: 11px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; box-shadow: 0 0 0 1px rgba(12,15,20,.08); }
+    .brand-name { display: block; font-size: 15.5px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+    .brand-sub {
+      display: block; margin-top: 2px; color: var(--faint);
+      font-family: var(--mono); font-size: 8.5px; font-weight: 500;
+      letter-spacing: .11em; text-transform: uppercase;
     }
-    .button:hover { transform: translateY(-2px); }
-    .button svg { width: 17px; height: 17px; }
-    .button-primary { background: var(--accent); color: white; box-shadow: 0 10px 24px rgba(104, 124, 255, .24); }
-    .button-primary:hover { background: var(--accent-deep); box-shadow: 0 14px 30px rgba(82, 104, 237, .30); }
-    .button-dark { background: var(--ink); color: white; }
-    .button-dark:hover { background: var(--ink-soft); }
-    .button-quiet { background: var(--paper); color: var(--ink); box-shadow: 0 8px 24px rgba(11, 16, 32, .07); }
-    .button-quiet:hover { box-shadow: 0 12px 30px rgba(11, 16, 32, .11); }
-    .button-nav { min-height: 40px; padding-inline: 16px; background: white; color: var(--ink); box-shadow: 0 5px 18px rgba(11, 16, 32, .08); }
+    .nav-links { display: flex; align-items: center; gap: 30px; }
+    .nav-links a {
+      position: relative; color: var(--muted); font-size: 13px; font-weight: 500;
+      letter-spacing: -.005em; transition: color .2s;
+    }
+    .nav-links a::after {
+      content: ""; position: absolute; left: 0; right: 0; bottom: -6px; height: 1px;
+      background: var(--text); transform: scaleX(0); transform-origin: left; transition: transform .28s var(--ease);
+    }
+    .nav-links a:hover { color: var(--text); }
+    .nav-links a:hover::after { transform: scaleX(1); }
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+    .nav-note {
+      color: var(--faint); font-family: var(--mono); font-size: 9.5px;
+      letter-spacing: .1em; text-transform: uppercase;
+    }
+    .nav-note b { color: var(--text); font-weight: 600; }
 
-    .hero { padding: 62px 0 76px; overflow: clip; }
-    .hero-grid { display: grid; grid-template-columns: minmax(0, .88fr) minmax(520px, 1.12fr); align-items: center; gap: 50px; }
+    /* ── Buttons ────────────────────────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+      height: 46px; padding: 0 19px; border-radius: 10px; border: 1px solid transparent;
+      font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; white-space: nowrap;
+      transition: background .22s, border-color .22s, transform .22s var(--ease), box-shadow .22s;
+    }
+    .btn svg { width: 15px; height: 15px; transition: transform .22s var(--ease); }
+    .btn-primary { background: var(--ink); color: #f7f6f1; box-shadow: 0 1px 0 rgba(255,255,255,.12) inset; }
+    .btn-primary:hover { background: #1a212b; transform: translateY(-1px); }
+    .btn-primary:hover svg { transform: translateX(2px); }
+    .btn-ghost { border-color: var(--line); color: var(--text); background: rgba(255,255,255,.34); }
+    .btn-ghost:hover { border-color: rgba(12,15,20,.3); background: rgba(255,255,255,.7); }
+    .btn-sm { height: 36px; padding: 0 13px; font-size: 12.5px; border-radius: 8px; }
+    .btn-sm svg { width: 13px; height: 13px; }
+
+    .arrow-link {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 13px; font-weight: 600; color: var(--signal-ink);
+    }
+    .arrow-link svg { width: 14px; height: 14px; transition: transform .22s var(--ease); }
+    .arrow-link:hover svg { transform: translateX(3px); }
+
+    /* ── Hero ───────────────────────────────────────────────── */
+    .hero { position: relative; padding: 74px 0 0; overflow: clip; }
+    .hero::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(to right, var(--line-2) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--line-2) 1px, transparent 1px);
+      background-size: 84px 84px;
+      -webkit-mask-image: radial-gradient(ellipse 85% 72% at 62% 0%, #000 18%, transparent 76%);
+      mask-image: radial-gradient(ellipse 85% 72% at 62% 0%, #000 18%, transparent 76%);
+    }
+    .hero::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at 82% 12%, rgba(39, 67, 232, .075), transparent 42%);
+    }
+    .hero-grid {
+      position: relative; z-index: 2;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+      gap: 56px; align-items: center; padding-bottom: 54px;
+    }
     .eyebrow {
-      display: inline-flex; align-items: center; gap: 9px; margin-bottom: 27px;
-      color: var(--accent-deep); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase;
+      display: inline-flex; align-items: center; gap: 10px; margin-bottom: 26px;
+      color: var(--muted); font-family: var(--mono); font-size: 10px; font-weight: 500;
+      letter-spacing: .16em; text-transform: uppercase;
     }
-    .eyebrow::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
-    h1, h2, h3, p { margin-top: 0; }
+    .eyebrow::before {
+      content: ""; width: 6px; height: 6px; background: var(--signal); border-radius: 1px;
+      box-shadow: 0 0 0 3px rgba(39, 67, 232, .12);
+    }
     h1 {
-      max-width: 590px; margin-bottom: 26px;
-      font-family: var(--display); font-size: clamp(66px, 7.3vw, 94px); font-weight: 400;
-      line-height: .87; letter-spacing: -.055em;
+      max-width: 620px; margin-bottom: 24px;
+      font-family: var(--serif); font-size: clamp(58px, 7.6vw, 104px); font-weight: 400;
+      line-height: .86; letter-spacing: -.042em; text-wrap: balance;
     }
-    h1 em { color: var(--accent-deep); font-weight: 400; }
-    .hero-copy > p { max-width: 520px; margin-bottom: 30px; color: var(--muted); font-size: 18px; line-height: 1.65; }
-    .hero-actions { display: flex; flex-wrap: wrap; gap: 11px; margin-bottom: 25px; }
-    .hero-note { display: flex; flex-wrap: wrap; gap: 18px; color: #59647a; font-size: 12px; font-weight: 600; }
-    .hero-note span { display: inline-flex; align-items: center; gap: 7px; }
-    .hero-note span::before { content: "✓"; color: var(--accent-deep); font-size: 12px; font-weight: 800; }
-    .hero-share { max-width: 540px; margin: 14px 0 0; color: #59647a; font-size: 13px; line-height: 1.6; }
-    .hero-share a { color: var(--accent-deep); font-weight: 700; text-decoration: none; }
-    .hero-share a:hover { text-decoration: underline; }
-    .faq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .faq-grid details { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; }
-    .faq-grid summary { cursor: pointer; font-weight: 700; color: var(--ink); list-style: none; }
-    .faq-grid summary::-webkit-details-marker { display: none; }
-    .faq-grid summary::after { content: "+"; float: right; color: var(--accent-deep); font-weight: 800; }
-    .faq-grid details[open] summary::after { content: "−"; }
-    .faq-grid p { margin: 12px 0 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-    @media (max-width: 760px) { .faq-grid { grid-template-columns: 1fr; } }
+    h1 em { font-style: italic; color: var(--signal-ink); }
+    .hero-lede { max-width: 535px; color: var(--muted); font-size: 16.5px; line-height: 1.68; }
+    .hero-lede b { color: var(--text); font-weight: 600; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
+    .hero-meta {
+      display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 26px;
+      color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: .04em;
+    }
+    .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
+    .hero-meta span + span::before { content: "/"; color: rgba(12,15,20,.22); }
+    .hero-meta b { color: var(--text); font-weight: 500; }
 
-    .hero-art { position: relative; min-height: 584px; isolation: isolate; }
-    .hero-art::before {
-      content: ""; position: absolute; z-index: -1; inset: 36px -54px 20px 36px;
-      background: radial-gradient(circle at 48% 46%, rgba(104, 124, 255, .31), rgba(104, 124, 255, .08) 43%, transparent 72%);
-      transform: rotate(-6deg); border-radius: 44%;
+    .hero-art { position: relative; min-height: 470px; isolation: isolate; }
+    .window {
+      position: relative; overflow: hidden; background: var(--ink);
+      border: 1px solid rgba(12, 15, 20, .55); border-radius: 13px;
+      box-shadow: 0 34px 70px -34px rgba(12, 15, 20, .55), 0 2px 0 rgba(255,255,255,.06) inset;
     }
-    .hero-art::after {
-      content: ""; position: absolute; z-index: -1; width: 480px; height: 480px; top: 52px; right: 10px;
-      border: 1px solid rgba(104, 124, 255, .18); border-radius: 50%;
+    .window-bar {
+      display: flex; align-items: center; gap: 5px; height: 27px; padding: 0 11px;
+      background: #161b23; border-bottom: 1px solid rgba(0,0,0,.6);
     }
-    .screen-window {
-      position: absolute; overflow: hidden; border-radius: 22px; background: var(--ink);
-      box-shadow: var(--shadow); animation: settle .7s cubic-bezier(.2, .7, .2, 1) both;
-    }
-    .screen-window-main { top: 82px; left: 0; width: 91%; transform: rotate(-2.3deg); z-index: 3; }
-    .screen-window-back { top: 0; right: -8px; width: 55%; transform: rotate(4deg); z-index: 1; animation-delay: .08s; }
-    .screen-window-front { bottom: 0; left: 8%; width: 58%; transform: rotate(2.7deg); z-index: 4; animation-delay: .16s; }
-    .window-bar { height: 28px; display: flex; align-items: center; gap: 5px; padding: 0 13px; background: #121a2c; }
-    .window-bar i { width: 5px; height: 5px; border-radius: 50%; background: #6c7890; }
-    .window-bar i:first-child { background: #ff8a80; }
-    .window-bar i:nth-child(2) { background: #ffd36a; }
+    .window-bar i { width: 6px; height: 6px; border-radius: 50%; background: #3b4452; }
+    .window-bar i:nth-child(1) { background: #ff6159; }
+    .window-bar i:nth-child(2) { background: #ffbd2e; }
     .window-bar i:nth-child(3) { background: var(--mint); }
-    .window-bar span { margin-left: auto; color: #8994aa; font-size: 9px; font-weight: 600; letter-spacing: .06em; }
-    .screen-window img { width: 100%; height: auto; background: white; }
-    .screen-window-front img { background: var(--ink-soft); }
-    .hero-stamp {
-      position: absolute; z-index: 5; right: 2px; bottom: 38px;
-      width: 118px; height: 118px; display: grid; place-content: center; text-align: center;
-      border-radius: 50%; background: var(--mint); color: var(--ink); box-shadow: 0 16px 34px rgba(11, 16, 32, .14);
-      transform: rotate(8deg);
+    .window-bar span {
+      margin-left: auto; color: #8b97a8; font-family: var(--mono);
+      font-size: 8px; letter-spacing: .12em; text-transform: uppercase;
     }
-    .hero-stamp strong { display: block; font-family: var(--display); font-size: 34px; font-weight: 400; line-height: .9; }
-    .hero-stamp small { display: block; margin-top: 7px; font-size: 8px; font-weight: 700; letter-spacing: .11em; text-transform: uppercase; }
-    @keyframes settle { from { opacity: 0; transform: translateY(18px) rotate(0); } }
+    .window img { width: 100%; height: auto; }
+    .hero-main {
+      position: absolute; top: 8px; right: 0; width: 94%; z-index: 2;
+      transform: rotate(.6deg);
+      animation: rise .9s var(--ease) both;
+    }
+    .hero-sub {
+      position: absolute; left: -4%; bottom: 12px; width: 62%; z-index: 3;
+      transform: rotate(-2.4deg);
+      animation: rise .9s var(--ease) .1s both;
+    }
+    .readout {
+      position: absolute; z-index: 4; right: 2%; bottom: 36px;
+      display: flex; align-items: center; gap: 9px;
+      padding: 10px 13px; border-radius: 9px;
+      background: rgba(12, 15, 20, .92); color: #e8eaf0;
+      border: 1px solid rgba(255,255,255,.14);
+      box-shadow: 0 16px 34px -18px rgba(0,0,0,.6);
+      font-family: var(--mono); font-size: 9.5px; letter-spacing: .05em;
+      backdrop-filter: blur(6px);
+      animation: rise .9s var(--ease) .2s both;
+    }
+    .readout .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 0 3px rgba(185,245,208,.18); }
+    .readout b { color: #fff; font-weight: 500; }
+    .readout .sep { width: 1px; height: 10px; background: rgba(255,255,255,.2); }
+    @keyframes rise { from { opacity: 0; transform: translateY(20px) rotate(0); } }
 
-    .stats-band { background: var(--ink); color: white; }
+    /* ── Stat band ──────────────────────────────────────────── */
+    .band {
+      position: relative; z-index: 2;
+      background: var(--ink); color: #f3f2ec; border-top: 1px solid #000;
+    }
     .stats { display: grid; grid-template-columns: repeat(4, 1fr); }
-    .stat { min-height: 122px; display: flex; align-items: center; gap: 16px; padding: 24px 28px; }
-    .stat + .stat { box-shadow: -1px 0 rgba(255, 255, 255, .10); }
-    .stat strong { display: block; font-family: var(--display); font-size: 40px; font-weight: 400; line-height: 1; letter-spacing: -.04em; }
-    .stat span { max-width: 88px; color: #aab4c9; font-size: 11px; font-weight: 600; line-height: 1.35; letter-spacing: .08em; text-transform: uppercase; }
-
-    section { scroll-margin-top: 86px; }
-    .section { padding: 108px 0; }
-    .section-head { display: grid; grid-template-columns: 1fr .9fr; align-items: end; gap: 48px; margin-bottom: 46px; }
-    .kicker { margin-bottom: 14px; color: var(--accent-deep); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
-    h2 { margin-bottom: 16px; font-family: var(--display); font-size: clamp(44px, 5.2vw, 66px); font-weight: 400; line-height: .96; letter-spacing: -.045em; }
-    .section-head > p { max-width: 460px; margin: 0 0 7px; color: var(--muted); font-size: 17px; }
-
-    .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 18px; }
-    .feature {
-      position: relative; overflow: hidden; min-height: 260px; padding: 32px;
-      border-radius: 28px; background: var(--paper); box-shadow: 0 14px 45px rgba(11, 16, 32, .055);
+    .stat { padding: 27px 26px 25px; }
+    .stat + .stat { border-left: 1px solid rgba(255,255,255,.09); }
+    .stat strong {
+      display: block; font-family: var(--serif); font-size: 40px; font-weight: 400;
+      line-height: 1; letter-spacing: -.03em;
     }
-    .feature-wide { grid-column: span 7; grid-row: span 2; min-height: 538px; background: var(--ink); color: white; }
-    .feature-api { grid-column: span 5; }
-    .feature-voice { grid-column: span 5; }
-    .feature-small { grid-column: span 4; min-height: 236px; }
-    .icon-box { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-soft); color: var(--accent-deep); }
-    .icon-box svg { width: 18px; height: 18px; }
-    .feature h3 { margin: 24px 0 10px; font-size: 20px; font-weight: 650; line-height: 1.2; letter-spacing: -.025em; }
-    .feature p { margin-bottom: 0; color: var(--muted); font-size: 14px; line-height: 1.65; }
-    .feature-wide .kicker { color: #aebaff; }
-    .feature-wide h3 { max-width: 420px; margin-top: 13px; font-family: var(--display); font-size: 44px; font-weight: 400; line-height: .98; letter-spacing: -.035em; }
-    .feature-wide > p { max-width: 470px; color: #adb7ca; font-size: 15px; }
-    .feature-wide .icon-box { background: #1b2643; color: #aebaff; }
-    .local-flow { display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: center; gap: 12px; margin-top: 45px; padding: 25px 0 0; box-shadow: 0 -1px rgba(255,255,255,.10); }
-    .flow-label { color: #92a0ba; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
-    .flow-node { padding: 13px 15px; border-radius: 14px; background: #162039; color: #f3f5fb; font-size: 12px; font-weight: 650; text-align: center; }
-    .flow-node.accent { background: var(--accent); }
-    .flow-arrow { color: #6d7a93; font-size: 16px; }
-    .mini-code { margin-top: 27px; color: #afbbd1; font-family: ui-monospace, "Cascadia Code", monospace; font-size: 11px; line-height: 1.8; }
-    .mini-code b { color: var(--mint); font-weight: 600; }
-
-    .dark-section {
-      position: relative; overflow: hidden; background: var(--ink); color: white;
+    .stat strong small { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; color: #8e99a8; margin-left: 5px; vertical-align: 2px; }
+    .stat span {
+      display: block; margin-top: 9px; color: #939eae;
+      font-family: var(--mono); font-size: 9px; letter-spacing: .13em; text-transform: uppercase;
     }
-    .dark-section::before {
-      content: ""; position: absolute; width: 760px; height: 760px; right: -300px; top: -340px;
-      border-radius: 50%; background: radial-gradient(circle, rgba(104, 124, 255, .28), transparent 68%);
-      pointer-events: none;
-    }
-    .voice-section .section-head > p { color: #aeb8cc; }
-    .voice-grid { display: grid; grid-template-columns: .82fr 1.18fr; align-items: center; gap: 68px; }
-    .voice-copy .kicker { color: #aebaff; }
-    .voice-copy > p { max-width: 410px; color: #aeb8cc; }
-    .voice-facts { margin: 34px 0 0; padding: 0; list-style: none; }
-    .voice-facts li { display: grid; grid-template-columns: 88px 1fr; gap: 14px; padding: 16px 0; box-shadow: 0 -1px rgba(255,255,255,.10); }
-    .voice-facts b { color: #dce3ff; font-size: 10px; letter-spacing: .09em; text-transform: uppercase; }
-    .voice-facts span { color: #aeb8cc; font-size: 13px; }
-    .voice-visual { position: relative; }
-    .voice-visual::before {
-      content: ""; position: absolute; inset: -28px -20px; border-radius: 42px;
-      background: linear-gradient(135deg, rgba(104,124,255,.35), rgba(185,248,208,.08));
-      filter: blur(24px); opacity: .8;
-    }
-    .voice-window { position: relative; overflow: hidden; border-radius: 30px; background: #172138; box-shadow: 0 34px 80px rgba(0,0,0,.35); }
-    .voice-window img { width: 100%; }
-    .voice-overlay {
-      position: absolute; left: 22px; right: 22px; bottom: 21px; display: flex; justify-content: space-between; align-items: end; gap: 20px;
-      padding: 16px 18px; border-radius: 20px; background: #0b1020;
-    }
-    .wave { display: flex; align-items: center; gap: 3px; height: 24px; }
-    .wave i { width: 3px; border-radius: 99px; background: var(--accent); animation: wave 1.3s ease-in-out infinite; }
-    .wave i:nth-child(2), .wave i:nth-child(6) { animation-delay: -.25s; }
-    .wave i:nth-child(3), .wave i:nth-child(5) { animation-delay: -.5s; }
-    .wave i:nth-child(4) { animation-delay: -.75s; }
-    .wave i:nth-child(1), .wave i:nth-child(7) { height: 7px; }
-    .wave i:nth-child(2), .wave i:nth-child(6) { height: 14px; }
-    .wave i:nth-child(3), .wave i:nth-child(5) { height: 22px; }
-    .wave i:nth-child(4) { height: 12px; }
-    @keyframes wave { 0%, 100% { transform: scaleY(.6); opacity: .65; } 50% { transform: scaleY(1); opacity: 1; } }
-    .voice-overlay small { display: block; color: #9ba6ba; font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-    .voice-overlay strong { display: block; margin-top: 4px; color: white; font-size: 12px; font-weight: 600; }
-    .native-badge { flex: 0 0 auto; padding: 7px 10px; border-radius: 999px; background: var(--mint); color: var(--ink); font-size: 9px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; }
 
-    .models-section { background: #eef0f5; }
-    .models-layout { display: grid; grid-template-columns: .72fr 1.28fr; gap: 62px; align-items: center; }
-    .model-card { position: relative; overflow: hidden; border-radius: 30px; background: var(--paper); box-shadow: 0 20px 60px rgba(11,16,32,.09); transform: rotate(-1.5deg); }
-    .model-card img { width: 100%; }
-    .model-card-label { position: absolute; left: 22px; bottom: 22px; padding: 10px 13px; border-radius: 12px; background: var(--ink); color: white; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-    .model-copy .kicker { color: var(--accent-deep); }
-    .model-copy > p { max-width: 520px; color: var(--muted); }
-    .model-list { margin-top: 32px; }
-    .model-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 20px; padding: 20px 0; box-shadow: 0 -1px #dce1ea; transition: padding .18s ease; }
-    .model-row:last-child { box-shadow: 0 -1px #dce1ea, 0 1px #dce1ea; }
-    .model-row:hover { padding-inline: 8px; }
-    .model-row strong { display: block; font-size: 17px; font-weight: 650; letter-spacing: -.02em; }
-    .model-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
-    .model-tag { padding: 6px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-deep); font-size: 9px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
-    .model-tag.dark { background: var(--ink); color: white; }
-    .models-note { display: flex; align-items: center; gap: 10px; margin-top: 24px; color: #5d687c; font-size: 12px; }
-    .models-note svg { flex: 0 0 auto; width: 16px; height: 16px; color: var(--accent-deep); }
+    /* ── Section scaffolding ────────────────────────────────── */
+    section { scroll-margin-top: 84px; }
+    .section { padding: 100px 0; }
+    .sec-head {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .52fr);
+      gap: 42px; align-items: end;
+      padding-bottom: 26px; border-bottom: 1px solid var(--line); margin-bottom: 44px;
+    }
+    .kicker {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+      color: var(--muted); font-family: var(--mono); font-size: 10px;
+      letter-spacing: .16em; text-transform: uppercase;
+    }
+    .kicker b { color: var(--signal-ink); font-weight: 600; }
+    .kicker::after { content: ""; flex: 1; height: 1px; background: var(--line-2); }
+    h2 {
+      font-family: var(--serif); font-size: clamp(39px, 4.6vw, 60px); font-weight: 400;
+      line-height: .95; letter-spacing: -.032em; text-wrap: balance;
+    }
+    h2 em { font-style: italic; color: var(--signal-ink); }
+    .sec-head > p { color: var(--muted); font-size: 14.5px; line-height: 1.68; max-width: 400px; }
 
-    .platform-section { padding-top: 108px; }
-    .platform-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-    .platform-card { position: relative; min-height: 508px; overflow: hidden; padding: 38px; border-radius: 32px; }
-    .platform-android { background: var(--paper); box-shadow: 0 18px 54px rgba(11,16,32,.07); }
-    .platform-desktop { background: var(--ink); color: white; }
-    .platform-label { display: flex; align-items: center; gap: 10px; color: var(--accent-deep); font-size: 10px; font-weight: 750; letter-spacing: .13em; text-transform: uppercase; }
-    .platform-desktop .platform-label { color: #aebaff; }
-    .platform-label svg { width: 18px; height: 18px; }
-    .platform-card h3 { max-width: 420px; margin: 22px 0 13px; font-family: var(--display); font-size: 42px; font-weight: 400; line-height: 1; letter-spacing: -.035em; }
-    .platform-card > p { max-width: 430px; color: var(--muted); font-size: 14px; }
-    .platform-desktop > p { color: #aeb8cc; }
-    .platform-image { position: absolute; left: 38px; right: 38px; bottom: -40px; border-radius: 18px 18px 0 0; overflow: hidden; box-shadow: 0 22px 50px rgba(11,16,32,.16); }
-    .platform-image img { width: 100%; }
-    .backend-list { position: absolute; left: 38px; right: 38px; bottom: 36px; display: grid; gap: 8px; }
-    .backend { display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 15px; padding: 12px 14px; border-radius: 14px; background: #172138; }
-    .backend b { font-size: 11px; }
-    .backend span { color: #9da8bc; font-size: 11px; }
-    .backend i { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+    /* ── Bento ──────────────────────────────────────────────── */
+    .bento { display: grid; grid-template-columns: repeat(12, 1fr); gap: 14px; }
+    .card {
+      position: relative; display: flex; flex-direction: column;
+      padding: 26px 26px 24px; border: 1px solid var(--line); border-radius: 15px;
+      background: var(--card); overflow: hidden;
+      transition: border-color .28s, transform .28s var(--ease), box-shadow .28s;
+    }
+    .card:hover { border-color: rgba(12,15,20,.3); transform: translateY(-2px); box-shadow: 0 22px 40px -34px rgba(12,15,20,.5); }
+    .card .idx {
+      position: absolute; top: 24px; right: 24px; color: var(--faint);
+      font-family: var(--mono); font-size: 9px; letter-spacing: .1em;
+    }
+    .card-icon {
+      width: 34px; height: 34px; display: grid; place-items: center;
+      border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.6);
+      color: var(--signal-ink); margin-bottom: 20px;
+    }
+    .card-icon svg { width: 16px; height: 16px; }
+    .card h3 { font-size: 17px; font-weight: 600; letter-spacing: -.022em; line-height: 1.25; margin-bottom: 9px; }
+    .card p { color: var(--muted); font-size: 13px; line-height: 1.66; }
+    .card-dark {
+      background: var(--ink); border-color: var(--ink); color: #f2f1ea;
+      grid-column: span 7; grid-row: span 2; min-height: 452px;
+      padding: 30px 30px 28px; justify-content: flex-start;
+    }
+    .card-dark .card-icon { border-color: rgba(255,255,255,.16); background: rgba(255,255,255,.04); color: #b6c1ff; }
+    .card-dark h3 { font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: .98; letter-spacing: -.03em; margin: 6px 0 14px; max-width: 400px; }
+    .card-dark p { color: #a6afbd; font-size: 13.5px; max-width: 410px; }
+    .card-dark .idx { color: #6b7687; }
+    .card-half { grid-column: span 5; min-height: 214px; }
+    .card-third { grid-column: span 4; }
+    .flow {
+      display: grid; grid-template-columns: auto 1fr auto 1fr auto; align-items: center;
+      gap: 9px; margin-top: auto; padding-top: 34px;
+    }
+    .flow-label {
+      display: block; grid-column: 1 / -1; margin-bottom: 10px; color: #7d8899;
+      font-family: var(--mono); font-size: 8.5px; letter-spacing: .14em; text-transform: uppercase;
+    }
+    .flow-node {
+      padding: 10px 12px; border: 1px solid rgba(255,255,255,.13); border-radius: 8px;
+      background: rgba(255,255,255,.03); color: #e6e8ee; text-align: center;
+      font-family: var(--mono); font-size: 10px; letter-spacing: .04em; white-space: nowrap;
+    }
+    .flow-node.on { background: var(--signal); border-color: var(--signal); color: #fff; }
+    .flow-arrow { color: #5d6878; font-family: var(--mono); font-size: 12px; }
+    .runtime-code {
+      margin-top: 22px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.1);
+      color: #8f9aab; font-family: var(--mono); font-size: 10px; line-height: 1.9;
+      display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
+    }
+    .runtime-code b { color: #d9dded; font-weight: 500; }
+    .runtime-code .ok { color: var(--mint); }
+    .mini-code {
+      margin-top: auto; padding-top: 18px; color: var(--muted);
+      font-family: var(--mono); font-size: 10px; line-height: 1.85;
+    }
+    .mini-code b { color: var(--signal-ink); font-weight: 600; }
+    .tagline-mono { color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; }
 
-    .start-section { background: var(--paper); }
-    .start-grid { display: grid; grid-template-columns: .8fr 1.2fr; gap: 82px; align-items: center; }
-    .start-copy > p { max-width: 380px; color: var(--muted); }
-    .text-link { display: inline-flex; align-items: center; gap: 8px; margin-top: 20px; color: var(--accent-deep); font-size: 13px; font-weight: 700; }
-    .text-link svg { width: 15px; height: 15px; transition: transform .18s ease; }
-    .text-link:hover svg { transform: translateX(3px); }
-    .steps { list-style: none; margin: 0; padding: 0; }
-    .step { display: grid; grid-template-columns: 42px 1fr; gap: 18px; padding: 22px 0; box-shadow: 0 -1px var(--line); }
-    .step:last-child { box-shadow: 0 -1px var(--line), 0 1px var(--line); }
-    .step-number { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-deep); font-size: 12px; font-weight: 800; }
-    .step strong { display: block; margin-bottom: 3px; font-size: 15px; }
-    .step p { margin: 0; color: var(--muted); font-size: 13px; }
-    .code-shell { margin-top: 34px; overflow: hidden; border-radius: 21px; background: var(--ink); box-shadow: 0 18px 45px rgba(11,16,32,.14); }
-    .code-bar { display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px; background: #151f34; }
-    .code-bar i { width: 6px; height: 6px; border-radius: 50%; background: #5b667a; }
-    .code-bar i:first-child { background: #ff8a80; }
-    .code-bar i:nth-child(2) { background: #ffd36a; }
+    /* ── Platforms ──────────────────────────────────────────── */
+    .platform-section { background: var(--paper-2); border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+    .tabs-wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 34px; }
+    .tabs {
+      display: inline-flex; gap: 4px; padding: 4px; border: 1px solid var(--line);
+      border-radius: 11px; background: rgba(255,255,255,.5);
+    }
+    .tab {
+      display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 16px;
+      border: 0; border-radius: 7px; background: none; cursor: pointer;
+      color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: -.01em;
+      transition: background .22s, color .22s;
+    }
+    .tab svg { width: 14px; height: 14px; }
+    .tab:hover { color: var(--text); }
+    .tab[aria-selected="true"] { background: var(--ink); color: #f7f6f1; }
+    .tabs-note { color: var(--faint); font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; }
+    .panel { display: grid; grid-template-columns: minmax(0, 1.06fr) minmax(0, .94fr); gap: 42px; align-items: start; }
+    .panel[hidden] { display: none; }
+    .panel-media { position: sticky; top: 92px; }
+    .panel-media .window { border-radius: 14px; }
+    .panel-media figcaption {
+      display: flex; justify-content: space-between; gap: 16px; margin-top: 12px;
+      color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .panel-body h3 { font-family: var(--serif); font-size: 34px; font-weight: 400; line-height: 1.02; letter-spacing: -.03em; margin-bottom: 12px; }
+    .panel-body > p { color: var(--muted); font-size: 14px; line-height: 1.68; max-width: 470px; margin-bottom: 22px; }
+    .spec { border-top: 1px solid var(--line); }
+    .spec div { display: grid; grid-template-columns: 138px minmax(0, 1fr); gap: 16px; padding: 11px 0; border-bottom: 1px solid var(--line-2); }
+    .spec dt { color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: .11em; text-transform: uppercase; padding-top: 3px; }
+    .spec dd { margin: 0; color: var(--text); font-size: 12.5px; line-height: 1.55; }
+    .spec dd span { color: var(--muted); }
+    .panel-foot { margin-top: 18px; color: var(--faint); font-size: 11.5px; line-height: 1.6; }
+    .panel-foot b { color: var(--muted); font-weight: 600; }
+
+    /* ── Models ─────────────────────────────────────────────── */
+    .models-grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 46px; align-items: start; }
+    .models-grid .window { border-radius: 14px; position: sticky; top: 92px; }
+    .model-group + .model-group { margin-top: 34px; }
+    .model-group-head {
+      display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
+      padding-bottom: 12px; border-bottom: 1px solid var(--line);
+    }
+    .model-group-head h3 { font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+    .model-group-head h3 span { color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; margin-left: 8px; }
+    .count { font-family: var(--serif); font-size: 34px; line-height: 1; letter-spacing: -.03em; }
+    .model-row {
+      display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
+      padding: 13px 0; border-bottom: 1px solid var(--line-2);
+      transition: padding .22s var(--ease), background .22s;
+    }
+    .model-row:hover { padding-left: 6px; padding-right: 6px; background: rgba(255,255,255,.45); }
+    .model-row strong { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: -.012em; }
+    .model-row small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; line-height: 1.5; }
+    .tag {
+      display: inline-block; padding: 4px 7px; border: 1px solid var(--line); border-radius: 5px;
+      color: var(--muted); font-family: var(--mono); font-size: 8px; letter-spacing: .07em;
+      text-transform: uppercase; white-space: nowrap;
+    }
+    .tag.signal { border-color: rgba(39,67,232,.35); color: var(--signal-ink); background: rgba(39,67,232,.05); }
+    .tag.ink { background: var(--ink); border-color: var(--ink); color: #f2f1ea; }
+    .models-note { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.65; }
+    .models-note a { color: var(--signal-ink); font-weight: 600; }
+
+    /* ── Voice ──────────────────────────────────────────────── */
+    .voice-section { background: var(--ink); color: #f1f0e9; border-top: 1px solid #000; }
+    .voice-section h2 { color: #f7f6ef; }
+    .voice-section h2 em { color: #9aabff; }
+    .voice-section .kicker { color: #8b97a6; }
+    .voice-section .kicker b { color: #9aabff; }
+    .voice-section .kicker::after { background: rgba(255,255,255,.08); }
+    .voice-grid { display: grid; grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); gap: 54px; align-items: center; }
+    .voice-copy p { color: #a6afbd; font-size: 14px; line-height: 1.68; max-width: 400px; }
+    .voice-facts { margin-top: 26px; border-top: 1px solid rgba(255,255,255,.11); }
+    .voice-facts div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .voice-facts dt { color: #78849a; font-family: var(--mono); font-size: 8.5px; letter-spacing: .11em; text-transform: uppercase; padding-top: 3px; }
+    .voice-facts dd { margin: 0; color: #c3cad7; font-size: 12.5px; line-height: 1.55; }
+    .voice-facts dd b { color: #fff; font-weight: 500; }
+    .voice-note { margin-top: 18px; color: #737f92; font-size: 11.5px; line-height: 1.6; }
+    .voice-media .window { border-color: rgba(255,255,255,.14); box-shadow: 0 40px 80px -36px rgba(0,0,0,.9); }
+    .voice-media figcaption {
+      display: flex; justify-content: space-between; margin-top: 12px; color: #78849a;
+      font-family: var(--mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase;
+    }
+    .wave { display: flex; align-items: center; gap: 3px; height: 22px; }
+    .wave i { width: 2.5px; border-radius: 99px; background: #9aabff; opacity: .8; }
+    .wave i:nth-child(3n) { background: var(--mint); }
+
+    /* ── Privacy ────────────────────────────────────────────── */
+    .boundary-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .65fr); gap: 50px; align-items: start; }
+    .rows { border-top: 1px solid var(--line); }
+    .row { display: grid; grid-template-columns: 156px minmax(0, 1fr); gap: 20px; padding: 14px 0; border-bottom: 1px solid var(--line-2); }
+    .row dt { color: var(--faint); font-family: var(--mono); font-size: 8.5px; letter-spacing: .11em; text-transform: uppercase; padding-top: 3px; }
+    .row dd { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--text); }
+    .row dd span { color: var(--muted); }
+    .zero-card {
+      position: sticky; top: 92px; padding: 28px; border-radius: 15px;
+      background: var(--ink); color: #f2f1ea; border: 1px solid var(--ink);
+    }
+    .zero-card .tagline-mono { color: #7d8899; }
+    .zero-card strong { display: block; margin: 12px 0 6px; font-family: var(--serif); font-size: 76px; font-weight: 400; line-height: .85; letter-spacing: -.04em; }
+    .zero-card p { color: #a6afbd; font-size: 12.5px; line-height: 1.65; }
+    .zero-card ul { margin: 20px 0 0; padding: 0; list-style: none; border-top: 1px solid rgba(255,255,255,.11); }
+    .zero-card li { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,.07); color: #c3cad7; font-family: var(--mono); font-size: 9.5px; letter-spacing: .04em; }
+    .zero-card li::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--mint); }
+    .zero-card li:last-child { border-bottom: 0; }
+
+    /* ── Start ──────────────────────────────────────────────── */
+    .start-section { background: var(--paper-2); border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+    .start-grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 54px; align-items: start; }
+    .start-copy > p { color: var(--muted); font-size: 14px; line-height: 1.68; max-width: 380px; margin-bottom: 22px; }
+    .steps { list-style: none; padding: 0; border-top: 1px solid var(--line); }
+    .step { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 16px; padding: 17px 0; border-bottom: 1px solid var(--line-2); }
+    .step-n { font-family: var(--serif); font-size: 25px; line-height: 1; color: var(--signal-ink); padding-top: 3px; }
+    .step strong { display: block; font-size: 13.5px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 2px; }
+    .step p { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .code {
+      border-radius: 13px; overflow: hidden; background: var(--ink); border: 1px solid var(--ink);
+      box-shadow: 0 30px 60px -40px rgba(12,15,20,.7);
+    }
+    .code-bar { display: flex; align-items: center; gap: 5px; height: 36px; padding: 0 14px; background: #161b23; border-bottom: 1px solid #000; }
+    .code-bar i { width: 6px; height: 6px; border-radius: 50%; background: #3b4452; }
+    .code-bar i:nth-child(1) { background: #ff6159; }
+    .code-bar i:nth-child(2) { background: #ffbd2e; }
     .code-bar i:nth-child(3) { background: var(--mint); }
-    .code-bar span { margin-left: auto; color: #78849a; font-size: 9px; font-weight: 650; letter-spacing: .08em; }
-    pre { margin: 0; padding: 23px 24px 26px; overflow-x: auto; color: #d5dceb; font: 12px/1.85 ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace; }
-    pre .prompt { color: var(--mint); }
-    pre .command { color: #ffffff; }
-    pre .comment { color: #76829a; }
-
-    footer { padding: 42px 0 34px; background: var(--ink); color: white; }
-    .footer { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 30px; }
-    .footer-brand { display: flex; align-items: center; gap: 12px; }
-    .footer-brand img { width: 38px; height: 38px; border-radius: 11px; }
-    .footer-brand strong { display: block; font-size: 15px; }
-    .footer-brand span { display: block; margin-top: 2px; color: #8f9bb0; font-size: 10px; letter-spacing: .07em; text-transform: uppercase; }
-    .footer-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 22px; color: #a7b1c4; font-size: 12px; }
-    .footer-links a:hover { color: white; }
-    .footer-copy { grid-column: 1 / -1; margin-top: 27px; padding-top: 22px; color: #748097; font-size: 11px; box-shadow: 0 -1px rgba(255,255,255,.10); }
-
-    @media (max-width: 1080px) {
-      .hero-grid { grid-template-columns: 1fr; gap: 24px; }
-      .hero-copy { max-width: 720px; }
-      .hero-art { width: min(720px, 100%); margin-inline: auto; }
-      .section-head { grid-template-columns: 1fr; gap: 8px; }
-      .section-head > p { max-width: 660px; }
-      .voice-grid, .models-layout, .start-grid { grid-template-columns: 1fr; gap: 50px; }
-      .voice-copy, .model-copy, .start-copy { max-width: 680px; }
-      .voice-copy > p, .model-copy > p, .start-copy > p { max-width: 620px; }
-      .models-layout .model-card { width: min(680px, 100%); order: 2; }
-      .models-layout .model-copy { order: 1; }
-      .feature-wide { grid-column: span 12; grid-row: auto; min-height: 440px; }
-      .feature-api, .feature-voice { grid-column: span 6; }
-      .feature-small { grid-column: span 4; }
+    .code-bar span { margin-left: auto; color: #8b97a8; font-family: var(--mono); font-size: 8px; letter-spacing: .12em; text-transform: uppercase; }
+    .code pre {
+      margin: 0; padding: 20px 22px 22px; overflow-x: auto;
+      color: #dfe3ec; font-family: var(--mono); font-size: 11.5px; line-height: 1.95;
     }
-    @media (max-width: 780px) {
-      .shell { width: min(100% - 32px, 680px); }
-      .nav { min-height: 68px; grid-template-columns: 1fr auto; }
+    .code .p { color: var(--mint); user-select: none; }
+    .code .c { color: #727e91; }
+    .code .f { color: #9aabff; }
+    .code-foot {
+      display: flex; flex-wrap: wrap; gap: 10px 22px; padding: 13px 22px;
+      border-top: 1px solid rgba(255,255,255,.09); color: #7d8899;
+      font-family: var(--mono); font-size: 9px; letter-spacing: .06em;
+    }
+    .code-foot b { color: #cdd4e0; font-weight: 500; }
+
+    /* ── FAQ ────────────────────────────────────────────────── */
+    .faq { border-top: 1px solid var(--line); }
+    .faq details { border-bottom: 1px solid var(--line-2); }
+    .faq summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 20px;
+      padding: 17px 0; cursor: pointer; list-group: none; list-style: none;
+      font-size: 14.5px; font-weight: 600; letter-spacing: -.015em;
+    }
+    .faq summary::-webkit-details-marker { display: none; }
+    .faq summary::after {
+      content: "+"; flex: 0 0 auto; color: var(--faint); font-family: var(--mono);
+      font-size: 13px; font-weight: 400; transition: transform .25s var(--ease);
+    }
+    .faq details[open] summary::after { content: "−"; color: var(--signal-ink); }
+    .faq p { max-width: 760px; padding: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .faq p b { color: var(--text); font-weight: 600; }
+
+    /* ── Footer ─────────────────────────────────────────────── */
+    footer { background: var(--ink); color: #f1f0e9; padding: 52px 0 30px; }
+    .foot-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; flex-wrap: wrap; }
+    .foot-brand { display: flex; align-items: center; gap: 12px; }
+    .foot-brand img { width: 34px; height: 34px; border-radius: 9px; box-shadow: 0 0 0 1px rgba(255,255,255,.14); }
+    .foot-brand strong { display: block; font-size: 15px; letter-spacing: -.02em; }
+    .foot-brand span { display: block; margin-top: 2px; color: #7f8b9c; font-family: var(--mono); font-size: 8.5px; letter-spacing: .11em; text-transform: uppercase; }
+    .foot-links { display: flex; flex-wrap: wrap; gap: 12px 26px; color: #a3adbb; font-size: 12px; }
+    .foot-links a:hover { color: #fff; }
+    .foot-bottom {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+      margin-top: 40px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,.09);
+      color: #6f7b8d; font-size: 10.5px; line-height: 1.7;
+    }
+    .foot-bottom .formerly { color: #939eae; font-family: var(--mono); font-size: 9px; letter-spacing: .06em; }
+
+    /* ── Reveal ─────────────────────────────────────────────── */
+    .js .reveal { opacity: 0; transform: translateY(16px); transition: opacity .75s var(--ease), transform .75s var(--ease); }
+    .js .reveal.in { opacity: 1; transform: none; }
+
+    /* ── Responsive ─────────────────────────────────────────── */
+    @media (max-width: 1120px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 46px; }
+      .hero-copy { max-width: 760px; }
+      .hero-art { width: min(760px, 100%); min-height: 440px; }
+      .hero-sub { left: 0; }
+      .card-dark { grid-column: span 12; grid-row: auto; min-height: 400px; }
+      .card-half { grid-column: span 6; }
+      .card-third { grid-column: span 6; }
+      .panel { grid-template-columns: 1fr; gap: 34px; }
+      .panel-media { position: static; max-width: 760px; }
+      .models-grid { grid-template-columns: 1fr; gap: 34px; }
+      .models-grid .window { position: static; max-width: 720px; }
+      .boundary-grid { grid-template-columns: 1fr; gap: 30px; }
+      .zero-card { position: static; max-width: 460px; }
+      .start-grid { grid-template-columns: 1fr; gap: 36px; }
+    }
+    @media (max-width: 880px) {
+      .shell { width: min(100% - 40px, 720px); }
       .nav-links { display: none; }
-      .button-nav span { display: none; }
-      .button-nav { min-width: 42px; width: 42px; padding: 0; }
-      .hero { padding-top: 40px; }
-      .hero-grid { gap: 30px; }
-      h1 { font-size: clamp(58px, 16vw, 80px); }
-      .hero-copy > p { font-size: 16px; }
-      .hero-art { min-height: 440px; }
-      .screen-window-main { top: 56px; width: 96%; }
-      .screen-window-back { width: 58%; right: -4%; }
-      .screen-window-front { width: 60%; left: 0; }
-      .hero-stamp { width: 92px; height: 92px; right: 0; bottom: 18px; }
-      .hero-stamp strong { font-size: 28px; }
+      .nav-note { display: none; }
+      .section { padding: 74px 0; }
+      .sec-head { grid-template-columns: 1fr; gap: 14px; align-items: start; }
+      .sec-head > p { max-width: 600px; }
       .stats { grid-template-columns: 1fr 1fr; }
-      .stat { min-height: 104px; padding: 20px; }
-      .stat:nth-child(3) { box-shadow: 0 -1px rgba(255,255,255,.10); }
-      .stat:nth-child(4) { box-shadow: -1px 0 rgba(255,255,255,.10), 0 -1px rgba(255,255,255,.10); }
-      .section { padding: 78px 0; }
-      .feature-wide { min-height: 480px; }
-      .feature-api, .feature-voice, .feature-small { grid-column: span 12; min-height: auto; }
-      .local-flow { grid-template-columns: 1fr; align-items: stretch; text-align: center; }
-      .flow-arrow { transform: rotate(90deg); }
-      .platform-grid { grid-template-columns: 1fr; }
-      .platform-card { min-height: 510px; }
-      .footer { grid-template-columns: 1fr; }
-      .footer-links { justify-content: flex-start; }
+      .stat:nth-child(3) { border-left: 0; border-top: 1px solid rgba(255,255,255,.09); }
+      .stat:nth-child(4) { border-top: 1px solid rgba(255,255,255,.09); }
+      .voice-grid { grid-template-columns: 1fr; gap: 34px; }
+      .hero { padding-top: 52px; }
+      .hero-art { min-height: 400px; }
     }
-    @media (max-width: 480px) {
-      h2 { font-size: 46px; }
-      .hero-actions .button { width: 100%; }
-      .hero-note { gap: 10px 16px; }
-      .hero-art { min-height: 360px; }
-      .hero-stamp { display: none; }
-      .stat { gap: 9px; padding: 17px 13px; }
-      .stat strong { font-size: 32px; }
-      .stat span { font-size: 9px; }
-      .feature, .platform-card { padding: 26px; border-radius: 24px; }
-      .feature-wide { min-height: 450px; }
-      .feature-wide h3 { font-size: 39px; }
-      .voice-window, .model-card { border-radius: 22px; }
-      .voice-overlay { left: 12px; right: 12px; bottom: 12px; padding: 12px; }
-      .model-row small { max-width: 220px; }
-      .platform-image { left: 22px; right: 22px; bottom: -30px; }
-      .backend-list { left: 22px; right: 22px; bottom: 25px; }
-      .backend { grid-template-columns: 75px 1fr auto; padding: 10px; }
-      .footer-links { gap: 14px 18px; }
+    @media (max-width: 640px) {
+      .shell { width: calc(100% - 36px); }
+      h1 { font-size: clamp(52px, 15vw, 74px); }
+      h2 { font-size: clamp(36px, 11vw, 48px); }
+      .hero-lede { font-size: 15.5px; }
+      .hero-meta { font-size: 9px; }
+      .hero-art { min-height: 320px; }
+      .hero-main { width: 100%; }
+      .hero-sub { width: 60%; bottom: 0; }
+      .readout { display: none; }
+      .window-bar { height: 23px; }
+      .stat { padding: 21px 18px; }
+      .stat strong { font-size: 34px; }
+      .card { padding: 22px; }
+      .card-dark { padding: 24px; min-height: 380px; }
+      .card-dark h3 { font-size: 33px; }
+      .card-half, .card-third { grid-column: span 12; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); justify-self: center; }
+      .runtime-code { grid-template-columns: 1fr; }
+      .runtime-code span:last-child { display: none; }
+      .spec div, .row { grid-template-columns: 1fr; gap: 4px; }
+      .panel-body h3 { font-size: 29px; }
+      .tabs-wrap { margin-bottom: 26px; }
+      .tab { padding: 0 12px; font-size: 12px; }
+      .zero-card strong { font-size: 62px; }
+      .foot-bottom { font-size: 10px; }
     }
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
-      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .01ms !important; }
+      .js .reveal { opacity: 1; transform: none; }
     }
   </style>
   <link rel="icon" href="assets/offcon-mark.svg" type="image/svg+xml">
   <link rel="manifest" href="site.webmanifest">
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {
-        "@type": "Question",
-        "name": "Does OffconAI work offline?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes. After a model is downloaded, inference, chat history, document RAG (using lightweight on-device FNV-1a hash embeddings) and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used for explicit model downloads, MCP connections, opt-in update checks, or the optional LAN API." }
-      },
-      {
-        "@type": "Question",
-        "name": "Can I run my own GGUF models?",
-        "acceptedAnswer": { "@type": "Answer", "text": "Yes. OffconAI runs GGUF models through llama.cpp and LiteRT-LM bundles, including vision projectors and native Omni audio where supported." }
-      },
-      {
-        "@type": "Question",
-        "name": "Is OffconAI a private alternative to cloud AI?",
-        "acceptedAnswer": { "@type": "Answer", "text": "It is a local-first alternative for offline work: no account, no telemetry, and no prompts sent to a hosted model. Answer quality depends on the model and the device." }
-      },
-      {
-        "@type": "Question",
-        "name": "Does OffconAI collect telemetry?",
-        "acceptedAnswer": { "@type": "Answer", "text": "No analytics or telemetry are built in. Conversations and credentials are stored locally, and the chat database is encrypted with Android Keystore AES-256-GCM." }
-      }
-    ]
-  }
-  </script>
+  <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
-  <a class="skip-link" href="#main">Skip to content</a>
+  <a class="skip" href="#main">Skip to content</a>
 
   <header class="nav-wrap">
-    <nav class="nav shell" aria-label="Primary navigation">
+    <nav class="nav shell" aria-label="Primary">
       <a class="brand" href="#top" aria-label="OffconAI home">
-        <img src="assets/offcon-mark.svg" alt="">
+        <img src="assets/offcon-mark.svg" alt="" width="30" height="30">
         <span>
           <span class="brand-name">OffconAI</span>
-          <span class="brand-by">local intelligence</span>
+          <span class="brand-sub">formerly Localllmandroid</span>
         </span>
       </a>
       <div class="nav-links">
         <a href="#system">System</a>
-        <a href="#voice">Voice</a>
+        <a href="#platforms">Platforms</a>
         <a href="#models">Models</a>
-        <a href="ARCHITECTURE.md">Docs</a>
+        <a href="#voice">Voice</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
       </div>
-      <a class="button button-nav nav-action" href="https://github.com/zmxnpquryet-gif/OffconAI" aria-label="View OffconAI on GitHub">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7C5.7.7.6 5.8.6 12.1c0 5.1 3.3 9.4 7.8 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2.9-.3 1.9-.4 2.9-.4s2 .1 2.9.4C18 3.4 19 3.7 19 3.7c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6a11.4 11.4 0 0 0 7.8-10.9C23.4 5.8 18.3.7 12 .7Z"/></svg>
-        <span>Source</span>
-      </a>
+      <div class="nav-right">
+        <span class="nav-note">v<b>2.3.2</b> · Apache-2.0</span>
+        <a class="btn btn-primary btn-sm" href="https://github.com/zmxnpquryet-gif/OffconAI" aria-label="OffconAI on GitHub">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .7C5.7.7.6 5.8.6 12.1c0 5.1 3.3 9.4 7.8 10.9.6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.8-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2.9-.3 1.9-.4 2.9-.4s2 .1 2.9.4C18 3.4 19 3.7 19 3.7c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6a11.4 11.4 0 0 0 7.8-10.9C23.4 5.8 18.3.7 12 .7Z"/></svg>
+          <span>Source</span>
+        </a>
+      </div>
     </nav>
   </header>
 
@@ -536,314 +737,514 @@
     <section class="hero" id="top">
       <div class="hero-grid shell">
         <div class="hero-copy">
-          <div class="eyebrow">Local-first AI · Android + Desktop</div>
-          <h1>OffconAI — AI that stays <em>with you.</em></h1>
-          <p>OffconAI is an offline, local-first LLM app for Android and desktop. Run GGUF models with llama.cpp or LiteRT-LM — plus vision, native voice, on-device document RAG and local tools — on hardware you already own. No account. No telemetry. No cloud round trips.</p>
+          <div class="eyebrow">Local-first AI · Android · Windows · Linux</div>
+          <h1>AI that stays <em>with you.</em></h1>
+          <p class="hero-lede">
+            OffconAI — formerly <b>Localllmandroid</b> — runs language, vision and voice models on the phone
+            and computer you already own. <b>llama.cpp</b> and <b>LiteRT-LM</b> on Android; four native engines
+            on desktop: llama.cpp, Strata, PolyStrata and vLLM. No account. No telemetry. No cloud round trips.
+          </p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest">
+            <a class="btn btn-primary" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest">
               Download OffconAI
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
             </a>
-            <a class="button button-quiet" href="https://github.com/zmxnpquryet-gif/OffconAI">
-              Explore the source
-            </a>
+            <a class="btn btn-ghost" href="ARCHITECTURE.md">Read the architecture</a>
           </div>
-          <div class="hero-note" aria-label="Product principles">
-            <span>No account</span>
-            <span>No telemetry</span>
-            <span>Offline inference</span>
+          <div class="hero-meta" aria-label="Release facts">
+            <span>Android <b>7.0+</b></span>
+            <span>Windows <b>·</b> Linux</span>
+            <span><b>16</b> desktop catalog models</span>
+            <span><b>0</b> telemetry events</span>
           </div>
-          <p class="hero-share">If OffconAI saves you a subscription, <a href="https://github.com/zmxnpquryet-gif/OffconAI">star it on GitHub</a> — stars help more people find a private alternative to cloud AI.</p>
         </div>
 
-        <div class="hero-art" aria-label="OffconAI previews">
-          <div class="screen-window screen-window-back">
-            <div class="window-bar"><i></i><i></i><i></i><span>MODEL LIBRARY</span></div>
-            <img src="screenshots/ui-models.png" alt="OffconAI model manager">
+        <div class="hero-art" aria-label="OffconAI running on desktop and Android">
+          <figure class="window hero-main">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · local session</span></div>
+            <img src="screenshots/desktop-chat.png" alt="OffconAI desktop workspace rendering a local model answer with code, a table and token speed" width="1360" height="840" fetchpriority="high">
+          </figure>
+          <figure class="window hero-sub">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Android · local runtime</span></div>
+            <img src="screenshots/ui-models.png" alt="OffconAI Android model manager showing on-device models and download controls" width="1280" height="711" loading="lazy">
+          </figure>
+          <div class="readout" aria-hidden="true">
+            <span class="dot"></span>
+            Qwen 3.5 14B · Q4_K_M
+            <span class="sep"></span>
+            <b>48.6 t/s</b>
           </div>
-          <div class="screen-window screen-window-main">
-            <div class="window-bar"><i></i><i></i><i></i><span>LOCAL SESSION</span></div>
-            <img src="screenshots/ui-home.png" alt="OffconAI conversation with on-device model">
-          </div>
-          <div class="screen-window screen-window-front">
-            <div class="window-bar"><i></i><i></i><i></i><span>NATIVE AUDIO</span></div>
-            <img src="screenshots/ui-voice.png" alt="OffconAI native voice mode">
-          </div>
-          <div class="hero-stamp"><strong>0</strong><small>cloud round trips</small></div>
+        </div>
+      </div>
+
+      <div class="band">
+        <div class="stats shell">
+          <div class="stat"><strong>04</strong><span>Desktop inference engines</span></div>
+          <div class="stat"><strong>16</strong><span>One-click catalog models</span></div>
+          <div class="stat"><strong>08</strong><span>Curated Android models</span></div>
+          <div class="stat"><strong>00</strong><span>Telemetry events</span></div>
         </div>
       </div>
     </section>
-
-    <div class="stats-band" aria-label="OffconAI at a glance">
-      <div class="stats shell">
-        <div class="stat"><strong>02</strong><span>Android inference runtimes</span></div>
-        <div class="stat"><strong>08</strong><span>curated models</span></div>
-        <div class="stat"><strong>0</strong><span>telemetry events</span></div>
-        <div class="stat"><strong>256</strong><span>bit local vault encryption</span></div>
-      </div>
-    </div>
 
     <section class="section" id="system">
       <div class="shell">
-        <div class="section-head">
+        <div class="sec-head reveal">
           <div>
-            <div class="kicker">A complete local system</div>
-            <h2>Built around your device.</h2>
+            <div class="kicker"><b>01</b> Local by architecture</div>
+            <h2>The model runs <em>here.</em></h2>
           </div>
-          <p>A focused Android workspace, an inspectable inference stack, and independent desktop adapters. Every capability has a clear runtime boundary.</p>
+          <p>Every capability has an explicit runtime boundary. Nothing is proxied, and nothing is presented as working when the hardware cannot prove it.</p>
         </div>
 
         <div class="bento">
-          <article class="feature feature-wide">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M8 9h8M8 13h5M8 17h3"/></svg>
+          <article class="card card-dark reveal">
+            <span class="idx">/ 001</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>
             </div>
-            <div class="kicker">Inference, under your roof</div>
-            <h3>The model runs here.</h3>
-            <p>llama.cpp GGUF and LiteRT-LM share one explicit lifecycle. Hardware capabilities are detected, CPU fallback is visible, and the runtime reports what it can actually accelerate.</p>
-            <div class="local-flow" aria-label="Inference flow">
-              <span class="flow-label">Prompt</span>
-              <div class="flow-node">Your device</div>
+            <h3>Two runtimes,<br>one lifecycle.</h3>
+            <p>llama.cpp GGUF and LiteRT-LM share one explicit load lifecycle. Hardware capabilities are detected, CPU fallback is visible, and the runtime reports only what it can actually accelerate.</p>
+            <div class="flow" aria-label="Inference path">
+              <span class="flow-label">Inference path</span>
+              <div class="flow-node">Prompt</div>
               <span class="flow-arrow" aria-hidden="true">→</span>
-              <div class="flow-node accent">Local model</div>
+              <div class="flow-node on">Your device</div>
               <span class="flow-arrow" aria-hidden="true">→</span>
               <div class="flow-node">Response</div>
             </div>
-          </article>
-
-          <article class="feature feature-api">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg>
+            <div class="runtime-code" aria-hidden="true">
+              <b>llama.cpp · GGUF</b><span class="ok">v1.0.0</span>
+              <b>LiteRT-LM</b><span class="ok">0.17.0</span>
+              <b>CPU fallback</b><span class="ok">explicit</span>
             </div>
-            <h3>Local API</h3>
-            <p>Ollama and OpenAI-compatible endpoints on port 11434. Loopback by default, bearer-token protected, LAN opt-in.</p>
-            <div class="mini-code"><b>GET</b> /v1/models<br><b>POST</b> /v1/chat/completions</div>
           </article>
 
-          <article class="feature feature-voice">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M5 11v1a7 7 0 0 0 14 0v-1M12 19v3"/></svg>
+          <article class="card card-half reveal">
+            <span class="idx">/ 002</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14"/></svg>
             </div>
-            <h3>Voice without a relay</h3>
-            <p>LFM3 Omni uses a native audio-in, text-and-audio-out path. Other models can use the separate on-device STT → LLM → TTS pipeline.</p>
+            <h3>Local API, both dialects</h3>
+            <p>Ollama and OpenAI-compatible endpoints on port 11434. Loopback by default, bearer-token protected, LAN binding is opt-in.</p>
+            <div class="mini-code" aria-hidden="true"><b>GET</b>&nbsp; /v1/models<br><b>POST</b>&nbsp; /v1/chat/completions<br><b>POST</b>&nbsp; /api/chat</div>
           </article>
 
-          <article class="feature feature-small">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l7 3v5c0 4.8-2.8 8.1-7 10-4.2-1.9-7-5.2-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
-            </div>
-            <h3>Encrypted by default</h3>
-            <p>Conversations use AES-256-GCM with Android Keystore-backed credentials.</p>
-          </article>
-
-          <article class="feature feature-small">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 7h8M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M9 12h6M9 16h4"/></svg>
+          <article class="card card-half reveal">
+            <span class="idx">/ 003</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M7 7h10M7 12h7M7 17h5"/><path d="M4 4h16v16H4z"/><path d="m16 15 1.6 1.6L21 13"/></svg>
             </div>
             <h3>Tools with consent</h3>
-            <p>Structured MCP calls, per-call approval, timeouts, and untrusted results kept separate from instructions.</p>
+            <p>MCP client over local stdio and remote HTTP/SSE, across five tool-call dialects. Every call waits for approval, and results stay untrusted data.</p>
+            <div class="mini-code" aria-hidden="true">local stdio · remote HTTP/SSE<br>allow once · allow this chat · reject</div>
           </article>
 
-          <article class="feature feature-small">
-            <div class="icon-box" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="m9 14 2 2 4-5"/></svg>
+          <article class="card card-third reveal">
+            <span class="idx">/ 004</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg>
             </div>
-            <h3>Your source, your rules</h3>
-            <p>Direct HTTPS, mirrors, Hugging Face, and local files. Main weights, projectors, drafters, and templates stay independently configurable.</p>
+            <h3>Speculative speed</h3>
+            <p>MTP drafter support accelerates generation, with F16/Q8_0/Q4_0 KV cache control and an OOM guard that estimates weights before load.</p>
+          </article>
+
+          <article class="card card-third reveal">
+            <span class="idx">/ 005</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M8 3h8l4 4v14H4V3h4Z"/><path d="M8 11h8M8 15h5"/></svg>
+            </div>
+            <h3>Documents, indexed here</h3>
+            <p>PDF, DOCX, XLSX, PPTX and text become an encrypted on-device index — FNV-1a hash embeddings with keyword hybrid reranking, plus OCR for scans.</p>
+          </article>
+
+          <article class="card card-third reveal">
+            <span class="idx">/ 006</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l7 3v5c0 4.8-2.8 8.1-7 10-4.2-1.9-7-5.2-7-10V6l7-3Z"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Encrypted by default</h3>
+            <p>Conversations and credentials use AES-256-GCM with Android Keystore-backed keys. No account is required to start.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section class="section dark-section voice-section" id="voice">
+    <section class="section platform-section" id="platforms">
       <div class="shell">
-        <div class="section-head">
+        <div class="sec-head reveal">
           <div>
-            <div class="kicker">Native audio architecture</div>
-            <h2>Voice, all the way down.</h2>
+            <div class="kicker"><b>02</b> Two surfaces</div>
+            <h2>Pocket-sized or <em>workstation-sized.</em></h2>
           </div>
-          <p>No speech-to-text deconstruction when the model supports native audio. PCM goes into the multimodal projector; text and speech come back from the same generation loop.</p>
+          <p>One product, two native surfaces. The Android app keeps a single readable workspace; the desktop app exposes four engines without flattening their differences.</p>
+        </div>
+
+        <div class="tabs-wrap reveal">
+          <div class="tabs" role="tablist" aria-label="Platform">
+            <button class="tab" id="tab-android" role="tab" aria-selected="true" aria-controls="panel-android" data-panel="panel-android">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
+              Android
+            </button>
+            <button class="tab" id="tab-desktop" role="tab" aria-selected="false" aria-controls="panel-desktop" data-panel="panel-desktop" tabindex="-1">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg>
+              Desktop
+            </button>
+          </div>
+          <span class="tabs-note">Kotlin · Compose Multiplatform · shared core</span>
+        </div>
+
+        <div class="panel reveal" id="panel-android" role="tabpanel" aria-labelledby="tab-android">
+          <figure class="panel-media">
+            <div class="window">
+              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Android · conversation</span></div>
+              <img src="screenshots/ui-home.png" alt="OffconAI Android home screen with a local model loaded and encrypted storage notice" width="1280" height="711" loading="lazy">
+            </div>
+            <figcaption><span>Android 7.0+ · arm64-v8a / x86_64</span><span>Local session</span></figcaption>
+          </figure>
+          <div class="panel-body">
+            <h3>A private workspace that fits.</h3>
+            <p>Streaming Markdown, highlighted code, readable math, encrypted history, model downloads, native voice and a local API in one responsive interface — on a phone, tablet or foldable.</p>
+            <dl class="spec">
+              <div><dt>Runtimes</dt><dd>llama.cpp GGUF <span>v1.0.0</span> · LiteRT-LM <span>0.17.0</span>, explicit CPU fallback</dd></div>
+              <div><dt>Acceleration</dt><dd>Capability detection per model · MTP drafter speculative decoding</dd></div>
+              <div><dt>Voice</dt><dd>LFM3 Omni native audio <span>16 kHz in / 24 kHz out</span> · Whisper STT → LLM → TTS pipeline</dd></div>
+              <div><dt>Documents</dt><dd>Encrypted RAG for PDF, DOCX, XLSX, PPTX and text, with OCR for scans</dd></div>
+              <div><dt>Storage</dt><dd>AES-256-GCM · Android Keystore · F16/Q8_0/Q4_0 KV cache</dd></div>
+              <div><dt>Local API</dt><dd>Ollama + OpenAI-compatible on <span>:11434</span>, bearer token, loopback first</dd></div>
+            </dl>
+            <p class="panel-foot"><b>Upgrade note:</b> the package ID stays <span class="mono">com.localllm.android</span> from the Localllmandroid era, so existing installs update in place and keep encrypted conversations and downloaded models.</p>
+          </div>
+        </div>
+
+        <div class="panel reveal" id="panel-desktop" role="tabpanel" aria-labelledby="tab-desktop" hidden>
+          <figure class="panel-media">
+            <div class="window">
+              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · inspector</span></div>
+              <img src="screenshots/desktop-inspector.png" alt="OffconAI desktop workspace with an MCP tool diff awaiting approval in the inspector pane" width="1360" height="840" loading="lazy">
+            </div>
+            <figcaption><span>Windows 10/11 · Linux x86_64</span><span>Compose Multiplatform</span></figcaption>
+          </figure>
+          <div class="panel-body">
+            <h3>Four engines, one workspace.</h3>
+            <p>A three-pane native workspace with a command palette, a dedicated model manager and an inspector for tool output. Pick the engine that fits the machine — the rest of the workspace stays the same.</p>
+            <dl class="spec">
+              <div><dt>Stack</dt><dd>Kotlin · Compose Multiplatform <span>(shared design system and core with Android)</span></dd></div>
+              <div><dt>Engines</dt><dd>llama.cpp · Strata <span>(Niko1221/Strata)</span> · PolyStrata · vLLM — five endpoint formats</dd></div>
+              <div><dt>Catalog</dt><dd>16 curated entries with verified sizes, quant, context and tool/reasoning badges — download and load in one click</dd></div>
+              <div><dt>Acceleration</dt><dd>Managed llama-server on Vulkan / CUDA, PolyStrata on CUDA / AMD HIP, vLLM PagedAttention, CPU fallback</dd></div>
+              <div><dt>Files</dt><dd>WatchService folder RAG with SQLite FTS5 and embedding hybrid search</dd></div>
+              <div><dt>Tools</dt><dd>Local stdio MCP with inline diff approval; remote HTTP/SSE endpoints</dd></div>
+              <div><dt>Shipping</dt><dd>Windows Inno Setup installer · Linux <span>.deb</span> and archive · opt-in QR + PIN LAN pairing</dd></div>
+            </dl>
+            <p class="panel-foot"><b>Every choice persists:</b> settings, engine, model and sampling are restored on launch, and Ctrl+K reaches any surface.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="models">
+      <div class="shell">
+        <div class="sec-head reveal">
+          <div>
+            <div class="kicker"><b>03</b> Model catalog</div>
+            <h2>Small, capable, <em>current.</em></h2>
+          </div>
+          <p>A curated starting point for real hardware, with exact files, sizes and licenses. Anything else can be added by URL, mirror, Hugging Face repository or local file.</p>
+        </div>
+
+        <div class="models-grid">
+          <figure class="window reveal">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · model manager</span></div>
+            <img src="screenshots/desktop-models.png" alt="OffconAI desktop model manager listing installed models with VRAM fit badges" width="1360" height="840" loading="lazy">
+          </figure>
+
+          <div class="reveal">
+            <div class="model-group">
+              <div class="model-group-head">
+                <h3>Android catalog <span>llama.cpp · LiteRT-LM</span></h3>
+                <span class="count">08</span>
+              </div>
+              <div class="model-row">
+                <div><strong>LFM3 Omni 2B</strong><small>Native audio in, text and 24 kHz speech out, plus vision</small></div>
+                <span class="tag ink">Native voice</span>
+              </div>
+              <div class="model-row">
+                <div><strong>LFM3 1.7B · LFM3-VL 2B</strong><small>Compact multilingual text and image understanding</small></div>
+                <span class="tag">Text + vision</span>
+              </div>
+              <div class="model-row">
+                <div><strong>Qwen 3.5 · 0.8B / 2B / 4B</strong><small>Reasoning, tools, vision and Korean support</small></div>
+                <span class="tag">Reasoning</span>
+              </div>
+              <div class="model-row">
+                <div><strong>Gemma 4 · E2B / E4B</strong><small>Official QAT GGUF builds for higher-memory devices</small></div>
+                <span class="tag">Efficient</span>
+              </div>
+            </div>
+
+            <div class="model-group">
+              <div class="model-group-head">
+                <h3>Desktop catalog <span>4 engines · 16 entries</span></h3>
+                <span class="count">16</span>
+              </div>
+              <div class="model-row">
+                <div><strong>llama.cpp — Qwen 3.5 4B · 9B · 14B, Gemma 4 E4B, LFM3 1.7B, LFM3-VL 2B</strong><small>GGUF · Vulkan GPU / CPU · mmproj vision</small></div>
+                <span class="tag signal">6</span>
+              </div>
+              <div class="model-row">
+                <div><strong>Strata — Inkling 2 Mini, Qwen 3.6 35B-A3B, Ornith 1.5 35B-A3B</strong><small>Original Strata · tiered VRAM/RAM MoE · GSQ / IQ2 builds</small></div>
+                <span class="tag signal">4</span>
+              </div>
+              <div class="model-row">
+                <div><strong>PolyStrata — Qwen 3.6, Gemma 4 26B-A4B, LFM2.5 24B-A2B</strong><small>MoE builds on CUDA or AMD HIP</small></div>
+                <span class="tag signal">3</span>
+              </div>
+              <div class="model-row">
+                <div><strong>vLLM — Qwen 3 4B FP8, 8B AWQ, 30B-A3B FP8</strong><small>PagedAttention · Safetensors · CUDA throughput</small></div>
+                <span class="tag signal">3</span>
+              </div>
+            </div>
+
+            <p class="models-note">Exact weight bytes, projector files, quantizations and licenses are documented in the <a href="MODEL_CATALOG.md">model catalog</a>. A model must still pass the in-app memory guard before it loads.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section voice-section" id="voice">
+      <div class="shell">
+        <div class="sec-head reveal">
+          <div>
+            <div class="kicker"><b>04</b> Native audio</div>
+            <h2>Voice, all the way <em>down.</em></h2>
+          </div>
+          <p>No speech-to-text deconstruction when the model speaks audio natively. PCM enters the multimodal projector; text and speech leave the same generation loop.</p>
         </div>
 
         <div class="voice-grid">
-          <div class="voice-copy">
-            <p>OffconAI treats native voice as a runtime capability, not a visual wrapper. Models without it are labeled honestly and can still use the separate local speech pipeline.</p>
-            <ul class="voice-facts">
-              <li><b>Input</b><span>16 kHz mono PCM, buffered for an explicit conversation turn.</span></li>
-              <li><b>Output</b><span>24 kHz PCM from the native audio helper, synchronized with streamed text.</span></li>
-              <li><b>Session</b><span>Tap to record one buffered turn, tap to submit. Cancellation and clean teardown are explicit; continuous duplex input remains a future target.</span></li>
-            </ul>
+          <div class="voice-copy reveal">
+            <p>OffconAI treats native voice as a runtime capability, not a visual wrapper. Models without it are labelled honestly and can still use the separate local speech pipeline.</p>
+            <dl class="voice-facts">
+              <div><dt>Input</dt><dd><b>16 kHz mono PCM</b>, buffered for one explicit conversation turn</dd></div>
+              <div><dt>Output</dt><dd><b>24 kHz PCM</b> from the native audio helper, synchronized with streamed text</dd></div>
+              <div><dt>Route</dt><dd>LFM3 Omni through llama.cpp <span>libmtmd</span> — the native screen never invokes Whisper or a TTS engine</dd></div>
+              <div><dt>Pipeline</dt><dd>Text and vision models can still run on-device Whisper STT → LLM → TTS</dd></div>
+            </dl>
+            <p class="voice-note">Current native mode records one buffered turn per tap. Continuous duplex input and ARM latency remain verification targets, and the app labels that limit instead of hiding it.</p>
           </div>
-          <div class="voice-visual">
-            <div class="voice-window">
-              <img src="screenshots/ui-voice.png" alt="OffconAI native voice conversation screen">
-              <div class="voice-overlay">
-                <div>
-                  <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                  <small>Active session</small>
-                  <strong>LFM3 Omni 2B · direct audio</strong>
-                </div>
-                <span class="native-badge">Native</span>
+          <figure class="voice-media reveal">
+            <div class="window">
+              <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Android · native voice</span></div>
+              <img src="screenshots/ui-voice.png" alt="OffconAI native voice mode with a single tap-to-start microphone control" width="1280" height="711" loading="lazy">
+            </div>
+            <figcaption>
+              <span class="wave" aria-hidden="true"><i style="height:6px"></i><i style="height:12px"></i><i style="height:18px"></i><i style="height:9px"></i><i style="height:20px"></i><i style="height:12px"></i><i style="height:7px"></i></span>
+              <span>LFM3 Omni 2B · 16 kHz → 24 kHz</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="privacy">
+      <div class="shell">
+        <div class="sec-head reveal">
+          <div>
+            <div class="kicker"><b>05</b> Boundaries</div>
+            <h2>Nothing leaves <em>unless you ask.</em></h2>
+          </div>
+          <p>Offline is a property of the architecture, not a setting you have to trust. Each boundary below is enforced in code.</p>
+        </div>
+
+        <div class="boundary-grid">
+          <dl class="rows reveal">
+            <div class="row"><dt>Text inference</dt><dd>llama.cpp GGUF and LiteRT-LM run on the device, with explicit CPU fallback and no hosted model in the loop.</dd></div>
+            <div class="row"><dt>Native voice</dt><dd>LFM3 Omni runs through llama.cpp / libmtmd: 16 kHz PCM in, text and 24 kHz PCM out <span>— no relay service</span>.</dd></div>
+            <div class="row"><dt>Conversation storage</dt><dd>AES-256-GCM with Android Keystore; desktop uses BundledSQLiteDriver with the same envelope encryption.</dd></div>
+            <div class="row"><dt>Local API</dt><dd>Ollama and OpenAI-compatible server on port 11434, loopback by default, generated bearer token required.</dd></div>
+            <div class="row"><dt>Tool calls</dt><dd>MCP client pauses for per-call approval; tool output is treated as untrusted external data, never as instructions.</dd></div>
+            <div class="row"><dt>Documents</dt><dd>Only files you enable for a chat are retrieved into its prompt; the index itself stays encrypted on device.</dd></div>
+            <div class="row"><dt>Memory</dt><dd>OOM Guard estimates weights, KV cache and compute buffers before a model loads, instead of failing mid-session.</dd></div>
+            <div class="row"><dt>Updates</dt><dd>Automatic release checks are disabled by default and opt-in in Settings.</dd></div>
+          </dl>
+
+          <aside class="zero-card reveal">
+            <span class="tagline-mono">Telemetry / analytics</span>
+            <strong>0</strong>
+            <p>No analytics SDK, no usage pings, no prompt logging. Model downloads are the only routine network access, and they are explicit.</p>
+            <ul>
+              <li>prompts to a hosted model</li>
+              <li>background startup requests</li>
+              <li>identifiers or ad SDKs</li>
+              <li>cloud conversation sync</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section start-section" id="start">
+      <div class="shell">
+        <div class="sec-head reveal">
+          <div>
+            <div class="kicker"><b>06</b> Start locally</div>
+            <h2>Three steps to <em>your own AI.</em></h2>
+          </div>
+          <p>Install a signed build, pick a model that fits the machine, and keep the conversation where it started.</p>
+        </div>
+
+        <div class="start-grid">
+          <div class="start-copy reveal">
+            <ol class="steps">
+              <li class="step">
+                <span class="step-n">01</span>
+                <div><strong>Install OffconAI</strong><p>Signed Android release, Windows installer, or Linux <span class="mono">.deb</span> and archive from the latest release.</p></div>
+              </li>
+              <li class="step">
+                <span class="step-n">02</span>
+                <div><strong>Pick a model that fits</strong><p>The catalog shows real sizes and memory fit. On desktop, download and load with one click; on Android, the memory guard checks first.</p></div>
+              </li>
+              <li class="step">
+                <span class="step-n">03</span>
+                <div><strong>Keep it here</strong><p>Inference, history, documents and tools stay on the device. Network access remains a deliberate choice.</p></div>
+              </li>
+            </ol>
+            <a class="arrow-link" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest" style="margin-top:20px">
+              Get the latest release
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+
+          <div class="reveal">
+            <div class="code">
+              <div class="code-bar" aria-hidden="true"><i></i><i></i><i></i><span>Build from source</span></div>
+              <pre><code><span class="p">$</span> git clone --recurse-submodules https://github.com/zmxnpquryet-gif/OffconAI.git
+<span class="p">$</span> cd OffconAI
+<span class="p">$</span> ./gradlew assembleDebug          <span class="c"># Android</span>
+<span class="p">$</span> ./gradlew :desktop:createDistributable   <span class="c"># Desktop</span>
+<span class="p">$</span> ./gradlew testDebugUnitTest :desktop:desktopTest</code></pre>
+              <div class="code-foot">
+                <span>JDK <b>17 / 21</b></span>
+                <span>SDK <b>36</b></span>
+                <span>NDK <b>27</b></span>
+                <span>License <b>Apache-2.0</b></span>
               </div>
             </div>
+            <p class="panel-foot">Architecture notes: <a href="ARCHITECTURE.md" style="color:var(--signal-ink);font-weight:600">docs/ARCHITECTURE.md</a> · Model files: <a href="MODEL_CATALOG.md" style="color:var(--signal-ink);font-weight:600">docs/MODEL_CATALOG.md</a></p>
           </div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section models-section" id="models">
-      <div class="shell models-layout">
-        <div class="model-card">
-          <img src="screenshots/ui-models.png" alt="OffconAI model catalog">
-          <div class="model-card-label">Curated on-device starts</div>
-        </div>
-        <div class="model-copy">
-          <div class="kicker">Models without dead ends</div>
-          <h2>Small, capable, current.</h2>
-          <p>A curated starting point for local hardware. Bring any compatible GGUF or LiteRT model when you want to go further.</p>
-          <div class="model-list">
-            <div class="model-row">
-              <div><strong>LFM3 Omni 2B</strong><small>Native audio · vision · compact multimodal</small></div>
-              <span class="model-tag dark">Native voice</span>
-            </div>
-            <div class="model-row">
-              <div><strong>LFM3 1.7B · LFM3-VL 2B</strong><small>Multilingual text and image understanding</small></div>
-              <span class="model-tag">Text + vision</span>
-            </div>
-            <div class="model-row">
-              <div><strong>Qwen 3.5 · 0.8B / 2B / 4B</strong><small>Reasoning, tools, vision, and Korean support</small></div>
-              <span class="model-tag">Reasoning</span>
-            </div>
-            <div class="model-row">
-              <div><strong>Gemma 4 · E2B / E4B</strong><small>Official QAT GGUF builds for capable mobile hardware</small></div>
-              <span class="model-tag">Efficient</span>
-            </div>
-          </div>
-          <div class="models-note">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v18M3 12h18"/></svg>
-            Exact files, sizes, licenses, and projector requirements are documented in the model catalog.
-          </div>
-          <a class="text-link" href="MODEL_CATALOG.md">
-            Open the model catalog
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <section class="section platform-section">
-      <div class="shell">
-        <div class="section-head">
-          <div>
-            <div class="kicker">One product, two surfaces</div>
-            <h2>Pocket-sized or workstation-sized.</h2>
-          </div>
-          <p>The Android app stays focused on a single readable workspace. Desktop editions expose backend-specific controls without flattening their differences.</p>
-        </div>
-        <div class="platform-grid">
-          <article class="platform-card platform-android">
-            <div class="platform-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg>
-              Android
-            </div>
-            <h3>A private workspace that fits.</h3>
-            <p>Streaming Markdown, syntax highlighting, readable math, encrypted history, model downloads, native voice, and a local API in one responsive interface.</p>
-            <div class="platform-image">
-              <img src="screenshots/ui-chat.png" alt="OffconAI Android conversation interface">
-            </div>
-          </article>
-          <article class="platform-card platform-desktop">
-            <div class="platform-label">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="3"/><path d="M8 21h8M12 17v4"/></svg>
-              Desktop
-            </div>
-            <h3>Compose Multiplatform. One shared design system.</h3>
-            <p>3-pane desktop workspace with managed llama-server (Vulkan / CUDA / CPU fallback), live folder WatchService RAG, local stdio MCP with inline Diff approval, and opt-in QR LAN P2P pairing.</p>
-            <div class="platform-image">
-              <img src="screenshots/desktop-chat.png" alt="OffconAI Compose Multiplatform Desktop workspace">
-            </div>
-          </article>
         </div>
       </div>
     </section>
 
     <section class="section" id="faq">
       <div class="shell">
-        <div class="kicker">FAQ</div>
-        <h2>Questions, answered.</h2>
-        <div class="faq-grid">
-          <details open>
-            <summary>Does OffconAI work offline?</summary>
-            <p>Yes. After a model is downloaded, inference, chat history, document RAG (using lightweight on-device FNV-1a hash embeddings) and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used when you explicitly download a model, connect an MCP server, check for updates, or expose the optional LAN API.</p>
-          </details>
-          <details>
-            <summary>Can I run my own GGUF models?</summary>
-            <p>Yes. OffconAI runs GGUF models through llama.cpp and LiteRT-LM bundles, including vision projectors and native Omni audio where the model and runtime support them.</p>
-          </details>
-          <details>
-            <summary>Is this a private alternative to cloud AI?</summary>
-            <p>It is a local-first alternative for offline work: no account, no telemetry, and no prompts sent to a hosted model. Answer quality depends on the model you run and the memory of your device.</p>
-          </details>
-          <details>
-            <summary>Does it collect telemetry?</summary>
-            <p>No analytics or telemetry are built in. Conversations and credentials are stored locally, and the chat database is encrypted with Android Keystore AES-256-GCM.</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <section class="section start-section" id="start">
-      <div class="shell start-grid">
-        <div class="start-copy">
-          <div class="kicker">Start locally</div>
-          <h2>Three steps to your own AI.</h2>
-          <p>Download the Android build or compile the repository yourself. No account stands between you and the first token.</p>
-          <a class="text-link" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest">
-            Get the latest APK
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          </a>
-        </div>
-        <div>
-          <ol class="steps">
-            <li class="step">
-              <span class="step-number">01</span>
-              <div><strong>Install OffconAI</strong><p>Use the signed release APK or build from source with JDK 17 and the Android SDK.</p></div>
-            </li>
-            <li class="step">
-              <span class="step-number">02</span>
-              <div><strong>Choose a model that fits</strong><p>Start with a compact text model, or enter a direct HTTPS mirror URL in Model Manager.</p></div>
-            </li>
-            <li class="step">
-              <span class="step-number">03</span>
-              <div><strong>Keep the conversation here</strong><p>Inference, history, and local tools run on the device. Network access stays a deliberate choice.</p></div>
-            </li>
-          </ol>
-          <div class="code-shell">
-            <div class="code-bar"><i></i><i></i><i></i><span>BUILD FROM SOURCE</span></div>
-            <pre><code><span class="prompt">$</span> <span class="command">git clone --recurse-submodules https://github.com/zmxnpquryet-gif/OffconAI.git</span>
-<span class="prompt">$</span> <span class="command">cd OffconAI</span>
-<span class="prompt">$</span> <span class="command">./gradlew assembleDebug</span>  <span class="comment"># Android</span>
-<span class="prompt">$</span> <span class="command">./gradlew testDebugUnitTest</span></code></pre>
+        <div class="sec-head reveal">
+          <div>
+            <div class="kicker"><b>07</b> FAQ</div>
+            <h2>Questions, <em>answered.</em></h2>
           </div>
+          <p>Short answers for the things people ask before installing.</p>
+        </div>
+
+        <div class="faq reveal">
+          <details open>
+            <summary>Is OffconAI the same app as Localllmandroid?</summary>
+            <p>Yes. <b>OffconAI is the current name of the project formerly published as Localllmandroid.</b> The Android application ID remains <span class="mono">com.localllm.android</span>, so existing installations upgrade in place and keep their encrypted conversations and downloaded models.</p>
+          </details>
+          <details>
+            <summary>Does OffconAI work offline?</summary>
+            <p>Yes. After a model is downloaded, inference, chat history, document RAG — using lightweight on-device FNV-1a hash embeddings — and the local API run on-device. Automatic update checks are disabled by default (opt-in); network access is only used when you explicitly download a model, connect an MCP server, check for updates, or expose the optional LAN API.</p>
+          </details>
+          <details>
+            <summary>Which models can I run?</summary>
+            <p>On Android: llama.cpp GGUF models and LiteRT-LM bundles, including vision projectors and LFM3 Omni native audio. Eight models are curated. On desktop: sixteen curated entries across llama.cpp GGUF, original Strata MoE builds, PolyStrata MoE builds and vLLM FP8/AWQ checkpoints. Any compatible model can also be added by direct URL, HTTPS mirror, Hugging Face repository or local file — main weights, projectors, drafters and prompt templates stay independently configurable.</p>
+          </details>
+          <details>
+            <summary>What is the desktop app built with?</summary>
+            <p>The desktop app is a <b>Kotlin Compose Multiplatform</b> workspace that shares its core and design system with the Android app. It manages four inference engines — llama.cpp, Strata, PolyStrata and vLLM — across five API endpoint formats, and ships with a Windows Inno Setup installer plus Linux <span class="mono">.deb</span> and archive builds.</p>
+          </details>
+          <details>
+            <summary>Does OffconAI collect telemetry?</summary>
+            <p>No analytics or telemetry are built in. Conversations and credentials are stored locally, and the chat database is encrypted with Android Keystore AES-256-GCM. The desktop app encrypts conversations with the same envelope scheme.</p>
+          </details>
+          <details>
+            <summary>Is OffconAI free?</summary>
+            <p>The app is Apache-2.0 licensed. Model files are downloaded separately and keep their own licenses. If it saves you a subscription, starring the repository helps more people find a local alternative.</p>
+          </details>
         </div>
       </div>
     </section>
   </main>
 
   <footer>
-    <div class="shell footer">
-      <div class="footer-brand">
-        <img src="assets/offcon-mark.svg" alt="">
-        <div><strong>OffconAI</strong><span>disconnect from dependency</span></div>
+    <div class="shell">
+      <div class="foot-top">
+        <div class="foot-brand">
+          <img src="assets/offcon-mark.svg" alt="" width="34" height="34">
+          <div>
+            <strong>OffconAI</strong>
+            <span>disconnect from dependency</span>
+          </div>
+        </div>
+        <nav class="foot-links" aria-label="Footer">
+          <a href="https://github.com/zmxnpquryet-gif/OffconAI">GitHub</a>
+          <a href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest">Releases</a>
+          <a href="ARCHITECTURE.md">Architecture</a>
+          <a href="MODEL_CATALOG.md">Model catalog</a>
+          <a href="UIUX.md">UI direction</a>
+          <a href="https://github.com/zmxnpquryet-gif/OffconAI/blob/main/LICENSE">Apache-2.0</a>
+        </nav>
       </div>
-      <div class="footer-links">
-        <a href="https://github.com/zmxnpquryet-gif/OffconAI">GitHub</a>
-        <a href="ARCHITECTURE.md">Architecture</a>
-        <a href="MODEL_CATALOG.md">Models</a>
-        <a href="https://github.com/zmxnpquryet-gif/OffconAI/blob/main/LICENSE">Apache 2.0</a>
+      <div class="foot-bottom">
+        <span>Built for hardware you own. Model files keep their own licenses and are downloaded separately.</span>
+        <span class="formerly">OffconAI · formerly Localllmandroid · since 2025</span>
       </div>
-      <div class="footer-copy">Built for hardware you own. Model files keep their own licenses and are downloaded separately.</div>
     </div>
   </footer>
+
+  <script>
+    (function () {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      // Scroll reveal
+      var items = document.querySelectorAll(".reveal");
+      if (reduce || !("IntersectionObserver" in window)) {
+        items.forEach(function (el) { el.classList.add("in"); });
+      } else {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add("in");
+              io.unobserve(entry.target);
+            }
+          });
+        }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+        items.forEach(function (el) { io.observe(el); });
+      }
+
+      // Platform tabs
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+      function select(tab) {
+        tabs.forEach(function (t) {
+          var on = t === tab;
+          t.setAttribute("aria-selected", on ? "true" : "false");
+          t.tabIndex = on ? 0 : -1;
+          var panel = document.getElementById(t.dataset.panel);
+          if (panel) { panel.hidden = !on; }
+        });
+      }
+      tabs.forEach(function (tab, i) {
+        tab.addEventListener("click", function () { select(tab); });
+        tab.addEventListener("keydown", function (e) {
+          if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+          e.preventDefault();
+          var next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
+          select(next);
+          next.focus();
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
