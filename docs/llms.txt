@@ -20,7 +20,7 @@ The desktop app is a Kotlin Compose Multiplatform workspace sharing its core and
 - Source: https://github.com/zmxnpquryet-gif/OffconAI
 - Architecture: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/ARCHITECTURE.md
 - Model catalog: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/MODEL_CATALOG.md
-- Desktop notes: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/desktop.md
+- Desktop notes: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/README.md
 - UI/UX notes: https://github.com/zmxnpquryet-gif/OffconAI/blob/main/docs/UIUX.md
 
 ## Topics
