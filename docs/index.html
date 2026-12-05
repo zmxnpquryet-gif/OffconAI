@@ -53,7 +53,7 @@
         "alternateName": ["Localllmandroid", "Local LLM Android"],
         "disambiguatingDescription": "OffconAI is the current name of the open-source project previously published as Localllmandroid.",
         "applicationCategory": "DeveloperApplication",
-        "operatingSystem": "Android 7.0+, Windows 10/11, Linux",
+        "operatingSystem": "Android 7.0+, Windows, Linux",
         "softwareVersion": "2.3.2",
         "downloadUrl": "https://github.com/zmxnpquryet-gif/OffconAI/releases/latest",
         "installUrl": "https://github.com/zmxnpquryet-gif/OffconAI/releases/latest",
@@ -155,7 +155,7 @@
       --ink-3: #1d2532;
       --text: #11151b;
       --muted: #5b6470;
-      --faint: #8b929d;
+      --faint: #6f7783;
       --line: rgba(12, 15, 20, .13);
       --line-2: rgba(12, 15, 20, .07);
       --signal: #2743e8;
@@ -304,11 +304,10 @@
     .hero-lede b { color: var(--text); font-weight: 600; }
     .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 30px; }
     .hero-meta {
-      display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 26px;
+      display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 26px;
       color: var(--faint); font-family: var(--mono); font-size: 10px; letter-spacing: .04em;
     }
     .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
-    .hero-meta span + span::before { content: "/"; color: rgba(12,15,20,.22); }
     .hero-meta b { color: var(--text); font-weight: 500; }
 
     .hero-art { position: relative; min-height: 470px; isolation: isolate; }
@@ -495,10 +494,11 @@
     /* ── Models ─────────────────────────────────────────────── */
     .models-grid { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 46px; align-items: start; }
     .models-grid .window { border-radius: 14px; position: sticky; top: 92px; }
+    .models-grid .window img { aspect-ratio: 1360 / 620; object-fit: cover; object-position: top; }
     .model-group + .model-group { margin-top: 34px; }
     .model-group-head {
-      display: flex; align-items: baseline; justify-content: space-between; gap: 16px;
-      padding-bottom: 12px; border-bottom: 1px solid var(--line);
+      display: flex; align-items: baseline; justify-content: space-between; gap: 10px 16px;
+      flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line);
     }
     .model-group-head h3 { font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
     .model-group-head h3 span { color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; margin-left: 8px; }
@@ -602,7 +602,7 @@
     .faq details { border-bottom: 1px solid var(--line-2); }
     .faq summary {
       display: flex; align-items: center; justify-content: space-between; gap: 20px;
-      padding: 17px 0; cursor: pointer; list-group: none; list-style: none;
+      padding: 17px 0; cursor: pointer; list-style: none;
       font-size: 14.5px; font-weight: 600; letter-spacing: -.015em;
     }
     .faq summary::-webkit-details-marker { display: none; }
@@ -684,8 +684,7 @@
       .card-half, .card-third { grid-column: span 12; }
       .flow { grid-template-columns: 1fr; }
       .flow-arrow { transform: rotate(90deg); justify-self: center; }
-      .runtime-code { grid-template-columns: 1fr; }
-      .runtime-code span:last-child { display: none; }
+      .runtime-code { grid-template-columns: 1fr auto; }
       .spec div, .row { grid-template-columns: 1fr; gap: 4px; }
       .panel-body h3 { font-size: 29px; }
       .tabs-wrap { margin-bottom: 26px; }
@@ -923,7 +922,7 @@
               <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · inspector</span></div>
               <img src="screenshots/desktop-inspector.png" alt="OffconAI desktop workspace with an MCP tool diff awaiting approval in the inspector pane" width="1360" height="840" loading="lazy">
             </div>
-            <figcaption><span>Windows 10/11 · Linux x86_64</span><span>Compose Multiplatform</span></figcaption>
+            <figcaption><span>Windows · Linux x86_64</span><span>Compose Multiplatform</span></figcaption>
           </figure>
           <div class="panel-body">
             <h3>Four engines, one workspace.</h3>
@@ -1071,7 +1070,7 @@
 
           <aside class="zero-card reveal">
             <span class="tagline-mono">Telemetry / analytics</span>
-            <strong>0</strong>
+            <strong>00</strong>
             <p>No analytics SDK, no usage pings, no prompt logging. Model downloads are the only routine network access, and they are explicit.</p>
             <ul>
               <li>prompts to a hosted model</li>
@@ -1198,7 +1197,7 @@
       </div>
       <div class="foot-bottom">
         <span>Built for hardware you own. Model files keep their own licenses and are downloaded separately.</span>
-        <span class="formerly">OffconAI · formerly Localllmandroid · since 2025</span>
+        <span class="formerly">OffconAI · formerly Localllmandroid</span>
       </div>
     </div>
   </footer>
