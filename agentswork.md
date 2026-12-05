@@ -905,3 +905,22 @@
 - **검증 결과**:
   - `./gradlew :shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core: 6/6`, `desktop: 20/20`, `app: 366/366`, 0 failures, 0 skipped).
   - `02_chat_markdown_thinking_dark.png`, `04_inspector_open.png`, `08_settings_dialog_dark.png` 스냅샷 검수 및 `/home/user/.local/opt/offconai-desktop` 재설치 완료.
+
+## 2026-12-05 — GitHub Pages: 기기별 에디션 분기(Android/Desktop) 및 모바일 가로 오버플로 수정
+
+- **원인 진단**:
+  - 실제 Android Chrome(약 360 CSS px)에서 `docs/index.html` 본문이 화면 왼쪽 약 62%만 차지하고 오른쪽이 흰 여백으로 남는 신고 스크린샷 확인.
+  - 360px 뷰포트 계측 결과 `document.documentElement.scrollWidth`가 437px로 뷰포트를 77px 초과. 범인은 `#start` 섹션의 `.start-grid`였다. `@media (max-width:1120px)`에서 `grid-template-columns: 1fr`로 접히는데, `1fr`은 `minmax(auto, 1fr)`이라 자식의 min-content(=`pre` 안의 `git clone --recurse-submodules https://github.com/...` 한 줄) 폭 419px을 트랙 최소값으로 잡아 문서 전체를 넓혔다. 모바일 Chrome은 이 초과 폭에 맞춰 레이아웃 뷰포트를 확장(축소 fit)해 본문이 좁게 렌더링됐다.
+  - 요구사항 2번째: 모바일과 PC 접속의 콘텐츠가 사실상 동일했다(히어로·스탯·기본 탭·시작 안내 모두 데스크톱 중심).
+- **수정 내용** (`docs/index.html`):
+  - **레이아웃 버그**: 접히는 모든 그리드에 `minmax(0, 1fr)` 적용(`.start-grid`/`.panel`/`.models-grid`/`.boundary-grid`/`.voice-grid`/`.hero-grid`/`.sec-head`/`.flow`), 그리드 자식에 `min-width: 0`, `.code`/`pre`에 `max-width: 100%`, `html`/`body`에 `overflow-x: clip`. 모바일(≤640px)에서는 코드 블록을 `pre-wrap`으로 줄바꿈해 내부 가로 스크롤 제거.
+  - **기기별 에디션**: `html[data-edition="mobile"|"desktop"]` + `.ed-m`/`.ed-d` 토글로 두 에디션을 한 문서에 유지하고, 로드 시 UA·터치·폭으로 자동 판별(휴대폰/태블릿 UA → Android 에디션, 데스크톱 OS는 폭이 좁아도 데스크톱 에디션).
+    - Android 에디션: 히어로 배지·헤드라인("A local AI in your pocket.")·리드문·CTA(`Download Android APK` → `releases/latest/download/app-release.apk`)·릴리스 메타·히어로 비주얼(Android 화면 전면 + 데스크톱 썸네일)·스탯(02 runtimes / 08 curated Android models / 01 tap for native voice / 00 telemetry)·다크 카드("Two runtimes, one phone.")·기능 카드 007~009(원탭 네이티브 보이스 / 메모리 가드 / `com.localllm.android` 업그레이드)·모델 섹션(Android 카탈로그·Android 모델 관리자 캡처 우선)·시작 가이드(APK 설치 3단계 + APK 빌드 명령).
+    - 데스크톱 에디션: 히어로("AI that stays with you.")·CTA(`Download Desktop`)·스탯(4 engines / 16 catalog models / 05 endpoint formats)·다크 카드("Four engines, one workspace.")·기능 카드 007~009(folder RAG FTS5 / 엔진별 가속 / Inno Setup·.deb)·모델 섹션(Desktop 카탈로그 우선)·시작 가이드(Windows Inno Setup / Linux .deb + `createDistributable`).
+    - 플랫폼 섹션 기본 탭을 에디션에 맞춰 자동 선택(Android/Desktop), 사용자가 탭을 눌러 반대 플랫폼 패널도 그대로 열람 가능.
+    - 히어로·푸터에 수동 전환 토글(`Switch to Android/desktop edition`)을 두고 `localStorage`(`offcon-edition`)에 기억. 저장된 선택이 없을 때만 회전/리사이즈에 반응.
+  - SEO·사실성: `title`/`meta description`/OG/Twitter/JSON-LD(`SoftwareApplication`, `FAQPage`)/`llms.txt`/`formerly Localllmandroid` 표기는 그대로 두고, 양쪽 에디션 콘텐츠 모두 llama.cpp·LiteRT-LM(Android) 8종, 데스크톱 4엔진 16종 카탈로그, Apache-2.0, 텔레메트리 0건 등 기존 사실 범위 안에서만 작성.
+- **검증 결과**:
+  - 로컬(파일 서빙) Playwright Chromium 159: 320/360/390/414/768/1024/1280/1440/1920 px × (모바일 UA·데스크톱 UA) 18개 조합에서 `scrollWidth == innerWidth`(오버플로 0), 뷰포트를 넘는 요소 0개.
+  - 390×844 모바일 UA: `data-edition="mobile"`, h1 "A local AI in your pocket.", CTA "Download Android APK", 플랫폼 탭 Android, 스탯 4종이 Android 기준으로 렌더링 확인. 1440 데스크톱: `data-edition="desktop"`, CTA "Download Desktop", 탭 Desktop, Desktop 카탈로그 우선 확인.
+  - 상호작용: 모바일에서 Desktop 탭 클릭 시 `panel-desktop` 표시, 에디션 토글 클릭 시 에디션·탭·문구가 함께 전환되고 `localStorage` 저장 후 새로고침에도 유지됨을 확인.

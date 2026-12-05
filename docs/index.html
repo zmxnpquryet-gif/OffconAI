@@ -169,7 +169,7 @@
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
     body {
       margin: 0;
       background: var(--paper);
@@ -179,7 +179,8 @@
       line-height: 1.6;
       -webkit-font-smoothing: antialiased;
       text-rendering: optimizeLegibility;
-      overflow-x: hidden;
+      overflow-x: clip;
+      max-width: 100%;
     }
     body::after {
       content: "";
@@ -196,6 +197,23 @@
 
     .shell { width: min(var(--max), calc(100% - 64px)); margin-inline: auto; }
     .mono { font-family: var(--mono); }
+
+    /* ── Device editions (Android / desktop) ────────────────── */
+    /* The edition is chosen by the device that loads the page; both editions
+       stay in the document so either can be shown without a reload. */
+    html[data-edition="mobile"] .ed-d,
+    html:not([data-edition="mobile"]) .ed-m { display: none !important; }
+    .edition-toggle {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 0; border: 0; background: none; cursor: pointer;
+      color: inherit; font-family: var(--mono); font-size: 9px;
+      letter-spacing: .1em; text-transform: uppercase; white-space: nowrap;
+    }
+    .edition-toggle svg { width: 12px; height: 12px; flex: 0 0 auto; }
+    .edition-toggle:hover { color: var(--text); }
+    footer .edition-toggle { color: #8b97a6; }
+    footer .edition-toggle:hover { color: #fff; }
+    .platform-switch { display: inline-flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 
     .skip {
       position: fixed; top: 10px; left: 10px; z-index: 100;
@@ -309,8 +327,12 @@
     }
     .hero-meta span { display: inline-flex; align-items: center; gap: 7px; }
     .hero-meta b { color: var(--text); font-weight: 500; }
+    .hero-edition { margin-top: 16px; }
+    .hero-edition .edition-toggle { font-size: 9.5px; color: var(--muted); letter-spacing: .09em; }
+    .hero-edition .edition-toggle:hover { color: var(--text); }
 
     .hero-art { position: relative; min-height: 470px; isolation: isolate; }
+    .hero-art-m { min-height: 350px; }
     .window {
       position: relative; overflow: hidden; background: var(--ink);
       border: 1px solid rgba(12, 15, 20, .55); border-radius: 13px;
@@ -327,6 +349,7 @@
     .window-bar span {
       margin-left: auto; color: #8b97a8; font-family: var(--mono);
       font-size: 8px; letter-spacing: .12em; text-transform: uppercase;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .window img { width: 100%; height: auto; }
     .hero-main {
@@ -635,45 +658,57 @@
     .js .reveal.in { opacity: 1; transform: none; }
 
     /* ── Responsive ─────────────────────────────────────────── */
+    /* minmax(0, 1fr) everywhere a column collapses: a plain `1fr` keeps the
+       min-content width of long unbreakable strings (a code line, a URL) and
+       pushes the whole document wider than the phone viewport. */
+    .hero-grid > *, .panel > *, .models-grid > *, .voice-grid > *,
+    .boundary-grid > *, .start-grid > * { min-width: 0; }
+    .code { min-width: 0; max-width: 100%; }
+    .code pre { max-width: 100%; }
+    .model-groups { display: flex; flex-direction: column; }
+    html[data-edition="desktop"] .model-groups [data-platform="desktop"] { order: -1; }
     @media (max-width: 1120px) {
-      .hero-grid { grid-template-columns: 1fr; gap: 46px; }
+      .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 46px; }
       .hero-copy { max-width: 760px; }
       .hero-art { width: min(760px, 100%); min-height: 440px; }
       .hero-sub { left: 0; }
       .card-dark { grid-column: span 12; grid-row: auto; min-height: 400px; }
       .card-half { grid-column: span 6; }
       .card-third { grid-column: span 6; }
-      .panel { grid-template-columns: 1fr; gap: 34px; }
+      .panel { grid-template-columns: minmax(0, 1fr); gap: 34px; }
       .panel-media { position: static; max-width: 760px; }
-      .models-grid { grid-template-columns: 1fr; gap: 34px; }
+      .models-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
       .models-grid .window { position: static; max-width: 720px; }
-      .boundary-grid { grid-template-columns: 1fr; gap: 30px; }
+      .boundary-grid { grid-template-columns: minmax(0, 1fr); gap: 30px; }
       .zero-card { position: static; max-width: 460px; }
-      .start-grid { grid-template-columns: 1fr; gap: 36px; }
+      .start-grid { grid-template-columns: minmax(0, 1fr); gap: 36px; }
     }
     @media (max-width: 880px) {
       .shell { width: min(100% - 40px, 720px); }
       .nav-links { display: none; }
       .nav-note { display: none; }
       .section { padding: 74px 0; }
-      .sec-head { grid-template-columns: 1fr; gap: 14px; align-items: start; }
+      .sec-head { grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
       .sec-head > p { max-width: 600px; }
       .stats { grid-template-columns: 1fr 1fr; }
       .stat:nth-child(3) { border-left: 0; border-top: 1px solid rgba(255,255,255,.09); }
       .stat:nth-child(4) { border-top: 1px solid rgba(255,255,255,.09); }
-      .voice-grid { grid-template-columns: 1fr; gap: 34px; }
+      .voice-grid { grid-template-columns: minmax(0, 1fr); gap: 34px; }
       .hero { padding-top: 52px; }
       .hero-art { min-height: 400px; }
     }
     @media (max-width: 640px) {
       .shell { width: calc(100% - 36px); }
-      h1 { font-size: clamp(52px, 15vw, 74px); }
+      h1 { font-size: clamp(44px, 12.8vw, 64px); }
       h2 { font-size: clamp(36px, 11vw, 48px); }
       .hero-lede { font-size: 15.5px; }
       .hero-meta { font-size: 9px; }
       .hero-art { min-height: 320px; }
+      .hero-art-m { min-height: 300px; }
       .hero-main { width: 100%; }
       .hero-sub { width: 60%; bottom: 0; }
+      .hero-art-m .hero-main { transform: rotate(-.8deg); }
+      .hero-art-m .hero-sub-m { width: 41%; left: 2%; bottom: 4px; transform: rotate(2.6deg); }
       .readout { display: none; }
       .window-bar { height: 23px; }
       .stat { padding: 21px 18px; }
@@ -682,10 +717,12 @@
       .card-dark { padding: 24px; min-height: 380px; }
       .card-dark h3 { font-size: 33px; }
       .card-half, .card-third { grid-column: span 12; }
-      .flow { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: minmax(0, 1fr); }
       .flow-arrow { transform: rotate(90deg); justify-self: center; }
       .runtime-code { grid-template-columns: 1fr auto; }
-      .spec div, .row { grid-template-columns: 1fr; gap: 4px; }
+      .spec div, .row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+      .step { grid-template-columns: 42px minmax(0, 1fr); gap: 12px; }
+      .code pre { font-size: 10.5px; white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
       .panel-body h3 { font-size: 29px; }
       .tabs-wrap { margin-bottom: 26px; }
       .tab { padding: 0 12px; font-size: 12px; }
@@ -736,29 +773,75 @@
     <section class="hero" id="top">
       <div class="hero-grid shell">
         <div class="hero-copy">
-          <div class="eyebrow">Local-first AI · Android · Windows · Linux</div>
-          <h1>AI that stays <em>with you.</em></h1>
-          <p class="hero-lede">
+          <div class="eyebrow ed-m">On-device AI · Android 7.0+ · llama.cpp · LiteRT-LM</div>
+          <div class="eyebrow ed-d">Local-first AI · Windows · Linux · four engines</div>
+          <h1>
+            <span class="ed-m">A local AI <em>in your pocket.</em></span>
+            <span class="ed-d">AI that stays <em>with you.</em></span>
+          </h1>
+          <p class="hero-lede ed-m">
             OffconAI — formerly <b>Localllmandroid</b> — runs language, vision and voice models on the phone
-            and computer you already own. <b>llama.cpp</b> and <b>LiteRT-LM</b> on Android; four inference engines
-            on desktop: llama.cpp, Strata, PolyStrata and vLLM. No account. No telemetry. No cloud round trips.
+            you already own. <b>llama.cpp</b> and <b>LiteRT-LM</b> both load on-device, with native voice,
+            encrypted history and a local API. No account. No telemetry. No cloud round trips.
           </p>
-          <div class="hero-actions">
+          <p class="hero-lede ed-d">
+            OffconAI — formerly <b>Localllmandroid</b> — runs language, vision and voice models on the computer
+            you already own. Four inference engines — <b>llama.cpp</b>, <b>Strata</b>, <b>PolyStrata</b> and
+            <b>vLLM</b> — share one Compose Multiplatform workspace with a 16-entry catalog and folder RAG.
+            No account. No telemetry. No cloud round trips.
+          </p>
+          <div class="hero-actions ed-m">
+            <a class="btn btn-primary" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest/download/app-release.apk">
+              Download Android APK
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
+            </a>
+            <a class="btn btn-ghost" href="#start">Install guide</a>
+          </div>
+          <div class="hero-actions ed-d">
             <a class="btn btn-primary" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest">
-              Download OffconAI
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+              Download Desktop
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 20h14"/></svg>
             </a>
             <a class="btn btn-ghost" href="ARCHITECTURE.md">Read the architecture</a>
           </div>
-          <div class="hero-meta" aria-label="Release facts">
+          <div class="hero-meta ed-m" aria-label="Release facts">
             <span>Android <b>7.0+</b></span>
-            <span>Windows <b>·</b> Linux</span>
-            <span><b>16</b> desktop catalog models</span>
+            <span><b>arm64-v8a</b> · x86_64</span>
+            <span><b>8</b> curated models</span>
             <span><b>0</b> telemetry events</span>
+          </div>
+          <div class="hero-meta ed-d" aria-label="Release facts">
+            <span>Windows <b>·</b> Linux x86_64</span>
+            <span><b>4</b> inference engines</span>
+            <span><b>16</b> catalog models</span>
+            <span><b>0</b> telemetry events</span>
+          </div>
+          <div class="hero-meta hero-edition" aria-label="Page edition">
+            <button class="edition-toggle" type="button" data-edition-toggle aria-live="polite">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>
+              <span data-edition-label>Switch to Android edition</span>
+            </button>
           </div>
         </div>
 
-        <div class="hero-art" aria-label="OffconAI running on desktop and Android">
+        <div class="hero-art hero-art-m ed-m" aria-label="OffconAI running on Android">
+          <figure class="window hero-main">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Android · local runtime</span></div>
+            <img src="screenshots/ui-home.png" alt="OffconAI Android home screen with a local LFM3 model loaded and encrypted storage notice" width="1280" height="711" fetchpriority="high">
+          </figure>
+          <figure class="window hero-sub hero-sub-m">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop app</span></div>
+            <img src="screenshots/desktop-chat.png" alt="OffconAI desktop workspace rendering a local model answer with code, a table and token speed" width="1360" height="840" loading="lazy">
+          </figure>
+          <div class="readout" aria-hidden="true">
+            <span class="dot"></span>
+            LFM3 1.7B · Q4_K_M
+            <span class="sep"></span>
+            <b>on-device</b>
+          </div>
+        </div>
+
+        <div class="hero-art ed-d" aria-label="OffconAI running on desktop and Android">
           <figure class="window hero-main">
             <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · local session</span></div>
             <img src="screenshots/desktop-chat.png" alt="OffconAI desktop workspace rendering a local model answer with code, a table and token speed" width="1360" height="840" fetchpriority="high">
@@ -777,10 +860,16 @@
       </div>
 
       <div class="band">
-        <div class="stats shell">
+        <div class="stats shell ed-m">
+          <div class="stat"><strong>02</strong><span>Android runtimes</span></div>
+          <div class="stat"><strong>08</strong><span>Curated Android models</span></div>
+          <div class="stat"><strong>01</strong><span>Tap for native voice</span></div>
+          <div class="stat"><strong>00</strong><span>Telemetry events</span></div>
+        </div>
+        <div class="stats shell ed-d">
           <div class="stat"><strong>04</strong><span>Desktop inference engines</span></div>
           <div class="stat"><strong>16</strong><span>One-click catalog models</span></div>
-          <div class="stat"><strong>08</strong><span>Curated Android models</span></div>
+          <div class="stat"><strong>05</strong><span>API endpoint formats</span></div>
           <div class="stat"><strong>00</strong><span>Telemetry events</span></div>
         </div>
       </div>
@@ -797,18 +886,18 @@
         </div>
 
         <div class="bento">
-          <article class="card card-dark reveal">
+          <article class="card card-dark reveal ed-m">
             <span class="idx">/ 001</span>
             <div class="card-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h10M7 13h6M7 17h4"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>
             </div>
-            <h3>Two runtimes,<br>one lifecycle.</h3>
-            <p>llama.cpp GGUF and LiteRT-LM share one explicit load lifecycle. Hardware capabilities are detected, CPU fallback is visible, and the runtime reports only what it can actually accelerate.</p>
+            <h3>Two runtimes,<br>one phone.</h3>
+            <p>llama.cpp GGUF and LiteRT-LM share one explicit load lifecycle on Android. Hardware capabilities are detected, CPU fallback is visible, and the runtime reports only what it can actually accelerate.</p>
             <div class="flow" aria-label="Inference path">
               <span class="flow-label">Inference path</span>
               <div class="flow-node">Prompt</div>
               <span class="flow-arrow" aria-hidden="true">→</span>
-              <div class="flow-node on">Your device</div>
+              <div class="flow-node on">Your phone</div>
               <span class="flow-arrow" aria-hidden="true">→</span>
               <div class="flow-node">Response</div>
             </div>
@@ -816,6 +905,29 @@
               <b>llama.cpp · GGUF</b><span class="ok">v1.0.0</span>
               <b>LiteRT-LM</b><span class="ok">0.17.0</span>
               <b>CPU fallback</b><span class="ok">explicit</span>
+            </div>
+          </article>
+
+          <article class="card card-dark reveal ed-d">
+            <span class="idx">/ 001</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="20" height="13" rx="2.5"/><path d="M8 21h8M12 17v4"/></svg>
+            </div>
+            <h3>Four engines,<br>one workspace.</h3>
+            <p>llama.cpp, Strata, PolyStrata and vLLM run behind one Compose Multiplatform workspace. Pick the engine that fits the machine; settings, model and sampling are restored on launch.</p>
+            <div class="flow" aria-label="Inference path">
+              <span class="flow-label">Inference path</span>
+              <div class="flow-node">Prompt</div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="flow-node on">Your machine</div>
+              <span class="flow-arrow" aria-hidden="true">→</span>
+              <div class="flow-node">Response</div>
+            </div>
+            <div class="runtime-code" aria-hidden="true">
+              <b>llama.cpp · GGUF</b><span class="ok">Vulkan / CUDA</span>
+              <b>Strata · MoE</b><span class="ok">tiered RAM</span>
+              <b>PolyStrata</b><span class="ok">CUDA / HIP</span>
+              <b>vLLM</b><span class="ok">PagedAttention</span>
             </div>
           </article>
 
@@ -865,6 +977,60 @@
             <h3>Encrypted by default</h3>
             <p>Conversations and credentials use AES-256-GCM with Android Keystore-backed keys. No account is required to start.</p>
           </article>
+
+          <article class="card card-third reveal ed-m">
+            <span class="idx">/ 007</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 12a7 7 0 0 0 14 0M12 19v3"/></svg>
+            </div>
+            <h3>Voice, one tap</h3>
+            <p>LFM3 Omni speaks audio natively: 16 kHz PCM in, text and 24 kHz PCM out through llama.cpp / libmtmd. The native screen never invokes Whisper or a TTS engine.</p>
+          </article>
+
+          <article class="card card-third reveal ed-d">
+            <span class="idx">/ 007</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg>
+            </div>
+            <h3>A folder, indexed</h3>
+            <p>WatchService follows a folder you pick; SQLite FTS5 and embedding hybrid search feed the chat. RAG stays on the machine, with no upload step.</p>
+          </article>
+
+          <article class="card card-third reveal ed-m">
+            <span class="idx">/ 008</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v9M8 8l4 4 4-4"/><path d="M5 14v4a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-4"/></svg>
+            </div>
+            <h3>Memory guard first</h3>
+            <p>OOM Guard estimates weights, KV cache and compute buffers before a model loads, so a phone never fails mid-session on a model that cannot fit.</p>
+          </article>
+
+          <article class="card card-third reveal ed-d">
+            <span class="idx">/ 008</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2.5"/></svg>
+            </div>
+            <h3>Engine per machine</h3>
+            <p>A managed llama-server on Vulkan or CUDA, PolyStrata on CUDA or AMD HIP, vLLM PagedAttention, and CPU fallback — chosen per model, not per install.</p>
+          </article>
+
+          <article class="card card-third reveal ed-m">
+            <span class="idx">/ 009</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="m9 12 2 2 4-4"/></svg>
+            </div>
+            <h3>Upgrades in place</h3>
+            <p>The package ID stays <span class="mono">com.localllm.android</span> from the Localllmandroid era, so an existing install updates over itself and keeps encrypted conversations and models.</p>
+          </article>
+
+          <article class="card card-third reveal ed-d">
+            <span class="idx">/ 009</span>
+            <div class="card-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3v10m0 0 4-4m-4 4-4-4"/><path d="M4 16h16v5H4z"/></svg>
+            </div>
+            <h3>Installer, not a zip</h3>
+            <p>Windows ships an Inno Setup installer; Linux ships <span class="mono">.deb</span> and archive builds. LAN pairing is opt-in with a QR code and PIN.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -876,7 +1042,8 @@
             <div class="kicker"><b>02</b> Two surfaces</div>
             <h2>Pocket-sized or <em>workstation-sized.</em></h2>
           </div>
-          <p>One product, two native surfaces. The Android app keeps a single readable workspace; the desktop app exposes four engines without flattening their differences.</p>
+          <p class="ed-m">On a phone the Android app is the whole product: one readable workspace for models, documents, voice and the local API. The desktop build is one tap away when you want four engines.</p>
+          <p class="ed-d">On a computer the desktop app is the whole product: four engines, a 16-entry catalog, folder RAG and an inspector. The Android app carries the same core in a single readable workspace.</p>
         </div>
 
         <div class="tabs-wrap reveal">
@@ -890,7 +1057,7 @@
               Desktop
             </button>
           </div>
-          <span class="tabs-note">Kotlin · Compose Multiplatform · shared core</span>
+          <span class="tabs-note"><span class="ed-m">Android 7.0+ · llama.cpp · LiteRT-LM</span><span class="ed-d">Kotlin · Compose Multiplatform · four engines</span></span>
         </div>
 
         <div class="panel reveal" id="panel-android" role="tabpanel" aria-labelledby="tab-android">
@@ -949,17 +1116,23 @@
             <div class="kicker"><b>03</b> Model catalog</div>
             <h2>Small, capable, <em>current.</em></h2>
           </div>
-          <p>A curated starting point for real hardware, with exact files, sizes and licenses. Anything else can be added by URL, mirror, Hugging Face repository or local file.</p>
+          <p class="ed-m">Eight curated Android entries with exact files, sizes and licenses, ready for a phone. Anything else can be added by URL, mirror, Hugging Face repository or local file.</p>
+          <p class="ed-d">Sixteen curated desktop entries with exact files, sizes, quantization and licenses. Anything else can be added by URL, mirror, Hugging Face repository or local file.</p>
         </div>
 
         <div class="models-grid">
-          <figure class="window reveal">
+          <figure class="window reveal ed-d">
             <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Desktop · model manager</span></div>
             <img src="screenshots/desktop-models.png" alt="OffconAI desktop model manager listing installed models with VRAM fit badges" width="1360" height="840" loading="lazy">
           </figure>
+          <figure class="window reveal ed-m">
+            <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Android · model manager</span></div>
+            <img src="screenshots/ui-models.png" alt="OffconAI Android model manager showing on-device models and download controls" width="1280" height="711" loading="lazy">
+          </figure>
 
           <div class="reveal">
-            <div class="model-group">
+            <div class="model-groups">
+            <div class="model-group" data-platform="android">
               <div class="model-group-head">
                 <h3>Android catalog <span>llama.cpp · LiteRT-LM</span></h3>
                 <span class="count">08</span>
@@ -982,7 +1155,7 @@
               </div>
             </div>
 
-            <div class="model-group">
+            <div class="model-group" data-platform="desktop">
               <div class="model-group-head">
                 <h3>Desktop catalog <span>4 engines · 16 entries</span></h3>
                 <span class="count">16</span>
@@ -1003,6 +1176,7 @@
                 <div><strong>vLLM — Qwen 3 4B FP8, 8B AWQ, 30B-A3B FP8</strong><small>PagedAttention · Safetensors · CUDA throughput</small></div>
                 <span class="tag signal">3</span>
               </div>
+            </div>
             </div>
 
             <p class="models-note">Exact weight bytes, projector files, quantizations and licenses are documented in the <a href="MODEL_CATALOG.md">model catalog</a>. A model must still pass the in-app memory guard before it loads.</p>
@@ -1090,23 +1264,64 @@
             <div class="kicker"><b>06</b> Start locally</div>
             <h2>Three steps to <em>your own AI.</em></h2>
           </div>
-          <p>Install a signed build, pick a model that fits the machine, and keep the conversation where it started.</p>
+          <p class="ed-m">Install the signed APK, pick one of eight Android models, and keep the conversation on the phone.</p>
+          <p class="ed-d">Install the Windows or Linux build, pick one of sixteen catalog models, and keep the conversation on the machine.</p>
         </div>
 
-        <div class="start-grid">
+        <div class="start-grid ed-m">
           <div class="start-copy reveal">
             <ol class="steps">
               <li class="step">
                 <span class="step-n">01</span>
-                <div><strong>Install OffconAI</strong><p>Signed Android release, Windows installer, or Linux <span class="mono">.deb</span> and archive from the latest release.</p></div>
+                <div><strong>Install the APK</strong><p>Download <span class="mono">app-release.apk</span> from the latest release and allow installs from that source once.</p></div>
               </li>
               <li class="step">
                 <span class="step-n">02</span>
-                <div><strong>Pick a model that fits</strong><p>The catalog shows real sizes and memory fit. On desktop, download and load with one click; on Android, the memory guard checks first.</p></div>
+                <div><strong>Pick a model that fits</strong><p>Eight curated Android models with real sizes. The memory guard checks your phone before a load, so the app never promises speed it cannot hold.</p></div>
               </li>
               <li class="step">
                 <span class="step-n">03</span>
-                <div><strong>Keep it here</strong><p>Inference, history, documents and tools stay on the device. Network access remains a deliberate choice.</p></div>
+                <div><strong>Keep it on the phone</strong><p>Inference, history, documents and tools stay on the device. Network access remains a deliberate choice.</p></div>
+              </li>
+            </ol>
+            <a class="arrow-link" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest/download/app-release.apk" style="margin-top:20px">
+              Get the latest APK
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+          </div>
+
+          <div class="reveal">
+            <div class="code">
+              <div class="code-bar" aria-hidden="true"><i></i><i></i><i></i><span>Build the APK yourself</span></div>
+              <pre><code><span class="p">$</span> git clone --recurse-submodules https://github.com/zmxnpquryet-gif/OffconAI.git
+<span class="p">$</span> cd OffconAI
+<span class="p">$</span> ./gradlew assembleDebug     <span class="c"># Android debug APK</span>
+<span class="p">$</span> ./gradlew testDebugUnitTest <span class="c"># unit tests</span></code></pre>
+              <div class="code-foot">
+                <span>JDK <b>17 / 21</b></span>
+                <span>SDK <b>36</b></span>
+                <span>NDK <b>27</b></span>
+                <span>License <b>Apache-2.0</b></span>
+              </div>
+            </div>
+            <p class="panel-foot">Android notes: <a href="ARCHITECTURE.md" style="color:var(--signal-ink);font-weight:600">docs/ARCHITECTURE.md</a> · Models: <a href="MODEL_CATALOG.md" style="color:var(--signal-ink);font-weight:600">docs/MODEL_CATALOG.md</a></p>
+          </div>
+        </div>
+
+        <div class="start-grid ed-d">
+          <div class="start-copy reveal">
+            <ol class="steps">
+              <li class="step">
+                <span class="step-n">01</span>
+                <div><strong>Install OffconAI</strong><p>Windows Inno Setup installer, or Linux <span class="mono">.deb</span> and archive from the latest release.</p></div>
+              </li>
+              <li class="step">
+                <span class="step-n">02</span>
+                <div><strong>Pick a model that fits</strong><p>Sixteen catalog entries across four engines with real sizes and memory fit. Download and load in one click; the memory guard checks first.</p></div>
+              </li>
+              <li class="step">
+                <span class="step-n">03</span>
+                <div><strong>Keep it here</strong><p>Inference, history, documents and tools stay on the machine. Network access remains a deliberate choice.</p></div>
               </li>
             </ol>
             <a class="arrow-link" href="https://github.com/zmxnpquryet-gif/OffconAI/releases/latest" style="margin-top:20px">
@@ -1120,13 +1335,12 @@
               <div class="code-bar" aria-hidden="true"><i></i><i></i><i></i><span>Build from source</span></div>
               <pre><code><span class="p">$</span> git clone --recurse-submodules https://github.com/zmxnpquryet-gif/OffconAI.git
 <span class="p">$</span> cd OffconAI
-<span class="p">$</span> ./gradlew assembleDebug          <span class="c"># Android</span>
-<span class="p">$</span> ./gradlew :desktop:createDistributable   <span class="c"># Desktop</span>
-<span class="p">$</span> ./gradlew testDebugUnitTest :desktop:desktopTest</code></pre>
+<span class="p">$</span> ./gradlew :desktop:createDistributable <span class="c"># Desktop app image</span>
+<span class="p">$</span> ./gradlew :desktop:desktopTest          <span class="c"># Desktop tests</span></code></pre>
               <div class="code-foot">
                 <span>JDK <b>17 / 21</b></span>
                 <span>SDK <b>36</b></span>
-                <span>NDK <b>27</b></span>
+                <span>Compose <b>Multiplatform</b></span>
                 <span>License <b>Apache-2.0</b></span>
               </div>
             </div>
@@ -1197,7 +1411,13 @@
       </div>
       <div class="foot-bottom">
         <span>Built for hardware you own. Model files keep their own licenses and are downloaded separately.</span>
-        <span class="formerly">OffconAI · formerly Localllmandroid</span>
+        <span class="platform-switch">
+          <button class="edition-toggle" type="button" data-edition-toggle>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg>
+            <span data-edition-label>Switch to Android edition</span>
+          </button>
+          <span class="formerly">OffconAI · formerly Localllmandroid</span>
+        </span>
       </div>
     </div>
   </footer>
@@ -1246,6 +1466,73 @@
           select(next);
           next.focus();
         });
+      });
+
+      // ── Device edition ──────────────────────────────────────
+      // A phone gets the Android edition, a computer gets the desktop edition.
+      // Both editions live in the HTML; only one is ever shown.
+      var root = document.documentElement;
+      var EDITION_KEY = "offcon-edition";
+      var toggleLabels = document.querySelectorAll("[data-edition-label]");
+
+      function detectEdition() {
+        var ua = navigator.userAgent || "";
+        var touch = (navigator.maxTouchPoints || 0) > 0;
+        var narrow = window.matchMedia("(max-width: 860px)").matches;
+        // A laptop with a touchscreen is still a computer; only phone and
+        // tablet user agents (and non-desktop narrow touch viewports) get the
+        // Android edition.
+        var desktopOS = /Windows NT|Macintosh|X11|CrOS/.test(ua);
+        var tablet = touch && /Macintosh|iPad/.test(ua) &&
+          window.matchMedia("(max-width: 1100px)").matches;
+        var phone = /Android|iPhone|iPod|Windows Phone|HarmonyOS|Mobile/i.test(ua) && !desktopOS;
+        if (phone || tablet) return "mobile";
+        if (!desktopOS && touch && narrow) return "mobile";
+        return "desktop";
+      }
+
+      function storedEdition() {
+        try {
+          var v = window.localStorage.getItem(EDITION_KEY);
+          return v === "mobile" || v === "desktop" ? v : null;
+        } catch (e) { return null; }
+      }
+
+      function applyEdition(edition, moveTab) {
+        root.setAttribute("data-edition", edition);
+        var label = edition === "mobile" ? "Switch to desktop edition" : "Switch to Android edition";
+        Array.prototype.forEach.call(toggleLabels, function (el) { el.textContent = label; });
+        Array.prototype.forEach.call(document.querySelectorAll("[data-edition-toggle]"), function (btn) {
+          btn.setAttribute("aria-label", label);
+          btn.setAttribute("title", label);
+        });
+        if (moveTab !== false) {
+          var wanted = document.getElementById(
+            edition === "mobile" ? "tab-android" : "tab-desktop");
+          if (wanted) { select(wanted); }
+        }
+      }
+
+      applyEdition(storedEdition() || detectEdition(), true);
+
+      Array.prototype.forEach.call(document.querySelectorAll("[data-edition-toggle]"), function (btn) {
+        btn.addEventListener("click", function () {
+          var next = root.getAttribute("data-edition") === "mobile" ? "desktop" : "mobile";
+          try { window.localStorage.setItem(EDITION_KEY, next); } catch (e) {}
+          applyEdition(next, true);
+          window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+        });
+      });
+
+      // A rotated tablet or resized window only switches editions before the
+      // reader has chosen one themselves.
+      var resizeTimer;
+      window.addEventListener("resize", function () {
+        if (storedEdition()) return;
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+          applyEdition(detectEdition(), false);
+        }, 250);
       });
     })();
   </script>
