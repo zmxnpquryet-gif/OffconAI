@@ -1,6 +1,6 @@
 # OffconAI (formerly Localllmandroid)
 
-> OffconAI is an offline, local-first LLM app for Android, Windows and Linux. On Android it runs GGUF models with llama.cpp and Google LiteRT-LM; on desktop it manages four native engines — llama.cpp, Strata, PolyStrata and vLLM — with vision, native voice, document RAG and local tools, on hardware you own.
+> OffconAI is an offline, local-first LLM app for Android, Windows and Linux. On Android it runs GGUF models with llama.cpp and Google LiteRT-LM; on desktop it manages four inference engines — llama.cpp, Strata, PolyStrata and vLLM — with vision, native voice, document RAG and local tools, on hardware you own.
 
 Canonical: https://zmxnpquryet-gif.github.io/OffconAI/
 Repository: https://github.com/zmxnpquryet-gif/OffconAI
