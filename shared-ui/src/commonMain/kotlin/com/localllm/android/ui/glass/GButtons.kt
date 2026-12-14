@@ -47,6 +47,27 @@ fun GButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
+    if (LocalSeaGlassMode.current) {
+        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
+        val tone = when {
+            danger -> sg.coral
+            containerColor != null -> sg.cobalt.copy(fill = containerColor)
+            else -> sg.cobalt
+        }
+        val fg = contentColor ?: tone.ink
+        com.localllm.shared.ui.seaglass.components.SeaGlassButton(
+            onClick = onClick,
+            modifier = modifier,
+            size = com.localllm.shared.ui.seaglass.components.SeaGlassButtonSize.Sm,
+            palette = tone,
+            enabled = enabled
+        ) {
+            CompositionLocalProvider(LocalGContentColor provides fg) {
+                content()
+            }
+        }
+        return
+    }
     val bg = containerColor ?: if (danger) GlassTheme.colors.error else GlassTheme.colors.primary
     val fg = contentColor ?: if (danger) GlassTheme.colors.onErrorContainer else GlassTheme.colors.onPrimary
     val bgAlpha = when {
@@ -85,6 +106,22 @@ fun GOutlineButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
+    if (LocalSeaGlassMode.current) {
+        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
+        com.localllm.shared.ui.seaglass.components.SeaGlassButton(
+            onClick = onClick,
+            modifier = modifier,
+            size = com.localllm.shared.ui.seaglass.components.SeaGlassButtonSize.Sm,
+            palette = sg.frost,
+            style = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Subtle,
+            enabled = enabled
+        ) {
+            CompositionLocalProvider(LocalGContentColor provides sg.frost.ink) {
+                content()
+            }
+        }
+        return
+    }
     val bg = when {
         pressed -> GlassTheme.colors.surfaceVariant
         hovered && enabled -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f)

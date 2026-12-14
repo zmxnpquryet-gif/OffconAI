@@ -347,6 +347,7 @@ fun glassColors(themeName: String, dark: Boolean): GlassColors {
                 ChatGptLightCard, ChatGptLightText, baselineTertiaryLight,
                 ChatGptLightBorder, baselineErrorLight, baselineErrorContainerLight, baselineOnErrorContainerLight, Color(0xFFFFD9E2), Color(0xFF633B48))
         }
+        "seaglass" -> seaGlassCompatColors(dark)
         else -> glassColors("offcon", dark)
     }
 }
@@ -374,12 +375,20 @@ fun GlassTheme(
         else -> systemDark
     }
     val colors = glassColors(themeColorName, dark)
+    val isSeaGlass = themeColorName.equals("seaglass", ignoreCase = true)
     ApplyPlatformSystemBars(dark)
 
-    CompositionLocalProvider(
-        LocalGlassColors provides colors,
-        LocalGlassType provides glassType(),
-        LocalGContentColor provides colors.onSurface,
-        content = content
-    )
+    com.localllm.shared.ui.seaglass.theme.SeaGlassTheme(
+        colorScheme = if (dark) com.localllm.shared.ui.seaglass.theme.darkSeaGlassColorScheme() else com.localllm.shared.ui.seaglass.theme.lightSeaGlassColorScheme(),
+        grainOpacity = if (isSeaGlass) 0.20f else 0.28f,
+        tumble = if (isSeaGlass) 0.005f else 0.008f
+    ) {
+        CompositionLocalProvider(
+            LocalGlassColors provides colors,
+            LocalGlassType provides glassType(),
+            LocalGContentColor provides colors.onSurface,
+            LocalSeaGlassMode provides isSeaGlass,
+            content = content
+        )
+    }
 }

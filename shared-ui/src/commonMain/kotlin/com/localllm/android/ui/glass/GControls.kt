@@ -73,6 +73,16 @@ fun GSwitch(
     activeColor: Color = GlassTheme.colors.primary
 ) {
     val colors = GlassTheme.colors
+    if (LocalSeaGlassMode.current && onCheckedChange != null) {
+        com.localllm.shared.ui.seaglass.components.SeaGlassSwitch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = modifier,
+            enabled = enabled,
+            activePalette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
+        )
+        return
+    }
     val thumbOffset by animateFloatAsState(
         targetValue = if (checked) 1f else 0f, label = "switch"
     )
@@ -137,6 +147,19 @@ fun GSlider(
     steps: Int = 0
 ) {
     val colors = GlassTheme.colors
+    if (LocalSeaGlassMode.current) {
+        com.localllm.shared.ui.seaglass.components.SeaGlassSlider(
+            value = value,
+            onValueChange = { next ->
+                val frac = ((next - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-5f)).coerceIn(0f, 1f)
+                onValueChange(snap(frac, valueRange, steps))
+            },
+            modifier = modifier,
+            valueRange = valueRange,
+            activePalette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.cobalt
+        )
+        return
+    }
     var dragging by remember { mutableStateOf(false) }
     val currentOnValueChange by rememberUpdatedState(onValueChange)
     BoxWithConstraints(
@@ -227,6 +250,38 @@ fun GFilterChip(
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val colors = GlassTheme.colors
+    if (LocalSeaGlassMode.current) {
+        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
+        val tone = if (selected) sg.seafoam else sg.frost
+        val interaction = remember { MutableInteractionSource() }
+        CompositionLocalProvider(LocalGContentColor provides tone.ink) {
+            Row(
+                modifier = modifier
+                    .then(
+                        Modifier.adaptiveGlassSurface(
+                            cornerRadius = if (selected) 12.dp else 999.dp,
+                            fallbackBackground = colors.surfaceVariant,
+                            seaGlassTone = tone,
+                            seaGlassStyle = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Chip,
+                            interactionSource = interaction
+                        )
+                    )
+                    .hoverable(interactionSource = interaction)
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(interactionSource = interaction, indication = null, onClick = onClick)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = {
+                    leadingIcon?.let {
+                        it()
+                        Spacer(modifier = Modifier.width(6.dp))
+                    }
+                    label()
+                }
+            )
+        }
+        return
+    }
     val isDark = colors.background.luminance() < 0.5f
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
@@ -277,6 +332,14 @@ fun GLinearProgress(
     trackColor: Color = GlassTheme.colors.surfaceVariant,
     height: Dp = 4.dp
 ) {
+    if (LocalSeaGlassMode.current && progress != null) {
+        com.localllm.shared.ui.seaglass.components.WavyLinearProgressIndicator(
+            progress = progress,
+            modifier = modifier,
+            palette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
+        )
+        return
+    }
     if (progress == null) {
         val t = rememberInfiniteTransition(label = "indeterminate")
         val slide by t.animateFloat(
@@ -309,6 +372,13 @@ fun GSpinner(
     color: Color = GlassTheme.colors.primary,
     strokeWidth: Dp = 3.dp
 ) {
+    if (LocalSeaGlassMode.current) {
+        com.localllm.shared.ui.seaglass.components.MorphingSeaGlassLoader(
+            modifier = modifier,
+            palette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
+        )
+        return
+    }
     val t = rememberInfiniteTransition(label = "spin")
     val angle by t.animateFloat(
         initialValue = 0f, targetValue = 360f,

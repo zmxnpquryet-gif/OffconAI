@@ -78,6 +78,24 @@ fun GCard(
     containerColor: Color? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
+    if (LocalSeaGlassMode.current) {
+        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
+        val tone = if (containerColor != null) {
+            sg.frost.copy(fill = containerColor)
+        } else {
+            sg.frost
+        }
+        Box(
+            modifier = modifier.adaptiveGlassSurface(
+                cornerRadius = cornerRadius,
+                fallbackBackground = containerColor ?: GlassTheme.colors.surface,
+                seaGlassTone = tone,
+                seaGlassStyle = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Card
+            ),
+            content = content
+        )
+        return
+    }
     val isDark = GlassTheme.colors.background.luminance() < 0.5f
     val shape = RoundedCornerShape(cornerRadius)
     Box(
