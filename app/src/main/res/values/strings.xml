@@ -712,4 +712,8 @@
     <string name="settings_check_updates_up_to_date">Up to date (%1$s)</string>
     <string name="settings_check_updates_available">Update available: %1$s</string>
     <string name="settings_check_updates_failed">Could not check for updates (offline or unreachable).</string>
+
+    <!-- Sea Glass Design Sheet -->
+    <string name="settings_open_design_sheet">Open Sea Glass Design Sheet</string>
+    <string name="settings_design_sheet_desc">Inspect all interactive frosted Sea Glass + M3E components, optical grain, and dual-spring physics.</string>
 </resources>

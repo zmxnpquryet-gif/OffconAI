@@ -712,4 +712,8 @@
     <string name="settings_check_updates_up_to_date">已是最新版本（%1$s）</string>
     <string name="settings_check_updates_available">发现新版本：%1$s</string>
     <string name="settings_check_updates_failed">无法检查更新（离线或无法连接）。</string>
+
+    <!-- Sea Glass Design Sheet -->
+    <string name="settings_open_design_sheet">打开 Sea Glass 设计规范表</string>
+    <string name="settings_design_sheet_desc">实时体验磨砂海玻璃 + M3E 交互组件、颗粒质感与双弹簧物理动效。</string>
 </resources>

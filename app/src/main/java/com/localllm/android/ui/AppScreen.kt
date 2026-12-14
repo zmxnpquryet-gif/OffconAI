@@ -9,7 +9,8 @@ enum class AppScreen(val route: String) {
     MODELS("models"),
     SETTINGS("settings"),
     VOICE_MODE("voice_mode"),
-    API_MODE("api_mode");
+    API_MODE("api_mode"),
+    DESIGN_SHEET("design_sheet");
 
     companion object {
         fun fromRoute(route: String): AppScreen {

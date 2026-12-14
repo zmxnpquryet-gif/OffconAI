@@ -924,3 +924,22 @@
   - 로컬(파일 서빙) Playwright Chromium 159: 320/360/390/414/768/1024/1280/1440/1920 px × (모바일 UA·데스크톱 UA) 18개 조합에서 `scrollWidth == innerWidth`(오버플로 0), 뷰포트를 넘는 요소 0개.
   - 390×844 모바일 UA: `data-edition="mobile"`, h1 "A local AI in your pocket.", CTA "Download Android APK", 플랫폼 탭 Android, 스탯 4종이 Android 기준으로 렌더링 확인. 1440 데스크톱: `data-edition="desktop"`, CTA "Download Desktop", 탭 Desktop, Desktop 카탈로그 우선 확인.
   - 상호작용: 모바일에서 Desktop 탭 클릭 시 `panel-desktop` 표시, 에디션 토글 클릭 시 에디션·탭·문구가 함께 전환되고 `localStorage` 저장 후 새로고침에도 유지됨을 확인.
+
+## 2026-12-14 — 순수 `commonMain` Sea Glass + M3E 디자인 시스템 구현 및 OffconAI 통합
+
+- **목적**: Material 의존성 0%의 순수 Kotlin `commonMain` Sea Glass + M3E 디자인 시스템을 `:shared-ui`에 구축하고, `:desktop` 및 `:app`의 테마·컴포넌트·인터랙티브 디자인 시트 화면으로 통합함.
+- **신규 생성 (`shared-ui/src/commonMain/kotlin/com/localllm/shared/ui/seaglass/`)**:
+  - `theme/`: `SeaGlassColorScheme.kt`(WCAG 검증 7종 팔레트 `Seafoam`/`Aqua`/`Cobalt`/`Lilac`/`Coral`/`Amber`/`Frost` 라이트/다크), `SeaGlassTypography.kt`(`*Emphasized` 변형 포함), `SeaGlassMotion.kt`(`fastSpatial`/`defaultSpatial`/`slowSpatial`/`effects` 듀얼 스프링 + `motionScale`), `SeaGlassTheme.kt`
+  - `shapes/`: `SeaGlassShapes.kt`(9단계 코너 스케일, `MorphingRoundedCornerShape`, `rememberMorphingCornerShape`), `MorphableOrganicShape.kt`(순수 극좌표 `Circle <-> Squircle <-> Clover4 <-> Cookie8 <-> SoftBurst` 모핑 + `tumble`)
+  - `material/`: `SeaGlassStyle.kt`, `SeaGlassGrainCache.kt`(Mulberry32 PRNG 기반 200x200 `ImageBitmap` 캐시), `SeaGlassIndication.kt`, `SeaGlassModifier.kt`(5계층 광학 렌더링 + Jelly Press), `SeaGlassSurface.kt`, `SeaGlassIcons.kt`(24종 순수 `Canvas`/`Path` 아이콘)
+  - `components/`: `SeaGlassButtons.kt`, `SeaGlassButtonGroups.kt`, `SeaGlassPromptBar.kt`, `SeaGlassNavigation.kt`, `SeaGlassChipsAndControls.kt`, `SeaGlassProgress.kt`, `SeaGlassListAndCards.kt`, `SeaGlassCardsAndSwatches.kt` (전 파일 400줄 이하)
+  - `sheet/`: `SeaGlassDesignSheetScreen.kt`, `SeaGlassDesignSheetColumns.kt` (상단 Grain/Tumble/Motion 1x vs 0.3x/Light-Dark/Swatch 실시간 튜닝 바 + 반응형 3열/1열 레이아웃)
+- **기존 파일 수정 및 통합**:
+  - `:shared-ui`: `GlassSeaGlassBridge.kt` 신규 생성 및 `GlassTheme.kt`, `GPrimitives.kt`, `GButtons.kt`, `GControls.kt`, `GOverlays.kt` 수정 (`"seaglass"` 선택 시 `LocalSeaGlassMode` 기반 순수 Sea Glass 광학 렌더링 적용).
+  - `:desktop`: `DesktopUiState.kt`(`DESIGN_SHEET`), `DesktopWorkspaceScaffold.kt`, `DesktopHeaderBar.kt`, `DesktopControls.kt`, `DesktopChatComposer.kt`, `DesktopChatPane.kt`, `DesktopEmptyState.kt`, `DesktopSidebar.kt`, `DesktopModals.kt`, `DesktopCommandPalette.kt`, `DesktopStrings.kt`, `DesktopStringsLocalized.kt` 수정 (EN/KO/ZH 3개국어 및 워크스페이스 톤 유지).
+  - `:app`: `AppScreen.kt`(`DESIGN_SHEET`), `MainActivity.kt`, `SettingsScreen.kt`, `SettingsIntegrationSections.kt`, `values/strings.xml`, `values-ko/strings.xml`, `values-zh/strings.xml` 수정.
+  - 테스트: `SeaGlassDesignSystemTest.kt` 신규 생성(Material/플랫폼 임포트 0건, 400줄 상한, WCAG AA 대비, 극좌표 연속성, 그레인 캐시 검증) 및 `DesktopVisualSnapshotTest.kt`에 스냅샷 4종(`10_seaglass_design_sheet_light.png`, `11_seaglass_design_sheet_mobile.png`, `12_desktop_seaglass_light.png`, `13_desktop_seaglass_dark.png`) 추가.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 4 suites / 24 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped).
+  - 생성된 Skia 시각 스냅샷 4종 직접 열람 검수 완료(대형 카드 `densityBandStrength` 및 데스크톱 입력창 하단 여백 보정 후 재검증 통과).
+  - 후속 서브모듈·빌드·릴리스 반영: `app/src/main/cpp/llama.cpp` 서브모듈(`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`) 초기화 및 `app/build.gradle.kts` 버전 `2.4.0`(versionCode 29) 동기화 후 `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest :app:assembleDebug --console=plain` **BUILD SUCCESSFUL** 통과(Android 네이티브 CMake `arm64-v8a`/`x86_64` 및 APK 패키징 포함). `main`에 3개 원자적 커밋 반영 후 `v2.4.0` 릴리스 게시 진행.

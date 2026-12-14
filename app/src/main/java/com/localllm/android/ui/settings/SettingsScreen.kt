@@ -149,7 +149,8 @@ fun SettingsScreen(
                 ThemeAndLanguageSections(
                     settings = settings,
                     onUpdateSettings = viewModel::updateSettings,
-                    onSetLanguage = viewModel::setLanguagePreference
+                    onSetLanguage = viewModel::setLanguagePreference,
+                    onOpenDesignSheet = { viewModel.navigateTo(AppScreen.DESIGN_SHEET) }
                 )
 
                 DocumentsAndApiSections(

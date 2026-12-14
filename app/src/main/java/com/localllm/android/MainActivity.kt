@@ -91,6 +91,11 @@ class MainActivity : ComponentActivity() {
                             AppScreen.SETTINGS -> SettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                             AppScreen.VOICE_MODE -> VoiceModeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                             AppScreen.API_MODE -> ApiServerScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
+                            AppScreen.DESIGN_SHEET -> com.localllm.shared.ui.seaglass.sheet.SeaGlassDesignSheetScreen(
+                                initialDark = settings.darkModePreference == "dark",
+                                onBack = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                                modifier = Modifier.fillMaxSize()
+                            )
                             AppScreen.CHAT -> ChatScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                         }
                     }

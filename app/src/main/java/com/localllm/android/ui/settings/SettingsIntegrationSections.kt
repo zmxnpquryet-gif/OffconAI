@@ -303,7 +303,8 @@ internal fun HuggingFaceSettingsSection(
 internal fun ThemeAndLanguageSections(
     settings: GenerationSettings,
     onUpdateSettings: (GenerationSettings) -> Unit,
-    onSetLanguage: (String) -> Unit
+    onSetLanguage: (String) -> Unit,
+    onOpenDesignSheet: () -> Unit = {}
 ) {
     SettingsCard(
         title = stringResource(R.string.settings_theme_section),
@@ -342,6 +343,7 @@ internal fun ThemeAndLanguageSections(
         Spacer(modifier = Modifier.height(8.dp))
 
         val themes = listOf(
+            Triple("seaglass", "Sea Glass", Color(0xFFBCDCCC)),
             Triple("offcon", "Offcon Blue", Color(0xFF4F63F0)),
             Triple("artistic", "Artistic Purple", Color(0xFFD0BCFF)),
             Triple("liquid", "Liquid Glass", Color(0xFF7DD3FC)),
@@ -410,6 +412,17 @@ internal fun ThemeAndLanguageSections(
                     )
                 }
             }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        GText(
+            text = stringResource(R.string.settings_design_sheet_desc),
+            style = GlassTheme.type.bodySmall,
+            color = GlassTheme.colors.onSurfaceVariant
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        GOutlineButton(onClick = onOpenDesignSheet) {
+            GText(stringResource(R.string.settings_open_design_sheet))
         }
     }
 
