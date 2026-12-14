@@ -44,7 +44,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.adaptiveGlassSurface
 import com.localllm.shared.ui.OffconFonts
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 
 /**
  * Restrained, high-contrast desktop button (32dp height, 7dp radius).
@@ -60,6 +64,34 @@ fun DesktopPrimaryButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    if (LocalSeaGlassMode.current) {
+        val sg = SeaGlassTheme.colors
+        val tone = if (danger) sg.coral else sg.cobalt
+        val btnAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, animationSpec = tween(140))
+        Row(
+            modifier = modifier
+                .height(32.dp)
+                .alpha(btnAlpha)
+                .adaptiveGlassSurface(
+                    cornerRadius = 999.dp,
+                    fallbackBackground = tone.fill,
+                    seaGlassTone = tone,
+                    seaGlassStyle = SeaGlassStyles.DesktopControl,
+                    interactionSource = interaction
+                )
+                .hoverable(interaction, enabled = enabled)
+                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+                .padding(horizontal = 13.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(com.localllm.android.ui.glass.LocalGContentColor provides tone.ink) {
+                content()
+            }
+        }
+        return
+    }
     val colors = GlassTheme.colors
     val isDark = colors.background.luminance() < 0.5f
     val bg = when {
@@ -103,6 +135,33 @@ fun DesktopSecondaryButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    if (LocalSeaGlassMode.current) {
+        val sg = SeaGlassTheme.colors
+        val btnAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, animationSpec = tween(140))
+        Row(
+            modifier = modifier
+                .height(32.dp)
+                .alpha(btnAlpha)
+                .adaptiveGlassSurface(
+                    cornerRadius = 999.dp,
+                    fallbackBackground = sg.frost.fill,
+                    seaGlassTone = sg.frost,
+                    seaGlassStyle = SeaGlassStyles.DesktopControl,
+                    interactionSource = interaction
+                )
+                .hoverable(interaction, enabled = enabled)
+                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            androidx.compose.runtime.CompositionLocalProvider(com.localllm.android.ui.glass.LocalGContentColor provides sg.frost.ink) {
+                content()
+            }
+        }
+        return
+    }
     val colors = GlassTheme.colors
     val btnAlpha by animateFloatAsState(if (enabled) 1f else 0.45f, animationSpec = tween(140))
     val animatedBg by animateColorAsState(
@@ -139,11 +198,16 @@ fun <T> DesktopSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = GlassTheme.colors
+    val isSeaGlass = LocalSeaGlassMode.current
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(colors.background.copy(alpha = 0.85f))
-            .border(1.dp, colors.outline.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+            .adaptiveGlassSurface(
+                cornerRadius = if (isSeaGlass) 999.dp else 8.dp,
+                fallbackBackground = colors.background.copy(alpha = 0.85f),
+                fallbackBorderColor = colors.outline.copy(alpha = 0.65f),
+                seaGlassTone = SeaGlassTheme.colors.frost,
+                seaGlassStyle = SeaGlassStyles.Track
+            )
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -293,9 +357,13 @@ fun DesktopSectionGroup(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(10.dp))
-                .background(GlassTheme.colors.surfaceVariant.copy(alpha = 0.35f))
-                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
+                .adaptiveGlassSurface(
+                    cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 10.dp,
+                    fallbackBackground = GlassTheme.colors.surfaceVariant.copy(alpha = 0.35f),
+                    fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.65f),
+                    seaGlassTone = SeaGlassTheme.colors.frost,
+                    seaGlassStyle = SeaGlassStyles.Card
+                )
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
             content = content

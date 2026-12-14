@@ -51,7 +51,8 @@ fun DesktopCommandPaletteModal(
     onSelectConversation: (String) -> Unit,
     onSelectModel: (LlmModel) -> Unit,
     onToggleTheme: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onOpenDesignSheet: () -> Unit = {}
 ) {
     var query by remember { mutableStateOf("") }
     data class PaletteItem(val title: String, val subtitle: String, val action: () -> Unit)
@@ -60,6 +61,7 @@ fun DesktopCommandPaletteModal(
         buildList {
             add(PaletteItem(strings.newChat, "Ctrl+N") { onNewChat(); onDismiss() })
             add(PaletteItem(strings.settings, "Ctrl+,") { onOpenSettings(); onDismiss() })
+            add(PaletteItem(strings.designSheetTitle, strings.seaGlassPalette) { onOpenDesignSheet(); onDismiss() })
             add(PaletteItem("${strings.themeMode}: ${if (state.prefs.settings.darkModePreference == "dark") strings.light else strings.dark}", "Toggle theme") { onToggleTheme(); onDismiss() })
             state.discoveredModels.forEach { d ->
                 add(PaletteItem("Model: ${d.model.name}", d.source) { onSelectModel(d.model); onDismiss() })

@@ -20,7 +20,7 @@ import com.localllm.desktop.rag.WatchedFolderStatus
 import com.localllm.shared.core.SharedLanguage
 import com.localllm.shared.core.engine.SharedDownloadProgress
 
-enum class DesktopDestination { CHAT, MODELS }
+enum class DesktopDestination { CHAT, MODELS, DESIGN_SHEET }
 enum class InspectorTab { MODEL, RAG, TOOLS_DIFF }
 
 data class DesktopUiState(

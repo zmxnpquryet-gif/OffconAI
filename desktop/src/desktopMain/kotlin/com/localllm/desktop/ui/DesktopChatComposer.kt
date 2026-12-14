@@ -52,7 +52,11 @@ import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.adaptiveGlassSurface
 import com.localllm.desktop.i18n.DesktopStrings
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 
 @Composable
 internal fun DesktopComposer(
@@ -70,9 +74,13 @@ internal fun DesktopComposer(
     Column(
         modifier = modifier
             .animateContentSize(tween(150))
-            .clip(RoundedCornerShape(16.dp))
-            .background(GlassTheme.colors.surface)
-            .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(16.dp))
+            .adaptiveGlassSurface(
+                cornerRadius = if (LocalSeaGlassMode.current) 24.dp else 16.dp,
+                fallbackBackground = GlassTheme.colors.surface,
+                fallbackBorderColor = GlassTheme.colors.outline,
+                seaGlassTone = SeaGlassTheme.colors.frost,
+                seaGlassStyle = SeaGlassStyles.DesktopControl
+            )
             .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         AnimatedVisibility(

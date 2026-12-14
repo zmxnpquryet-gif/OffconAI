@@ -78,7 +78,8 @@ fun DesktopSettingsModal(
     onToggleRemoteMcp: () -> Unit = {},
     onSetLocalApi: (Boolean) -> Unit,
     onSetLanP2p: (Boolean) -> Unit,
-    initialTab: SettingsTab = SettingsTab.APPEARANCE
+    initialTab: SettingsTab = SettingsTab.APPEARANCE,
+    onOpenDesignSheet: () -> Unit = {}
 ) {
     var activeTab by remember { mutableStateOf(initialTab) }
     var showToken by remember { mutableStateOf(false) }
@@ -166,7 +167,7 @@ fun DesktopSettingsModal(
                         verticalArrangement = Arrangement.spacedBy(20.dp)
                     ) {
                         when (currentTab) {
-                            SettingsTab.APPEARANCE -> AppearanceSettingsPane(state, strings, onUpdatePrefs)
+                            SettingsTab.APPEARANCE -> AppearanceSettingsPane(state, strings, onUpdatePrefs) { onDismiss(); onOpenDesignSheet() }
                             SettingsTab.ENGINE -> DesktopEngineSettingsPane(
                                 state = state,
                                 strings = strings,
@@ -227,7 +228,8 @@ private fun SettingsNavItem(label: String, icon: ImageVector, selected: Boolean,
 private fun AppearanceSettingsPane(
     state: DesktopUiState,
     strings: DesktopStrings.Strings,
-    onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit
+    onUpdatePrefs: ((DesktopPreferences) -> DesktopPreferences) -> Unit,
+    onOpenDesignSheet: () -> Unit
 ) {
     DesktopSectionGroup(title = strings.themeMode) {
         SettingInlineRow(label = strings.themeMode) {
@@ -240,10 +242,16 @@ private fun AppearanceSettingsPane(
         DesktopDivider()
         SettingInlineRow(label = strings.themePalette) {
             DesktopSegmentedControl(
-                options = listOf("offcon" to "Default", "chatgpt" to "Emerald", "liquid" to "Blue", "cyber" to "Mint"),
+                options = listOf("offcon" to "Default", "seaglass" to strings.seaGlassPalette, "chatgpt" to "Emerald", "liquid" to "Blue", "cyber" to "Mint"),
                 selected = state.prefs.settings.themeColorName,
                 onSelect = { p -> onUpdatePrefs { it.copy(settings = it.settings.copy(themeColorName = p)) } }
             )
+        }
+        DesktopDivider()
+        SettingInlineRow(label = strings.designSheetTitle) {
+            DesktopSecondaryButton(onClick = onOpenDesignSheet) {
+                GText(strings.openDesignSheet, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
+            }
         }
     }
 

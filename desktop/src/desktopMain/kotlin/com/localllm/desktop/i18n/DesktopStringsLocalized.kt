@@ -121,7 +121,10 @@ internal object DesktopStringsLocalized {
         installedEmpty = "로컬 GGUF 모델이 없습니다. 파일을 가져오거나 다운로드 탭에서 바로 받아보세요.",
         deleteModelTitle = "모델 파일을 삭제할까요?",
         deleteModelBody = "디스크에서 해당 GGUF 파일을 삭제해 용량을 확보합니다.",
-        openModelManager = "모델 관리 열기"
+        openModelManager = "모델 관리 열기",
+        seaGlassPalette = "씨글라스",
+        designSheetTitle = "Sea Glass 디자인 시트",
+        openDesignSheet = "디자인 시트 열기"
     )
 
     val zh = DesktopStrings.Strings(
@@ -243,6 +246,9 @@ internal object DesktopStringsLocalized {
         installedEmpty = "未找到本地 GGUF 模型。可导入文件、添加目录或前往下载标签获取。",
         deleteModelTitle = "删除模型文件？",
         deleteModelBody = "将从磁盘删除此 GGUF 文件以释放空间。",
-        openModelManager = "打开模型管理"
+        openModelManager = "打开模型管理",
+        seaGlassPalette = "海玻璃",
+        designSheetTitle = "Sea Glass 设计规范表",
+        openDesignSheet = "打开设计规范表"
     )
 }

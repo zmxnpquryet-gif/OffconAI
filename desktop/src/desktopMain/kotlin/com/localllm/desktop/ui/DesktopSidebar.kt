@@ -43,10 +43,14 @@ import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.OffconMark
+import com.localllm.android.ui.glass.adaptiveGlassSurface
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopUiState
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 import java.io.File
 
 /**
@@ -206,9 +210,14 @@ fun DesktopSidebar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .background(if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f))
-                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.55f), RoundedCornerShape(8.dp))
+                .adaptiveGlassSurface(
+                    cornerRadius = if (LocalSeaGlassMode.current) 14.dp else 8.dp,
+                    fallbackBackground = if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f),
+                    fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.55f),
+                    seaGlassTone = SeaGlassTheme.colors.aqua,
+                    seaGlassStyle = SeaGlassStyles.DesktopControl,
+                    interactionSource = modelInteraction
+                )
                 .hoverable(modelInteraction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(interactionSource = modelInteraction, indication = null) { onNavigate(DesktopDestination.MODELS) }
@@ -294,6 +303,7 @@ private fun ConversationSidebarRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val isSeaGlass = LocalSeaGlassMode.current
     val rowBg by animateColorAsState(
         when {
             selected -> GlassTheme.colors.surfaceVariant
@@ -306,8 +316,19 @@ private fun ConversationSidebarRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
-            .clip(RoundedCornerShape(7.dp))
-            .background(rowBg)
+            .then(
+                if (isSeaGlass && selected) {
+                    Modifier.adaptiveGlassSurface(
+                        cornerRadius = 10.dp,
+                        fallbackBackground = rowBg,
+                        seaGlassTone = SeaGlassTheme.colors.lilac,
+                        seaGlassStyle = SeaGlassStyles.Subtle,
+                        interactionSource = interaction
+                    )
+                } else {
+                    Modifier.clip(RoundedCornerShape(7.dp)).background(rowBg)
+                }
+            )
             .hoverable(interaction)
             .pointerHoverIcon(PointerIcon.Hand)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)

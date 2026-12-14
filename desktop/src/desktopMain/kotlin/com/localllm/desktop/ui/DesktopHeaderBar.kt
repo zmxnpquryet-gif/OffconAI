@@ -39,6 +39,10 @@ import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -76,6 +80,7 @@ internal fun DesktopTopHeaderBar(
             GhostHeaderButton(label = strings.sidebarLabel, active = state.sidebarVisible, onClick = onToggleSidebar)
             val title = when (state.destination) {
                 DesktopDestination.MODELS -> strings.modelsTitle
+                DesktopDestination.DESIGN_SHEET -> strings.designSheetTitle
                 DesktopDestination.CHAT -> state.conversations.firstOrNull { it.id == state.activeConversationId }?.title ?: strings.appTitle
             }
             GText(text = title, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -95,9 +100,14 @@ internal fun DesktopTopHeaderBar(
             Row(
                 modifier = Modifier
                     .height(28.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(if (pillHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface)
-                    .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                    .adaptiveGlassSurface(
+                        cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
+                        fallbackBackground = if (pillHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
+                        fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
+                        seaGlassTone = SeaGlassTheme.colors.seafoam,
+                        seaGlassStyle = SeaGlassStyles.DesktopControl,
+                        interactionSource = pillInteraction
+                    )
                     .hoverable(pillInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = pillInteraction, indication = null, onClick = onOpenModels)
@@ -163,9 +173,14 @@ private fun TopEngineSwitcher(
         Row(
             modifier = Modifier
                 .height(28.dp)
-                .clip(RoundedCornerShape(6.dp))
-                .background(if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface)
-                .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
+                .adaptiveGlassSurface(
+                    cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
+                    fallbackBackground = if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
+                    fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
+                    seaGlassTone = SeaGlassTheme.colors.frost,
+                    seaGlassStyle = SeaGlassStyles.DesktopControl,
+                    interactionSource = interaction
+                )
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(interactionSource = interaction, indication = null) { expanded = !expanded }

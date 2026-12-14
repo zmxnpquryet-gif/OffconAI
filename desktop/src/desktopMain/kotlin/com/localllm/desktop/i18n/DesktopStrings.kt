@@ -123,7 +123,10 @@ object DesktopStrings {
         val installedEmpty: String,
         val deleteModelTitle: String,
         val deleteModelBody: String,
-        val openModelManager: String
+        val openModelManager: String,
+        val seaGlassPalette: String,
+        val designSheetTitle: String,
+        val openDesignSheet: String
     )
 
     fun of(language: SharedLanguage): Strings = when (language) {
@@ -251,6 +254,9 @@ object DesktopStrings {
         installedEmpty = "No local GGUF models found. Import a file, add a folder, or download from Catalog.",
         deleteModelTitle = "Delete model file?",
         deleteModelBody = "This deletes the GGUF file from disk to free storage space.",
-        openModelManager = "Manage Models"
+        openModelManager = "Manage Models",
+        seaGlassPalette = "Sea Glass",
+        designSheetTitle = "Sea Glass Design Sheet",
+        openDesignSheet = "Open Design Sheet"
     )
 }

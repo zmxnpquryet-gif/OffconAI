@@ -48,9 +48,13 @@ import com.localllm.android.ui.chat.PerformanceMetricsChip
 import com.localllm.android.ui.chat.ReasoningCard
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.adaptiveGlassSurface
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.shared.ui.LocalFileImage
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 import kotlinx.coroutines.delay
 
 /**
@@ -162,7 +166,7 @@ fun DesktopChatPane(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .padding(start = 24.dp, end = 24.dp, bottom = 18.dp, top = 8.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = if (LocalSeaGlassMode.current) 22.dp else 18.dp, top = 8.dp)
         )
     }
 }
@@ -198,9 +202,13 @@ private fun DesktopMessageRow(
             Column(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f))
-                    .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .adaptiveGlassSurface(
+                        cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 12.dp,
+                        fallbackBackground = GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f),
+                        fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
+                        seaGlassTone = SeaGlassTheme.colors.cobalt,
+                        seaGlassStyle = SeaGlassStyles.DesktopControl
+                    )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 message.attachment?.let { att ->

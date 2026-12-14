@@ -248,6 +248,11 @@ fun DesktopWorkspaceScaffold(
                                     initialTab = initialModelTab,
                                     modifier = Modifier.fillMaxSize()
                                 )
+                                DesktopDestination.DESIGN_SHEET -> com.localllm.shared.ui.seaglass.sheet.SeaGlassDesignSheetScreen(
+                                    initialDark = state.prefs.settings.darkModePreference == "dark",
+                                    onBack = { onNavigate(DesktopDestination.CHAT) },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
                         }
                     }
@@ -290,7 +295,8 @@ fun DesktopWorkspaceScaffold(
                         val next = if (state.prefs.settings.darkModePreference == "dark") "light" else "dark"
                         onUpdatePrefs { it.copy(settings = it.settings.copy(darkModePreference = next)) }
                     },
-                    onOpenSettings = { onSetSettingsModal(true) }
+                    onOpenSettings = { onSetSettingsModal(true) },
+                    onOpenDesignSheet = { onNavigate(DesktopDestination.DESIGN_SHEET) }
                 )
             }
 
@@ -314,7 +320,8 @@ fun DesktopWorkspaceScaffold(
                     onToggleRemoteMcp = onToggleRemoteMcp,
                     onSetLocalApi = onSetLocalApi,
                     onSetLanP2p = onSetLanP2p,
-                    initialTab = initialSettingsTab
+                    initialTab = initialSettingsTab,
+                    onOpenDesignSheet = { onNavigate(DesktopDestination.DESIGN_SHEET) }
                 )
             }
 

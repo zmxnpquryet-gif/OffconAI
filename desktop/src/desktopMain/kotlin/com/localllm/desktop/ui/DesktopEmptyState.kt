@@ -27,10 +27,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.OffconMark
+import com.localllm.android.ui.glass.adaptiveGlassSurface
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.shared.ui.OffconFonts
+import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
+import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 
 /**
  * Quiet, utilitarian empty workspace state — no marketing headlines or bloated prompt card grids.
@@ -78,9 +82,14 @@ internal fun DesktopEmptyState(
                 val hovered by interaction.collectIsHoveredAsState()
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(7.dp))
-                        .background(if (hovered) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface)
-                        .border(1.dp, GlassTheme.colors.outline.copy(alpha = if (hovered) 0.9f else 0.55f), RoundedCornerShape(7.dp))
+                        .adaptiveGlassSurface(
+                            cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 7.dp,
+                            fallbackBackground = if (hovered) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
+                            fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = if (hovered) 0.9f else 0.55f),
+                            seaGlassTone = SeaGlassTheme.colors.seafoam,
+                            seaGlassStyle = SeaGlassStyles.DesktopControl,
+                            interactionSource = interaction
+                        )
                         .hoverable(interaction)
                         .pointerHoverIcon(PointerIcon.Hand)
                         .clickable(interactionSource = interaction, indication = null) { onPickPrompt(prompt) }

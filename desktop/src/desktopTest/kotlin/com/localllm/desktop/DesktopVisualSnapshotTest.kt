@@ -29,6 +29,7 @@ import com.localllm.desktop.ui.ModelManagerTab
 import com.localllm.desktop.ui.SettingsTab
 import com.localllm.shared.core.SharedI18n
 import com.localllm.shared.core.SharedLanguage
+import com.localllm.shared.ui.seaglass.sheet.SeaGlassDesignSheetScreen
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -300,5 +301,66 @@ class DesktopVisualSnapshotTest {
             ),
             settingsTab = SettingsTab.ENGINE
         )
+
+        // 10) Sea Glass Desktop Workspace (Light)
+        renderSnapshot(
+            "12_desktop_seaglass_light.png",
+            baseState.copy(
+                prefs = baseState.prefs.copy(
+                    settings = baseState.prefs.settings.copy(
+                        darkModePreference = "light",
+                        themeColorName = "seaglass"
+                    )
+                ),
+                messages = sampleMessages
+            )
+        )
+
+        // 11) Sea Glass Desktop Workspace (Dark)
+        renderSnapshot(
+            "13_desktop_seaglass_dark.png",
+            baseState.copy(
+                prefs = baseState.prefs.copy(
+                    settings = baseState.prefs.settings.copy(
+                        darkModePreference = "dark",
+                        themeColorName = "seaglass"
+                    )
+                ),
+                messages = sampleMessages
+            )
+        )
+
+        // 12 & 13) Pure CMP Sea Glass Design Sheet (Desktop 3-column Bento + Mobile 1-column)
+        renderDesignSheetSnapshot("10_seaglass_design_sheet_light.png", width = 1400, height = 1040)
+        renderDesignSheetSnapshot("11_seaglass_design_sheet_mobile.png", width = 440, height = 1200)
+    }
+
+    private fun renderDesignSheetSnapshot(
+        fileName: String,
+        width: Int,
+        height: Int
+    ) = runBlocking {
+        val scene = ImageComposeScene(
+            width = width,
+            height = height,
+            density = Density(1f),
+            coroutineContext = coroutineContext
+        ) {
+            SeaGlassDesignSheetScreen(
+                initialDark = false,
+                animated = false
+            )
+        }
+        try {
+            val image = scene.render()
+            val bytes = image.encodeToData(EncodedImageFormat.PNG)?.bytes
+                ?: error("Failed to encode $fileName")
+            val outDir = File("build/visual-snapshots").apply { mkdirs() }
+            val outFile = File(outDir, fileName)
+            outFile.writeBytes(bytes)
+            assertTrue("$fileName must be written (>10KB), got ${bytes.size}", outFile.isFile && bytes.size > 10_000)
+        } finally {
+            scene.close()
+        }
     }
 }
