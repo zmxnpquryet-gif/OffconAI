@@ -39,6 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import org.json.JSONObject
 import java.io.File
 import java.util.Base64
 import java.util.zip.ZipEntry
@@ -371,13 +372,36 @@ class DesktopCoreFeaturesTest {
         assertTrue(strataCmd.contains("--tokenizer"))
         assertTrue(strataCmd.contains(tokVocab.parentFile.absolutePath))
         assertTrue(strataCmd.contains("--no-api-key"))
-        val strataCfg = File(strataDir, "strata-offcon.json").readText()
-        assertTrue(strataCfg.contains(ggufFile.absolutePath))
-        assertTrue(strataCfg.contains(tokVocab.parentFile.absolutePath))
+
+        // The bridge config is JSON, so paths land escaped on Windows (`C:\\dir\\file`).
+        // Parse it and compare values; a raw-text `contains` only ever held on POSIX paths.
+        val strataCfgFile = File(strataDir, "strata-offcon.json")
+        val strataCfg = JSONObject(strataCfgFile.readText())
+        assertEquals(strataBin.absolutePath, strataCfg.getString("exe"))
+        assertEquals(tokVocab.parentFile.absolutePath, strataCfg.getString("tokenizer"))
+        val strataArgs = strataCfg.getJSONArray("args").let { arr -> List(arr.length()) { arr.getString(it) } }
+        assertEquals(ggufFile.absolutePath, strataArgs[strataArgs.indexOf("--model") + 1])
+
+        // Windows-style backslash paths must survive the config write/read round trip on every host.
+        val winModel = LlmModel(
+            "m-win",
+            "Inkling 2",
+            "unsloth/Inkling-2-Mini-GGUF",
+            "Inkling.gguf",
+            sizeBytes = 100L,
+            localFilePath = "C:\\models\\strata\\Inkling.gguf"
+        )
+        manager.buildLaunchCommand(DesktopEngineKind.STRATA, strataBin, winModel, GenerationSettings(), prefs, 8091)
+        val winArgs = JSONObject(strataCfgFile.readText())
+            .getJSONArray("args")
+            .let { arr -> List(arr.length()) { arr.getString(it) } }
+        assertEquals(winModel.localFilePath, winArgs[winArgs.indexOf("--model") + 1])
 
         val pb = ProcessBuilder(strataCmd)
         manager.configureLibraryEnvironment(pb, strataBin)
-        assertTrue(pb.environment()["LD_LIBRARY_PATH"].orEmpty().contains("${strataDir.absolutePath}/rocm"))
+        // Windows has no LD_LIBRARY_PATH; the product prepends the engine libraries to PATH there.
+        val libraryPathKey = if (System.getProperty("os.name").lowercase().contains("win")) "PATH" else "LD_LIBRARY_PATH"
+        assertTrue(pb.environment()[libraryPathKey].orEmpty().contains(File(strataDir, "rocm").absolutePath))
 
         // 2) PolyStrata bridge launch also resolves server.py & VRAM reserve
         val polyDir = temp.newFolder("poly_dir")

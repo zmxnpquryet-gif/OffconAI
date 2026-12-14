@@ -943,3 +943,19 @@
   - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 4 suites / 24 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped).
   - 생성된 Skia 시각 스냅샷 4종 직접 열람 검수 완료(대형 카드 `densityBandStrength` 및 데스크톱 입력창 하단 여백 보정 후 재검증 통과).
   - 후속 서브모듈·빌드·릴리스 반영: `app/src/main/cpp/llama.cpp` 서브모듈(`b1b770d90d94cad9e9ea5b993bdbc383a522fb28`) 초기화 및 `app/build.gradle.kts` 버전 `2.4.0`(versionCode 29) 동기화 후 `:shared-core:test :desktop:desktopTest :desktop:createDistributable :app:testDebugUnitTest :app:assembleDebug --console=plain` **BUILD SUCCESSFUL** 통과(Android 네이티브 CMake `arm64-v8a`/`x86_64` 및 APK 패키징 포함). `main`에 3개 원자적 커밋 반영 후 `v2.4.0` 릴리스 게시 진행.
+
+## 2026-12-14 — v2.4.0 Release 빌드 실패 수정: Strata 브리지 설정 검증을 플랫폼 독립으로
+
+- **원인 진단**:
+  - `OffconAI Release` 런 49296547892(릴리스 `v2.4.0`, 커밋 `dece40a`)의 `Build Windows Desktop (Compose Multiplatform)` 잡이 `:desktop:desktopTest`에서 실패(`24 tests completed, 1 failed`)하고, 후속 `Build Android APK & Linux Desktop & Publish` 잡이 건너뛰어 v2.4.0 릴리스에 자산이 하나도 붙지 않았다. 같은 커밋의 `OffconAI CI`(ubuntu-latest)는 통과했으므로 OS 의존 결함이다.
+  - 실패 지점은 `DesktopCoreFeaturesTest.kt:375`의 `assertTrue(strataCfg.contains(ggufFile.absolutePath))`. `EngineLaunchSupport.buildStrataFamilyCommand`가 `org.json.JSONObject.toString(2)`로 `strata-offcon.json`을 쓰는데, org.json은 백슬래시를 `\\`로 이스케이프한다. POSIX 경로(`/home/...`)에는 백슬래시가 없어 통과했지만 Windows에서는 원문 `C:\...\Inkling.gguf`가 JSON 본문에 존재하지 않아 실패한다.
+  - 같은 테스트의 다음 줄(`tokenizer` 경로, 376)과 `LD_LIBRARY_PATH` 단언(380)도 Windows에서 곧바로 실패할 상태였다. `configureLibraryEnvironment`는 Windows에서 `PATH`를 쓰고, 380은 `${strataDir.absolutePath}/rocm`로 경로 구분자까지 POSIX로 고정하고 있었다.
+  - 제품 코드 자체는 정상이다. 이스케이프된 JSON을 Python이 읽으면 원래 경로가 복원되므로 런타임 동작에는 영향이 없고, 결함은 테스트의 문자열 비교 방식에 있다.
+- **수정 내용** (`desktop/src/desktopTest/kotlin/com/localllm/desktop/DesktopCoreFeaturesTest.kt`):
+  - 설정 파일을 `JSONObject`로 파싱해 값 단위로 단언(`exe`, `tokenizer`, `args`의 `--model`)하도록 변경. 단언을 약화시키지 않고 오히려 값 일치로 더 정확하게 검사한다.
+  - Windows 백슬래시 경로(`C:\models\strata\Inkling.gguf`)를 `localFilePath`로 넣어 설정 쓰기→파싱 왕복이 호스트 OS와 무관하게 원 경로를 보존하는지 검증하는 케이스 추가(이 케이스는 Linux에서도 이스케이프 결함을 잡아낸다).
+  - 라이브러리 경로 단언을 `os.name`에 따라 `PATH`/`LD_LIBRARY_PATH`를 선택하고 `File(strataDir, "rocm").absolutePath`로 비교하도록 수정.
+- **검증 결과**:
+  - `./gradlew :desktop:desktopTest --console=plain`(JDK 21 Temurin, Linux) — `DesktopCoreFeaturesTest` 10/10, `DesktopMtpAndMcpTest` 9/9, `SeaGlassDesignSystemTest` 4/4 통과. `DesktopVisualSnapshotTest`는 이 검증 환경에 시스템 폰트가 없어 `Could not load font`로 실패(변경과 무관한 환경 제약, CI ubuntu-latest에서는 통과).
+  - `org.json:json:20240303` 단독 재현으로 이스케이프 동작 확인: 원문 경로 `contains` = false, 파싱 후 값 비교 = true.
+  - Windows 실기 검증은 `OffconAI Release` `workflow_dispatch`(tag `v2.4.0`) 재실행으로 확인 예정.
