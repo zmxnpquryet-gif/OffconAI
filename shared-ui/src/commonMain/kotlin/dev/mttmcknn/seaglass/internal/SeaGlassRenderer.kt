@@ -41,9 +41,9 @@ internal class SeaGlassRenderer(
         // The source demo also caps the material texture at two samples per CSS px.
         val sampleScale = min(scale, 2.0)
         val nextTextureKey = TextureKey(widthDp, heightDp, sampleScale, bounded.seed)
-        val nextGeometryKey = GeometryKey(nextTextureKey, shape, bounded.tumble)
+        val nextGeometryKey = GeometryKey(nextTextureKey, shape, bounded.tumble, bounded.cornerRadiusDp)
         val nextOpticalKey = OpticalKey(nextGeometryKey, bounded.thickness, bounded.bulge, bounded.frost, bounded.grain, bounded.transmission, palette.body and 0xFFFFFF, palette.edge and 0xFFFFFF)
-        val nextGroundKey = GroundKey(nextGeometryKey, bounded.thickness, bounded.bulge, bounded.frost, bounded.elevation, bounded.transmission, palette.body and 0xFFFFFF)
+        val nextGroundKey = GroundKey(nextGeometryKey, bounded.thickness, bounded.bulge, bounded.frost, bounded.elevation, bounded.transmission, palette.body and 0xFFFFFF, palette.edge and 0xFFFFFF)
         val nextBodyKey = BodyKey(nextOpticalKey, bounded.light)
         val nextFinalKey = RenderKey(nextBodyKey, nextGroundKey)
         if (nextFinalKey == finalKey) return checkNotNull(finalImage)
@@ -52,7 +52,10 @@ internal class SeaGlassRenderer(
             textureKey = nextTextureKey
         }
         if (nextGeometryKey != geometryKey) {
-            geometry = makeGeometryField(widthDp, heightDp, shape, bounded.tumble, bounded.seed, checkNotNull(texture), rasterizeMask, cancellationProbe)
+            geometry = makeGeometryField(
+                widthDp, heightDp, shape, bounded.tumble, bounded.seed,
+                checkNotNull(texture), rasterizeMask, cancellationProbe, cornerRadiusDp = bounded.cornerRadiusDp,
+            )
             geometryKey = nextGeometryKey
         }
         val field = checkNotNull(geometry)
@@ -94,7 +97,7 @@ internal class SeaGlassRenderer(
     }
 
     private data class TextureKey(val width: Double, val height: Double, val scale: Double, val seed: Int)
-    private data class GeometryKey(val texture: TextureKey, val shape: RenderShape, val tumble: Double)
+    private data class GeometryKey(val texture: TextureKey, val shape: RenderShape, val tumble: Double, val cornerRadiusDp: Double)
     private data class OpticalKey(
         val geometry: GeometryKey,
         val thickness: Double,
@@ -113,6 +116,7 @@ internal class SeaGlassRenderer(
         val elevation: Double,
         val transmission: Double,
         val body: Int,
+        val edge: Int,
     )
     private data class BodyKey(val optics: OpticalKey, val light: Double)
     private data class RenderKey(val body: BodyKey, val ground: GroundKey)

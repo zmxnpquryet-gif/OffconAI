@@ -50,6 +50,10 @@ internal fun renderGroundLayers(
     val short = min(widthDp, heightDp)
     val transmission = settings.transmission
     val pad = MATERIAL_PADDING_DP * scale
+    val bodyR = (palette.body ushr 16) and 255
+    val bodyG = (palette.body ushr 8) and 255
+    val bodyB = palette.body and 255
+    val isDarkPigment = (0.2126 * bodyR + 0.7152 * bodyG + 0.0722 * bodyB) / 255.0 < 0.45
 
     fun layer(offsetDp: Double, blurDp: Double, color: Int, opacity: (Double) -> Double) {
         mask.fill(0.0)
@@ -108,25 +112,35 @@ internal fun renderGroundLayers(
     layer(
         offsetDp = min(16.0, settings.thickness * 0.40 + settings.elevation * 0.72 + settings.bulge * short * 0.03),
         blurDp = min(6.0, 2.5 + settings.elevation * 0.18 + settings.frost * 0.7 + settings.bulge * short * 0.018),
-        color = 0x3F4342,
-    ) { (0.18 + settings.elevation * 0.001) * (1.0 - transmission * 0.82) }
+        color = if (isDarkPigment) 0x040708 else 0x3F4342,
+    ) {
+        if (isDarkPigment) (0.38 + settings.elevation * 0.004) * (1.0 - transmission * 0.35)
+        else (0.18 + settings.elevation * 0.001) * (1.0 - transmission * 0.82)
+    }
     layer(
         offsetDp = min(8.0, settings.thickness * 0.32 + 0.8),
         blurDp = 1.4 + settings.elevation * 0.065,
-        color = 0x3D413F,
-    ) { 0.10 * (1.0 - transmission * 0.70) }
+        color = if (isDarkPigment) 0x020405 else 0x3D413F,
+    ) {
+        if (isDarkPigment) 0.28 * (1.0 - transmission * 0.30)
+        else 0.10 * (1.0 - transmission * 0.70)
+    }
 
     if (transmission > 0.001) {
-        fun tint(channel: Int): Int = (255.0 - (255 - channel) * 1.35).roundToInt().coerceIn(0, 255)
-        val tintColor = (tint((palette.body ushr 16) and 255) shl 16) or
-            (tint((palette.body ushr 8) and 255) shl 8) or tint(palette.body and 255)
+        val tintColor = if (isDarkPigment) {
+            palette.edge and 0xFFFFFF
+        } else {
+            fun tint(channel: Int): Int = (255.0 - (255 - channel) * 1.35).roundToInt().coerceIn(0, 255)
+            (tint(bodyR) shl 16) or (tint(bodyG) shl 8) or tint(bodyB)
+        }
+        val poolScale = if (isDarkPigment) 0.18 else 1.0
         val travel = 4.0 + settings.elevation * 0.56 + short * 0.055
         layer(
             offsetDp = min(22.0, settings.thickness * 0.42 + travel),
             blurDp = min(8.0, 2.8 + short * 0.033 + settings.frost * 1.6),
             color = tintColor,
         ) { y ->
-            transmission * when {
+            transmission * poolScale * when {
                 y < 0.45 -> 0.06 * y / 0.45
                 y < 0.75 -> 0.06 + (0.48 - 0.06) * (y - 0.45) / 0.30
                 else -> 0.48 + (0.94 - 0.48) * (y - 0.75) / 0.25

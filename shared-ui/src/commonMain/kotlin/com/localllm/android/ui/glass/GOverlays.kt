@@ -100,7 +100,7 @@ fun GDialog(
     dismissButton: (@Composable () -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        GCard(modifier = modifier.fillMaxWidth(), cornerRadius = if (LocalSeaGlassMode.current) 32.dp else 20.dp) {
+        GCard(modifier = modifier.fillMaxWidth(), cornerRadius = if (LocalSeaGlassMode.current) 24.dp else 20.dp) {
             Column(modifier = Modifier.padding(24.dp)) {
                 title?.let {
                     it()

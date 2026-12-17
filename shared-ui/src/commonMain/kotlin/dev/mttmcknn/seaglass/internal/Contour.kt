@@ -21,6 +21,7 @@ internal fun buildContour(
     tumble: Double = 0.025,
     seed: Int = 42,
     count: Int = 160,
+    cornerRadiusDp: Double = -1.0,
 ): List<ContourPoint> {
     val w = max(1.0, width)
     val h = max(1.0, height)
@@ -30,7 +31,14 @@ internal fun buildContour(
     val phase = DoubleArray(3) { random.nextDouble() * TAU }
     val strength = doubleArrayOf(0.70 + random.nextDouble() * 0.10, 0.18 + random.nextDouble() * 0.04)
     val samples = max(64, count)
-    val radius = if (shape == RenderShape.Capsule) short / 2.0 else short * 0.46
+    val radius = when (shape) {
+        RenderShape.Capsule -> short / 2.0
+        RenderShape.Rounded -> {
+            val cap = if (cornerRadiusDp >= 0.0) cornerRadiusDp else 28.0
+            min(short * 0.46, cap)
+        }
+        RenderShape.Disc -> short / 2.0
+    }
     val arc = PI * radius / 2.0
     val horizontal = max(0.0, w - radius * 2.0)
     val vertical = max(0.0, h - radius * 2.0)
@@ -87,7 +95,8 @@ internal fun buildContour(
     val curveLength = if (shape == RenderShape.Disc) {
         PI * (3.0 * (ellipseA + ellipseB) - sqrt((3.0 * ellipseA + ellipseB) * (ellipseA + 3.0 * ellipseB)))
     } else perimeter
-    val sigma = max(0.7, short * 0.065 / (curveLength / samples))
+    val smoothBasis = if (shape == RenderShape.Rounded) min(short, max(radius * 2.15, 24.0)) else short
+    val sigma = max(0.7, smoothBasis * 0.065 / (curveLength / samples))
     val reach = ceil(sigma * 3.0).toInt()
     val weights = DoubleArray(reach * 2 + 1) { i ->
         val distance = (i - reach).toDouble()
@@ -116,7 +125,8 @@ internal fun buildContour(
         val length = hypot(dx, dy)
         val t = i.toDouble() / samples * TAU
         val ripple = sin(t * 2.0 + phase[0]) * strength[0] + sin(t * 3.0 + phase[1]) * strength[1]
-        val displacement = short * amount * ripple
+        val tumbleBasis = if (shape == RenderShape.Rounded) min(short, max(radius * 2.5, 48.0)) else short
+        val displacement = tumbleBasis * amount * ripple
         points[offset] = smooth[offset] + dy / length * displacement
         points[offset + 1] = smooth[offset + 1] - dx / length * displacement
     }

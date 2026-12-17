@@ -14,6 +14,7 @@ internal data class RenderSettings(
     val light: Double = 315.0,
     val transmission: Double = 0.58,
     val seed: Int = 42,
+    val cornerRadiusDp: Double = -1.0,
 ) {
     fun normalized() = copy(
         frost = frost.finiteOr(0.55).coerceIn(0.0, 1.0),
@@ -24,6 +25,7 @@ internal data class RenderSettings(
         elevation = elevation.finiteOr(8.0).coerceIn(0.0, 18.0),
         light = light.finiteOr(315.0),
         transmission = transmission.finiteOr(0.58).coerceIn(0.0, 1.0),
+        cornerRadiusDp = if (cornerRadiusDp.isFinite() && cornerRadiusDp >= 0.0) cornerRadiusDp.coerceAtMost(200.0) else -1.0,
     )
 }
 

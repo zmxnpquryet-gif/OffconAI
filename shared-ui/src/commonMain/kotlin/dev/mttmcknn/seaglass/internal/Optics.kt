@@ -40,6 +40,16 @@ internal fun prepareOptics(field: GeometryField, settings: RenderSettings, palet
     val redAbsorption = 255.0 - (body[0] * 0.96 + edge[0] * 0.04)
     val greenAbsorption = 255.0 - (body[1] * 0.96 + edge[1] * 0.04)
     val blueAbsorption = 255.0 - (body[2] * 0.96 + edge[2] * 0.04)
+    val bodyLuma = (0.2126 * body[0] + 0.7152 * body[1] + 0.0722 * body[2]) / 255.0
+    val lumT = clamp((bodyLuma - 0.32) / 0.30, 0.0, 1.0)
+    val lightness = lumT * lumT * (3.0 - 2.0 * lumT)
+    val tintR = body[0] * 0.96 + edge[0] * 0.04
+    val tintG = body[1] * 0.96 + edge[1] * 0.04
+    val tintB = body[2] * 0.96 + edge[2] * 0.04
+    val weatherScale = 0.26 + (1.0 - 0.26) * lightness
+    val weatherTargetR = edge[0] + (255.0 - edge[0]) * lightness
+    val weatherTargetG = edge[1] + (255.0 - edge[1]) * lightness
+    val weatherTargetB = edge[2] + (255.0 - edge[2]) * lightness
     for (y in 0 until height) {
         if (y % 32 == 0) cancellationProbe()
         val travel = y.toDouble() / lastRow
@@ -68,12 +78,13 @@ internal fun prepareOptics(field: GeometryField, settings: RenderSettings, palet
                 (1.0 + (1.0 - shapeInv) * max(0.0, -shapeY[i].toDouble()) * 0.28) *
                 (1.0 + cloud * 0.035)
             val weathering = settings.frost * (0.06 + (cloud + 1.0) * 0.025)
-            val red = 255.0 - redAbsorption * depth
-            val green = 255.0 - greenAbsorption * depth
-            val blue = 255.0 - blueAbsorption * depth
-            colors[i * 3] = (red + (255.0 - red) * weathering).toFloat()
-            colors[i * 3 + 1] = (green + (255.0 - green) * weathering).toFloat()
-            colors[i * 3 + 2] = (blue + (255.0 - blue) * weathering).toFloat()
+            val darkScale = clamp(1.16 - depth * 0.18, 0.82, 1.08)
+            val red = tintR * darkScale + ((255.0 - redAbsorption * depth) - tintR * darkScale) * lightness
+            val green = tintG * darkScale + ((255.0 - greenAbsorption * depth) - tintG * darkScale) * lightness
+            val blue = tintB * darkScale + ((255.0 - blueAbsorption * depth) - tintB * darkScale) * lightness
+            colors[i * 3] = (red + (weatherTargetR - red) * (weathering * weatherScale)).toFloat()
+            colors[i * 3 + 1] = (green + (weatherTargetG - green) * (weathering * weatherScale)).toFloat()
+            colors[i * 3 + 2] = (blue + (weatherTargetB - blue) * (weathering * weatherScale)).toFloat()
         }
     }
     return OpticalField(normals, colors, dome, shapeY, shapeZ)
@@ -101,7 +112,15 @@ internal fun shadeBody(
     val exponent = 12.0 + (1.0 - settings.frost) * 18.0
     val reflectionWidth = 0.78 + settings.frost * 0.24
     val reflectionHeight = 0.46 + settings.frost * 0.24
+    val body = rgbComponents(palette.body)
     val edge = rgbComponents(palette.edge)
+    val bodyLuma = (0.2126 * body[0] + 0.7152 * body[1] + 0.0722 * body[2]) / 255.0
+    val lumT = clamp((bodyLuma - 0.32) / 0.30, 0.0, 1.0)
+    val lightness = lumT * lumT * (3.0 - 2.0 * lumT)
+    val specScale = 0.24 + (1.0 - 0.24) * lightness
+    val exitCatchScale = 0.16 + (1.0 - 0.16) * lightness
+    val exitAmountScale = 0.38 + (1.0 - 0.38) * lightness
+    val pitScale = 0.22 + (1.0 - 0.22) * lightness
     val width = texture.width
     val height = texture.height
     val lastRow = max(1, height - 1)
@@ -156,10 +175,12 @@ internal fun shadeBody(
             var pixel = alpha shl 24
             for (c in 0..2) {
                 var value = optics.colors[n + c].toDouble()
-                value += (255.0 - value) * surfaceLight
-                val exitColor = edge[c] + (255 - edge[c]) * exitCatch
-                value += (exitColor - value) * exitAmount
-                value += surfaceTexture
+                val darkSpec = edge[c] + (255.0 - edge[c]) * 0.28
+                val specTarget = darkSpec + (255.0 - darkSpec) * lightness
+                value += (specTarget - value) * (surfaceLight * specScale)
+                val exitColor = edge[c] + (255 - edge[c]) * (exitCatch * exitCatchScale)
+                value += (exitColor - value) * (exitAmount * exitAmountScale)
+                value += surfaceTexture * pitScale
                 pixel = pixel or (roundedChannel(value) shl (16 - c * 8))
             }
             pixels[i] = pixel

@@ -88,7 +88,7 @@ fun GCard(
         }
         Box(
             modifier = modifier.seaGlass(
-                style = seaGlassStyle(SeaGlassPreset.Card),
+                style = seaGlassStyle(SeaGlassPreset.Card).copy(cornerRadius = cornerRadius),
                 palette = tone,
                 shape = SeaGlassShape.Rounded
             ),

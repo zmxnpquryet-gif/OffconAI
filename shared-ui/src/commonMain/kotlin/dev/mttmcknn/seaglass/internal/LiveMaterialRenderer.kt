@@ -34,7 +34,7 @@ internal class LiveMaterialRenderer private constructor(
         if (widthDp < 1.0 || heightDp < 1.0) return null
         val bounded = settings.normalized()
         val fieldScale = min(1.0, sqrt(262_144.0 / (widthDp * heightDp)))
-        val key = LiveMaterialGeometryKey(widthDp, heightDp, shape, bounded.tumble, bounded.seed, fieldScale)
+        val key = LiveMaterialGeometryKey(widthDp, heightDp, shape, bounded.tumble, bounded.seed, fieldScale, bounded.cornerRadiusDp)
         // The only snapshot read lives in drawing; worker delivery redraws this
         // surface without recomposing or measuring it. Requests use plain fields.
         val ready = updates.completed.value
@@ -45,7 +45,10 @@ internal class LiveMaterialRenderer private constructor(
                     // Synchronous builds only happen on first paint or a new
                     // size, so retaining their cloud samples cannot help the
                     // next size. Tumble's worker owns the reusable cloud cache.
-                    makeLiveMaterialGeometry(widthDp, heightDp, shape, bounded.tumble, bounded.seed, composeMaskRasterizer, fieldScale)
+                    makeLiveMaterialGeometry(
+                        widthDp, heightDp, shape, bounded.tumble, bounded.seed,
+                        composeMaskRasterizer, fieldScale, cornerRadiusDp = bounded.cornerRadiusDp,
+                    )
                 }
             }
             appliedRevision = updates.invalidate(key)
@@ -74,8 +77,11 @@ internal class LiveMaterialRenderer private constructor(
             pathDensity = density
         }
         val applied = checkNotNull(geometryKey)
-        val effective = if (applied.seed == bounded.seed && applied.tumble == bounded.tumble) bounded
-            else bounded.copy(seed = applied.seed, tumble = applied.tumble)
+        val effective = if (
+            applied.seed == bounded.seed && applied.tumble == bounded.tumble &&
+            applied.cornerRadiusDp == bounded.cornerRadiusDp
+        ) bounded
+        else bounded.copy(seed = applied.seed, tumble = applied.tumble, cornerRadiusDp = applied.cornerRadiusDp)
         uniforms.update(effective, palette)
         val contour = checkNotNull(path)
         traceMaterial("SeaGlass.Ground") {

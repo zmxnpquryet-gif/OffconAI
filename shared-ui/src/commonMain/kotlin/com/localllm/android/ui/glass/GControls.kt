@@ -18,8 +18,10 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -72,13 +74,14 @@ fun GSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    activeColor: Color = GlassTheme.colors.primary
+    activeColor: Color = GlassTheme.colors.primary,
+    activeRole: SeaGlassRole = SeaGlassRole.Secondary
 ) {
     val colors = GlassTheme.colors
     if (LocalSeaGlassMode.current && onCheckedChange != null) {
         val interaction = remember { MutableInteractionSource() }
         val palette = if (checked) {
-            seaGlassPalette(SeaGlassRole.Secondary)
+            seaGlassPalette(activeRole)
         } else {
             seaGlassPalette(SeaGlassRole.Neutral)
         }
@@ -194,31 +197,40 @@ fun GFilterChip(
     onClick: () -> Unit,
     label: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    leadingIcon: (@Composable () -> Unit)? = null
+    leadingIcon: (@Composable () -> Unit)? = null,
+    selectedRole: SeaGlassRole = SeaGlassRole.Secondary
 ) {
     val colors = GlassTheme.colors
     if (LocalSeaGlassMode.current) {
-        val tone = seaGlassPalette(if (selected) SeaGlassRole.Secondary else SeaGlassRole.Neutral)
+        val isDark = colors.background.luminance() < 0.5f
+        val tone = when {
+            selected -> seaGlassPalette(selectedRole)
+            isDark -> glassPalette(colors.surfaceVariant, colors.onSurface)
+            else -> seaGlassPalette(SeaGlassRole.Neutral)
+        }
+        val chipStyle = seaGlassStyle(if (selected) SeaGlassPreset.Chip else SeaGlassPreset.Subtle)
         val interaction = remember { MutableInteractionSource() }
         CompositionLocalProvider(LocalGContentColor provides tone.ink) {
             Row(
                 modifier = modifier
+                    .defaultMinSize(minHeight = 40.dp)
                     .adaptiveGlassSurface(
-                        cornerRadius = 999.dp,
+                        cornerRadius = 20.dp,
                         fallbackBackground = colors.surfaceVariant,
                         seaGlassTone = tone,
-                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.Chip),
-                        shape = SeaGlassShape.Capsule
+                        seaGlassStyle = chipStyle,
+                        shape = SeaGlassShape.Rounded
                     )
                     .hoverable(interactionSource = interaction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .padding(horizontal = if (leadingIcon != null) 8.dp else 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
                 content = {
                     leadingIcon?.let {
                         it()
-                        Spacer(modifier = Modifier.width(6.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
                     }
                     label()
                 }
@@ -234,6 +246,7 @@ fun GFilterChip(
     ) {
         Row(
             modifier = modifier
+                .defaultMinSize(minHeight = 40.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(
                     when {
@@ -254,12 +267,13 @@ fun GFilterChip(
                 .hoverable(interactionSource = interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
+                .padding(horizontal = if (leadingIcon != null) 8.dp else 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
             content = {
                 leadingIcon?.let {
                     it()
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
                 }
                 label()
             }

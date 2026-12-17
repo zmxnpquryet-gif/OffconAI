@@ -70,6 +70,7 @@ internal fun makeLiveMaterialGeometry(
     fieldScale: Double = 1.0,
     cloudCache: LiveMaterialCloudCache? = null,
     cancellationProbe: () -> Unit = {},
+    cornerRadiusDp: Double = -1.0,
 ): LiveMaterialGeometry {
     require(widthDp.isFinite() && widthDp >= 1.0 && heightDp.isFinite() && heightDp >= 1.0)
     require(fieldScale.isFinite() && fieldScale > 0.0)
@@ -79,7 +80,10 @@ internal fun makeLiveMaterialGeometry(
         ?: makeLiveCloudTexture(widthDp, heightDp, scale, seed, cancellationProbe)
     val width = texture.width
     val height = texture.height
-    val field = makeGeometryField(widthDp, heightDp, shape, tumble, seed, texture, rasterizeMask, cancellationProbe)
+    val field = makeGeometryField(
+        widthDp, heightDp, shape, tumble, seed, texture, rasterizeMask, cancellationProbe,
+        cornerRadiusDp = cornerRadiusDp,
+    )
     var maxGradientA = 0.005f
     var maxGradientB = 0.005f
     for (i in field.alpha.indices) {

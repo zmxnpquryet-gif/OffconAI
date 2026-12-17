@@ -34,11 +34,14 @@ public data class SeaGlassStyle(
     val transmission: Float = 0.58f,
     /** Stable piece identity. Any Int, including negative seeds, is supported. */
     val seed: Int = 42,
+    /** Optional corner radius cap for [SeaGlassShape.Rounded]. Unspecified uses a bounded default. */
+    val cornerRadius: Dp = Dp.Unspecified,
 ) {
     internal fun renderSettings(): RenderSettings = RenderSettings(
         frost.toDouble(), grain.toDouble(), tumble.toDouble(), thickness.value.toDouble(),
         bulge.toDouble(), elevation.value.toDouble(), lightDegrees.toDouble(),
         transmission.toDouble(), seed,
+        if (cornerRadius == Dp.Unspecified) -1.0 else cornerRadius.value.toDouble(),
     ).normalized()
 
     public companion object {

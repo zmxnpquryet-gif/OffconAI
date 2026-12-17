@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -45,6 +46,7 @@ fun GButton(
     danger: Boolean = false,
     containerColor: Color? = null,
     contentColor: Color? = null,
+    role: SeaGlassRole? = null,
     content: @Composable RowScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -53,6 +55,7 @@ fun GButton(
     if (LocalSeaGlassMode.current) {
         val tone = when {
             danger -> seaGlassPalette(SeaGlassRole.Error)
+            role != null -> seaGlassPalette(role)
             containerColor != null -> glassPalette(containerColor, contentColor ?: GlassTheme.colors.onPrimary)
             else -> seaGlassPalette(SeaGlassRole.Primary)
         }
@@ -60,9 +63,9 @@ fun GButton(
         SeaGlassButton(
             onClick = onClick,
             modifier = modifier.then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
-            style = seaGlassStyle(SeaGlassPreset.Pill),
+            style = seaGlassStyle(SeaGlassPreset.Pill).copy(cornerRadius = 22.dp),
             palette = tone,
-            shape = SeaGlassShape.Capsule,
+            shape = SeaGlassShape.Rounded,
             enabled = enabled,
             contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
         ) {
@@ -105,19 +108,27 @@ fun GOutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    role: SeaGlassRole = SeaGlassRole.Neutral,
     content: @Composable RowScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     if (LocalSeaGlassMode.current) {
-        val tone = seaGlassPalette(SeaGlassRole.Neutral)
+        val colors = GlassTheme.colors
+        val tone = when {
+            role != SeaGlassRole.Neutral -> seaGlassPalette(role)
+            colors.background.luminance() < 0.5f -> glassPalette(colors.surfaceVariant, colors.onSurface)
+            else -> seaGlassPalette(SeaGlassRole.Neutral)
+        }
         SeaGlassButton(
             onClick = onClick,
             modifier = modifier.then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
-            style = seaGlassStyle(SeaGlassPreset.Subtle),
+            style = seaGlassStyle(
+                if (role == SeaGlassRole.Neutral) SeaGlassPreset.Subtle else SeaGlassPreset.Chip
+            ).copy(cornerRadius = 22.dp),
             palette = tone,
-            shape = SeaGlassShape.Capsule,
+            shape = SeaGlassShape.Rounded,
             enabled = enabled,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
         ) {

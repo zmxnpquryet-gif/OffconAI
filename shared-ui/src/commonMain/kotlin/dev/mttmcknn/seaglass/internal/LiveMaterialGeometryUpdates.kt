@@ -124,6 +124,7 @@ private suspend fun buildLiveGeometry(key: LiveMaterialGeometryKey, clouds: Live
                 key.widthDp, key.heightDp, key.shape, key.tumble, key.seed,
                 composeMaskRasterizer, key.fieldScale, clouds,
                 cancellationProbe = { context.ensureActive() },
+                cornerRadiusDp = key.cornerRadiusDp,
             )
         }
     }

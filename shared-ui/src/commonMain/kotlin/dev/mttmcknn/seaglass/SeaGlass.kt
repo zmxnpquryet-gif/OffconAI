@@ -126,7 +126,7 @@ private fun Modifier.seaGlassMaterial(
     }
     val material = cpuSeaGlass(style, palette, shape)
     if (!clipContent) return material
-    val outline = remember(style.tumble, style.seed, shape) { TumbledOutline(shape, style) }
+    val outline = remember(style.tumble, style.seed, style.cornerRadius, shape) { TumbledOutline(shape, style) }
     return material.clip(outline).then(
         if (focusBorder != null) Modifier.border(2.dp, focusBorder, outline) else Modifier,
     )
@@ -172,7 +172,7 @@ private fun Modifier.cpuSeaGlass(style: SeaGlassStyle, palette: SeaGlassPalette,
             }
         }
     }
-    val outline = remember(style.tumble, style.seed, shape) { TumbledOutline(shape, style) }
+    val outline = remember(style.tumble, style.seed, style.cornerRadius, shape) { TumbledOutline(shape, style) }
     return this.onSizeChanged { dimensions = it }.drawBehind {
         val ready = image
         if (ready != null) {
@@ -209,9 +209,10 @@ private data class RenderRequest(
 
 private data class TumbledOutline(val shape: SeaGlassShape, val style: SeaGlassStyle) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val settings = style.renderSettings()
         val points = buildContour(
             size.width / density.density.toDouble(), size.height / density.density.toDouble(),
-            shape.renderShape(), style.renderSettings().tumble, style.seed,
+            shape.renderShape(), settings.tumble, style.seed, cornerRadiusDp = settings.cornerRadiusDp,
         )
         return Outline.Generic(contourToPath(contourSegments(points), density.density.toDouble()))
     }

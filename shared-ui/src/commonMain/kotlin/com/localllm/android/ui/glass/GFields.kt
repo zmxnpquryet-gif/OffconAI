@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
@@ -62,6 +63,12 @@ fun GTextField(
         }
         val fieldShape = RoundedCornerShape(14.dp)
         val fieldModifier = if (LocalSeaGlassMode.current) {
+            val darkCanvas = colors.background.luminance() < 0.5f
+            val neutralTone = if (darkCanvas) {
+                glassPalette(colors.surfaceVariant, colors.onSurface)
+            } else {
+                seaGlassPalette(SeaGlassRole.Neutral)
+            }
             Modifier
                 .fillMaxWidth()
                 .adaptiveGlassSurface(
@@ -69,11 +76,9 @@ fun GTextField(
                     fallbackBackground = colors.surface.copy(alpha = 0.55f),
                     fallbackBorderColor = if (focused) colors.primary.copy(alpha = 0.6f)
                     else colors.outline.copy(alpha = 0.25f),
-                    seaGlassTone = seaGlassPalette(
-                        if (focused) SeaGlassRole.Primary else SeaGlassRole.Neutral
-                    ),
+                    seaGlassTone = if (focused) seaGlassPalette(SeaGlassRole.Primary) else neutralTone,
                     seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle),
-                    shape = SeaGlassShape.Capsule
+                    shape = SeaGlassShape.Rounded
                 )
         } else {
             Modifier

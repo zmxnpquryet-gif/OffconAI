@@ -92,9 +92,15 @@ internal val SeaGlassBodyShader = """
             * (1.0 + (1.0 - shapeNormal.z) * max(0.0, -shapeNormal.y) * 0.28)
             * (1.0 + cloud * 0.035);
         float weathering = frost * (0.06 + (cloud + 1.0) * 0.025);
+        float bodyLuma = dot(bodyColor, float3(0.2126, 0.7152, 0.0722));
+        float lumT = clamp((bodyLuma - 0.32) / 0.30, 0.0, 1.0);
+        float lightness = lumT * lumT * (3.0 - 2.0 * lumT);
         float3 tint = bodyColor * 0.96 + edgeColor * 0.04;
-        float3 color = 1.0 - (1.0 - tint) * depth;
-        color += (1.0 - color) * weathering;
+        float3 lightBody = 1.0 - (1.0 - tint) * depth;
+        float3 darkBody = tint * clamp(1.16 - depth * 0.18, 0.82, 1.08);
+        float3 color = mix(darkBody, lightBody, lightness);
+        float3 weatherTarget = mix(edgeColor, float3(1.0), lightness);
+        color += (weatherTarget - color) * (weathering * mix(0.26, 1.0, lightness));
 
         float lx = lightDirection.x;
         float ly = lightDirection.y;
@@ -123,10 +129,11 @@ internal val SeaGlassBodyShader = """
         float exitAmount = clamp(transmission * (0.10 * flow + 1.65 * shoulder)
             * (0.96 - thickness * 0.005), 0.0, 0.96);
         float exitCatch = pow(max(0.0, 1.0 - shapeNormal.z), 2.2) * lowerFacing * 0.85;
-        color += (1.0 - color) * (reflection + scatter + upperTurn);
-        float3 exitColor = edgeColor + (1.0 - edgeColor) * exitCatch;
-        color += (exitColor - color) * exitAmount;
-        color += (palePits / 255.0 + matte) * (1.0 - exitAmount * 0.45);
+        float3 specTarget = mix(mix(edgeColor, float3(1.0), 0.28), float3(1.0), lightness);
+        color += (specTarget - color) * (reflection + scatter + upperTurn) * mix(0.24, 1.0, lightness);
+        float3 exitColor = edgeColor + (1.0 - edgeColor) * (exitCatch * mix(0.16, 1.0, lightness));
+        color += (exitColor - color) * (exitAmount * mix(0.38, 1.0, lightness));
+        color += (palePits / 255.0 + matte) * mix(0.22, 1.0, lightness) * (1.0 - exitAmount * 0.45);
         return half4(clamp(color, 0.0, 1.0), 1.0);
     }
 """.trimIndent()

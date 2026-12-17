@@ -235,8 +235,9 @@ internal fun makeGeometryField(
     texture: TextureField,
     rasterizeMask: MaskRasterizer,
     cancellationProbe: () -> Unit = {},
+    cornerRadiusDp: Double = -1.0,
 ): GeometryField {
-    val segments = contourSegments(buildContour(w, h, shape, tumble, seed))
+    val segments = contourSegments(buildContour(w, h, shape, tumble, seed, cornerRadiusDp = cornerRadiusDp))
     val width = texture.width
     val height = texture.height
     val scale = texture.scale

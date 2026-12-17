@@ -175,27 +175,27 @@ private val baselineOnErrorContainerLight = Color(0xFF410002)
 private fun seaGlassCompatColors(dark: Boolean): GlassColors {
     if (dark) {
         return GlassColors(
-            background = Color(0xFF101619),
+            background = Color(0xFF0E1417),
             onBackground = Color(0xFFE8EFEC),
-            surface = Color(0xFF1B2427),
+            surface = Color(0xFF161F24),
             onSurface = Color(0xFFE8EFEC),
-            surfaceVariant = Color(0xFF243034),
+            surfaceVariant = Color(0xFF1F2C33),
             onSurfaceVariant = Color(0xFFA8B6B2),
             primary = SeaGlassPalette.Lagoon.body,
             onPrimary = Color(0xFF142430),
-            primaryContainer = Color(0xFF25324B),
-            onPrimaryContainer = Color(0xFFDCE8FA),
+            primaryContainer = Color(0xFF1C4363),
+            onPrimaryContainer = Color(0xFFE4F2FF),
             secondary = SeaGlassPalette.Mint.body,
             onSecondary = Color(0xFF14251F),
-            secondaryContainer = Color(0xFF253D36),
-            onSecondaryContainer = Color(0xFFD3F0E3),
+            secondaryContainer = Color(0xFF194B40),
+            onSecondaryContainer = Color(0xFFDFFAF0),
             tertiary = SeaGlassPalette.Lilac.body,
-            outline = Color(0xFF364347),
+            outline = Color(0xFF2E3C41),
             error = SeaGlassPalette.Rose.body,
-            errorContainer = Color(0xFF472C2A),
-            onErrorContainer = Color(0xFFFBE1DD),
-            tertiaryContainer = Color(0xFF3A2942),
-            onTertiaryContainer = Color(0xFFF1E2F6)
+            errorContainer = Color(0xFF572A3A),
+            onErrorContainer = Color(0xFFFFE8F0),
+            tertiaryContainer = Color(0xFF3E2A59),
+            onTertiaryContainer = Color(0xFFF5EAFF)
         )
     }
     return GlassColors(

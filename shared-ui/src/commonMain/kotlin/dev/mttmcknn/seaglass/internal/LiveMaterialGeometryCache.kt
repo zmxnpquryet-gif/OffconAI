@@ -11,6 +11,7 @@ internal data class LiveMaterialGeometryKey(
     val seed: Int,
     /** The effective sampling scale, already capped to 1.0. */
     val fieldScale: Double,
+    val cornerRadiusDp: Double = -1.0,
 )
 
 /**
