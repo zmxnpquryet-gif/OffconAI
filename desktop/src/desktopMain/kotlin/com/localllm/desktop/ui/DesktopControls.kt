@@ -48,6 +48,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassAccentCycle
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.shared.ui.OffconFonts
@@ -210,10 +211,11 @@ fun <T> DesktopSegmentedControl(
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        options.forEach { (value, label) ->
+        options.forEachIndexed { index, (value, label) ->
             val isSelected = value == selected
             val interaction = remember { MutableInteractionSource() }
             val hovered by interaction.collectIsHoveredAsState()
+            val selectedTone = seaGlassPalette(seaGlassAccentCycle(index))
             val segBg by animateColorAsState(
                 when {
                     isSelected -> colors.surfaceVariant
@@ -224,8 +226,20 @@ fun <T> DesktopSegmentedControl(
             )
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(segBg)
+                    .then(
+                        if (isSeaGlass && isSelected) {
+                            Modifier.adaptiveGlassSurface(
+                                cornerRadius = 999.dp,
+                                fallbackBackground = segBg,
+                                seaGlassTone = selectedTone,
+                                seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
+                            )
+                        } else {
+                            Modifier
+                                .clip(RoundedCornerShape(if (isSeaGlass) 999.dp else 6.dp))
+                                .background(segBg)
+                        }
+                    )
                     .hoverable(interaction)
                     .pointerHoverIcon(PointerIcon.Hand)
                     .clickable(interactionSource = interaction, indication = null) { onSelect(value) }
@@ -236,7 +250,11 @@ fun <T> DesktopSegmentedControl(
                     text = label,
                     fontSize = 12.5.sp,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isSelected) colors.onSurface else colors.onSurfaceVariant,
+                    color = when {
+                        isSeaGlass && isSelected -> selectedTone.ink
+                        isSelected -> colors.onSurface
+                        else -> colors.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

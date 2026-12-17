@@ -29,7 +29,14 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.OffconMark
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
+import dev.mttmcknn.seaglass.SeaGlassShape
+import dev.mttmcknn.seaglass.seaGlass
 
 @Composable
 internal fun EmptyChatPlaceholder(
@@ -127,25 +134,47 @@ internal fun EmptyChatPlaceholder(
 
         Column {
             val suggestions = listOf(
-                Triple(stringResource(R.string.chat_empty_suggest_docs), GIcons.Description, stringResource(R.string.chat_empty_suggest_docs)),
-                Triple(stringResource(R.string.chat_empty_suggest_models), GIcons.Memory, stringResource(R.string.chat_empty_suggest_models)),
-                Triple(stringResource(R.string.chat_empty_suggest_api), GIcons.Dns, stringResource(R.string.chat_empty_suggest_api))
+                Triple(stringResource(R.string.chat_empty_suggest_docs), GIcons.Description, SeaGlassRole.Secondary),
+                Triple(stringResource(R.string.chat_empty_suggest_models), GIcons.Memory, SeaGlassRole.Primary),
+                Triple(stringResource(R.string.chat_empty_suggest_api), GIcons.Dns, SeaGlassRole.Warm)
             )
-            suggestions.forEachIndexed { index, (label, icon, prompt) ->
+            val isSeaGlass = LocalSeaGlassMode.current
+            suggestions.forEachIndexed { index, (label, icon, role) ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable { onSampleClick(prompt) }
+                        .clickable { onSampleClick(label) }
                         .padding(horizontal = 4.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GIcon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = GlassTheme.colors.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (isSeaGlass) {
+                        val badgeTone = seaGlassPalette(role)
+                        Box(
+                            modifier = Modifier
+                                .size(30.dp)
+                                .seaGlass(
+                                    style = seaGlassStyle(SeaGlassPreset.Subtle).copy(elevation = 2.dp),
+                                    palette = badgeTone,
+                                    shape = SeaGlassShape.Disc
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            GIcon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = badgeTone.ink,
+                                modifier = Modifier.size(15.dp)
+                            )
+                        }
+                    } else {
+                        GIcon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = GlassTheme.colors.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                     Spacer(modifier = Modifier.width(12.dp))
                     GText(
                         text = label,

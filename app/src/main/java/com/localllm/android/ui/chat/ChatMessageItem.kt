@@ -1,4 +1,4 @@
-﻿package com.localllm.android.ui.chat
+package com.localllm.android.ui.chat
 
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -38,7 +38,13 @@ import com.localllm.android.ui.glass.GIconButton
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.OffconMark
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
+import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.android.ui.markdown.MarkdownText
 
 @Composable
@@ -71,8 +77,12 @@ fun ChatMessageItem(
             Column(
                 modifier = Modifier
                     .widthIn(max = 360.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(GlassTheme.colors.surfaceVariant)
+                    .adaptiveGlassSurface(
+                        cornerRadius = 14.dp,
+                        fallbackBackground = GlassTheme.colors.surfaceVariant,
+                        seaGlassTone = seaGlassPalette(SeaGlassRole.Tertiary),
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
+                    )
                     .padding(12.dp)
             ) {
                 GText(
@@ -103,9 +113,13 @@ fun ChatMessageItem(
             Column(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(GlassTheme.colors.surfaceVariant)
-                    .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(14.dp))
+                    .adaptiveGlassSurface(
+                        cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 14.dp,
+                        fallbackBackground = GlassTheme.colors.surfaceVariant,
+                        fallbackBorderColor = GlassTheme.colors.outline,
+                        seaGlassTone = seaGlassPalette(SeaGlassRole.Primary),
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
+                    )
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             ) {
                 // Attached file preview
@@ -156,7 +170,11 @@ fun ChatMessageItem(
                     MarkdownText(
                         markdown = message.content,
                         style = GlassTheme.type.bodyLarge,
-                        color = GlassTheme.colors.onSurface
+                        color = if (LocalSeaGlassMode.current) {
+                            seaGlassPalette(SeaGlassRole.Primary).ink
+                        } else {
+                            GlassTheme.colors.onSurface
+                        }
                     )
                 }
             }

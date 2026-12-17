@@ -1,4 +1,4 @@
-﻿package com.localllm.android
+package com.localllm.android
 
 import android.content.res.Configuration
 import android.os.Bundle
@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -92,7 +93,11 @@ class MainActivity : ComponentActivity() {
                             AppScreen.VOICE_MODE -> VoiceModeScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                             AppScreen.API_MODE -> ApiServerScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                             AppScreen.DESIGN_SHEET -> com.localllm.shared.ui.seaglass.sheet.SeaGlassDesignSheetScreen(
-                                initialDark = settings.darkModePreference == "dark",
+                                initialDark = when (settings.darkModePreference) {
+                                    "dark" -> true
+                                    "light" -> false
+                                    else -> isSystemInDarkTheme()
+                                },
                                 onBack = { viewModel.navigateTo(AppScreen.SETTINGS) },
                                 modifier = Modifier.fillMaxSize()
                             )

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +54,7 @@ import com.localllm.android.ui.glass.GScaffold
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTopBar
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.SeaGlassRole
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -156,28 +159,34 @@ fun ModelManagerScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     GFilterChip(
                         selected = selectedFilter == "ALL",
                         onClick = { selectedFilter = "ALL" },
-                        label = { GText(stringResource(R.string.model_manager_tab_all_count, models.size)) }
+                        label = { GText(stringResource(R.string.model_manager_tab_all_count, models.size), fontSize = 12.sp, maxLines = 1) },
+                        selectedRole = SeaGlassRole.Primary
                     )
                     GFilterChip(
                         selected = selectedFilter == "DOWNLOADED",
                         onClick = { selectedFilter = "DOWNLOADED" },
-                        label = { GText(stringResource(R.string.model_manager_tab_downloaded_count, models.count { it.isDownloaded })) }
+                        label = { GText(stringResource(R.string.model_manager_tab_downloaded_count, models.count { it.isDownloaded }), fontSize = 12.sp, maxLines = 1) },
+                        selectedRole = SeaGlassRole.Secondary
                     )
                     GFilterChip(
                         selected = selectedFilter == "LLAMA_CPP",
                         onClick = { selectedFilter = "LLAMA_CPP" },
-                        label = { GText(stringResource(R.string.tab_gguf)) }
+                        label = { GText(stringResource(R.string.tab_gguf), fontSize = 12.sp, maxLines = 1) },
+                        selectedRole = SeaGlassRole.Tertiary
                     )
                     GFilterChip(
                         selected = selectedFilter == "LITE_RT",
                         onClick = { selectedFilter = "LITE_RT" },
-                        label = { GText(stringResource(R.string.tab_litert)) }
+                        label = { GText(stringResource(R.string.tab_litert), fontSize = 12.sp, maxLines = 1) },
+                        selectedRole = SeaGlassRole.Warm
                     )
                 }
 

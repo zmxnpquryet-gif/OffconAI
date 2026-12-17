@@ -39,6 +39,12 @@ import com.localllm.android.ui.glass.GMenu
 import com.localllm.android.ui.glass.GMenuItem
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
+import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
 
 @Composable
 fun ChatTopBar(
@@ -79,9 +85,15 @@ fun ChatTopBar(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(GlassTheme.colors.surface)
-                .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(10.dp))
+                .adaptiveGlassSurface(
+                    cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 10.dp,
+                    fallbackBackground = GlassTheme.colors.surface,
+                    fallbackBorderColor = GlassTheme.colors.outline,
+                    seaGlassTone = seaGlassPalette(
+                        if (activeModel != null) SeaGlassRole.Secondary else SeaGlassRole.Warm
+                    ),
+                    seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
+                )
                 .clickable { isModelMenuExpanded = true }
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center

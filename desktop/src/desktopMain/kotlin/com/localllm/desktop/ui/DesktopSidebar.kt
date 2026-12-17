@@ -209,14 +209,18 @@ fun DesktopSidebar(
         // Bottom active model / hardware readout (clicks to Model Manager)
         val modelInteraction = remember { MutableInteractionSource() }
         val modelHover by modelInteraction.collectIsHoveredAsState()
+        val isSeaGlass = LocalSeaGlassMode.current
+        val modelCardTone = seaGlassPalette(
+            if (state.isModelLoaded) SeaGlassRole.Secondary else SeaGlassRole.Warm
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .adaptiveGlassSurface(
-                    cornerRadius = if (LocalSeaGlassMode.current) 14.dp else 8.dp,
+                    cornerRadius = if (isSeaGlass) 14.dp else 8.dp,
                     fallbackBackground = if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f),
                     fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.55f),
-                    seaGlassTone = seaGlassPalette(SeaGlassRole.Tertiary),
+                    seaGlassTone = modelCardTone,
                     seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                 )
                 .hoverable(modelInteraction)
@@ -237,14 +241,14 @@ fun DesktopSidebar(
                     text = state.activeModel?.name ?: strings.noModelLoaded,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = GlassTheme.colors.onSurface,
+                    color = if (isSeaGlass) modelCardTone.ink else GlassTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 GText(
                     text = state.hardware.summaryLine,
                     fontSize = 10.5.sp,
-                    color = GlassTheme.colors.onSurfaceVariant,
+                    color = if (isSeaGlass) modelCardTone.ink.copy(alpha = 0.75f) else GlassTheme.colors.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

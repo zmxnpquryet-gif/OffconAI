@@ -32,6 +32,7 @@ import com.localllm.android.ui.glass.OffconMark
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassAccentCycle
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
@@ -79,16 +80,18 @@ internal fun DesktopEmptyState(
 
         Spacer(modifier = Modifier.height(22.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            strings.quickPrompts.forEach { (title, prompt) ->
+            val isSeaGlass = LocalSeaGlassMode.current
+            strings.quickPrompts.forEachIndexed { index, (title, prompt) ->
                 val interaction = remember { MutableInteractionSource() }
                 val hovered by interaction.collectIsHoveredAsState()
+                val tone = seaGlassPalette(seaGlassAccentCycle(index))
                 Row(
                     modifier = Modifier
                         .adaptiveGlassSurface(
-                            cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 7.dp,
+                            cornerRadius = if (isSeaGlass) 999.dp else 7.dp,
                             fallbackBackground = if (hovered) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
                             fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = if (hovered) 0.9f else 0.55f),
-                            seaGlassTone = seaGlassPalette(SeaGlassRole.Secondary),
+                            seaGlassTone = tone,
                             seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                         )
                         .hoverable(interaction)
@@ -97,7 +100,11 @@ internal fun DesktopEmptyState(
                         .padding(horizontal = 12.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GText(title, fontSize = 12.sp, color = GlassTheme.colors.onSurface)
+                    GText(
+                        title,
+                        fontSize = 12.sp,
+                        color = if (isSeaGlass) tone.ink else GlassTheme.colors.onSurface
+                    )
                 }
             }
         }

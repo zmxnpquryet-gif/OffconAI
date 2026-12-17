@@ -99,14 +99,22 @@ internal fun DesktopTopHeaderBar(
             // Active Model pill (opens Model Manager)
             val pillInteraction = remember { MutableInteractionSource() }
             val pillHover by pillInteraction.collectIsHoveredAsState()
+            val isSeaGlass = LocalSeaGlassMode.current
+            val modelPillTone = seaGlassPalette(
+                when {
+                    state.isModelLoaded -> SeaGlassRole.Secondary
+                    state.isModelLoading -> SeaGlassRole.Warm
+                    else -> SeaGlassRole.Neutral
+                }
+            )
             Row(
                 modifier = Modifier
                     .height(28.dp)
                     .adaptiveGlassSurface(
-                        cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
+                        cornerRadius = if (isSeaGlass) 999.dp else 6.dp,
                         fallbackBackground = if (pillHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
                         fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                        seaGlassTone = seaGlassPalette(SeaGlassRole.Secondary),
+                        seaGlassTone = modelPillTone,
                         seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                     )
                     .hoverable(pillInteraction)
@@ -136,12 +144,16 @@ internal fun DesktopTopHeaderBar(
                     },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
-                    color = GlassTheme.colors.onSurface,
+                    color = if (isSeaGlass) modelPillTone.ink else GlassTheme.colors.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 state.activeModel?.quantization?.takeIf { it.isNotBlank() }?.let { q ->
-                    GText(q, fontSize = 10.5.sp, color = GlassTheme.colors.onSurfaceVariant)
+                    GText(
+                        q,
+                        fontSize = 10.5.sp,
+                        color = if (isSeaGlass) modelPillTone.ink.copy(alpha = 0.72f) else GlassTheme.colors.onSurfaceVariant
+                    )
                 }
             }
 
@@ -171,14 +183,16 @@ private fun TopEngineSwitcher(
     }
 
     Box {
+        val isSeaGlass = LocalSeaGlassMode.current
+        val switcherTone = seaGlassPalette(SeaGlassRole.Warm)
         Row(
             modifier = Modifier
                 .height(28.dp)
                 .adaptiveGlassSurface(
-                    cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
+                    cornerRadius = if (isSeaGlass) 999.dp else 6.dp,
                     fallbackBackground = if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
                     fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                    seaGlassTone = seaGlassPalette(SeaGlassRole.Neutral),
+                    seaGlassTone = switcherTone,
                     seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                 )
                 .hoverable(interaction)
@@ -188,8 +202,18 @@ private fun TopEngineSwitcher(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            GText(currentLabel, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onSurface)
-            GIcon(GIcons.ArrowDown, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(12.dp))
+            GText(
+                currentLabel,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (isSeaGlass) switcherTone.ink else GlassTheme.colors.onSurface
+            )
+            GIcon(
+                GIcons.ArrowDown,
+                contentDescription = null,
+                tint = if (isSeaGlass) switcherTone.ink.copy(alpha = 0.75f) else GlassTheme.colors.onSurfaceVariant,
+                modifier = Modifier.size(12.dp)
+            )
         }
 
         if (expanded) {
@@ -267,15 +291,29 @@ private fun SwitcherRow(label: String, meta: String, selected: Boolean, onClick:
 private fun GhostHeaderButton(label: String, active: Boolean, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val isSeaGlass = LocalSeaGlassMode.current
+    val activeTone = seaGlassPalette(SeaGlassRole.Tertiary)
     Box(
         modifier = Modifier
             .height(28.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(
-                when {
-                    active -> GlassTheme.colors.surfaceVariant
-                    hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.65f)
-                    else -> Color.Transparent
+            .then(
+                if (isSeaGlass && active) {
+                    Modifier.adaptiveGlassSurface(
+                        cornerRadius = 999.dp,
+                        fallbackBackground = GlassTheme.colors.surfaceVariant,
+                        seaGlassTone = activeTone,
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
+                    )
+                } else {
+                    Modifier
+                        .clip(RoundedCornerShape(if (isSeaGlass) 999.dp else 6.dp))
+                        .background(
+                            when {
+                                active -> GlassTheme.colors.surfaceVariant
+                                hovered -> GlassTheme.colors.surfaceVariant.copy(alpha = 0.65f)
+                                else -> Color.Transparent
+                            }
+                        )
                 }
             )
             .hoverable(interaction)
@@ -288,7 +326,11 @@ private fun GhostHeaderButton(label: String, active: Boolean, onClick: () -> Uni
             text = label,
             fontSize = 12.sp,
             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-            color = if (active) GlassTheme.colors.onSurface else GlassTheme.colors.onSurfaceVariant
+            color = when {
+                isSeaGlass && active -> activeTone.ink
+                active -> GlassTheme.colors.onSurface
+                else -> GlassTheme.colors.onSurfaceVariant
+            }
         )
     }
 }

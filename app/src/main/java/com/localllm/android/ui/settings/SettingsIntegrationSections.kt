@@ -7,8 +7,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -32,6 +36,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.R
@@ -54,6 +59,7 @@ import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GTextField
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.SeaGlassRole
 
 @Composable
 internal fun McpSettingsSection(
@@ -70,7 +76,8 @@ internal fun McpSettingsSection(
 
     SettingsCard(
         title = stringResource(R.string.settings_mcp_section),
-        icon = GIcons.Hub
+        icon = GIcons.Hub,
+        accentRole = SeaGlassRole.Tertiary
     ) {
         GText(
             text = stringResource(R.string.settings_mcp_desc),
@@ -163,7 +170,8 @@ internal fun ToolDialectSettingsSection(
 ) {
     SettingsCard(
         title = stringResource(R.string.settings_tool_template_title),
-        icon = GIcons.Bolt
+        icon = GIcons.Bolt,
+        accentRole = SeaGlassRole.Tertiary
     ) {
         GText(
             text = stringResource(R.string.settings_tool_template_desc),
@@ -173,8 +181,9 @@ internal fun ToolDialectSettingsSection(
         Spacer(modifier = Modifier.height(8.dp))
         ToolCallTemplate.entries.chunked(3).forEach { chunk ->
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
                 chunk.forEach { option ->
                     GFilterChip(
@@ -186,10 +195,15 @@ internal fun ToolDialectSettingsSection(
                                     ToolCallTemplate.AUTO -> stringResource(R.string.settings_tool_template_auto)
                                     ToolCallTemplate.NONE -> stringResource(R.string.settings_tool_template_off)
                                     else -> option.shortLabel
-                                }
+                                },
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                        ,
+                        selectedRole = SeaGlassRole.Tertiary
                     )
                 }
                 repeat(3 - chunk.size) { Spacer(modifier = Modifier.weight(1f)) }
@@ -209,7 +223,8 @@ internal fun ToolDialectSettingsSection(
             title = stringResource(R.string.settings_tool_calls_title),
             subtitle = stringResource(R.string.settings_tool_calls_desc),
             checked = !settings.toolCallsEnabled,
-            onCheckedChange = { onUpdateSettings(settings.copy(toolCallsEnabled = !it)) }
+            onCheckedChange = { onUpdateSettings(settings.copy(toolCallsEnabled = !it)) },
+            activeRole = SeaGlassRole.Tertiary
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -217,7 +232,8 @@ internal fun ToolDialectSettingsSection(
             title = stringResource(R.string.settings_builtin_prompt_title),
             subtitle = stringResource(R.string.settings_builtin_prompt_desc),
             checked = !settings.builtInSystemPromptEnabled,
-            onCheckedChange = { onUpdateSettings(settings.copy(builtInSystemPromptEnabled = !it)) }
+            onCheckedChange = { onUpdateSettings(settings.copy(builtInSystemPromptEnabled = !it)) },
+            activeRole = SeaGlassRole.Tertiary
         )
     }
 }
@@ -233,7 +249,8 @@ internal fun HuggingFaceSettingsSection(
 
     SettingsCard(
         title = stringResource(R.string.settings_hf_token_title),
-        icon = GIcons.Key
+        icon = GIcons.Key,
+        accentRole = SeaGlassRole.Warm
     ) {
         GText(
             text = stringResource(R.string.settings_hf_token_desc),
@@ -272,7 +289,8 @@ internal fun HuggingFaceSettingsSection(
 
     SettingsCard(
         title = stringResource(R.string.settings_hf_source_title),
-        icon = GIcons.CloudDownload
+        icon = GIcons.CloudDownload,
+        accentRole = SeaGlassRole.Primary
     ) {
         GText(
             text = stringResource(R.string.settings_hf_source_desc),
@@ -281,24 +299,34 @@ internal fun HuggingFaceSettingsSection(
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             listOf(
-                "official" to stringResource(R.string.settings_hf_source_official),
-                "mirror" to stringResource(R.string.settings_hf_source_mirror)
-            ).forEach { (code, label) ->
+                Triple("official", stringResource(R.string.settings_hf_source_official), SeaGlassRole.Primary),
+                Triple("mirror", stringResource(R.string.settings_hf_source_mirror), SeaGlassRole.Secondary)
+            ).forEach { (code, label, chipRole) ->
                 GFilterChip(
                     selected = settings.hfSource == code,
                     onClick = { onSetHfSource(code) },
-                    label = { GText(label) },
-                    modifier = Modifier.weight(1f)
+                    label = {
+                        GText(
+                            text = label,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    selectedRole = chipRole
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ThemeAndLanguageSections(
     settings: GenerationSettings,
@@ -308,33 +336,59 @@ internal fun ThemeAndLanguageSections(
 ) {
     SettingsCard(
         title = stringResource(R.string.settings_theme_section),
-        icon = GIcons.Palette
+        icon = GIcons.Palette,
+        accentRole = SeaGlassRole.Tertiary
     ) {
         GText(stringResource(R.string.settings_display_mode), style = GlassTheme.type.bodyMedium)
         Spacer(modifier = Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             GFilterChip(
                 selected = settings.darkModePreference == "dark",
                 onClick = { onUpdateSettings(settings.copy(darkModePreference = "dark")) },
-                label = { GText(stringResource(R.string.settings_theme_dark_on)) },
-                leadingIcon = { GIcon(GIcons.DarkMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.weight(1f)
+                label = {
+                    GText(
+                        text = stringResource(R.string.settings_theme_dark_on),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = { GIcon(GIcons.DarkMode, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                selectedRole = SeaGlassRole.Tertiary
             )
             GFilterChip(
                 selected = settings.darkModePreference == "light",
                 onClick = { onUpdateSettings(settings.copy(darkModePreference = "light")) },
-                label = { GText(stringResource(R.string.settings_theme_white)) },
-                leadingIcon = { GIcon(GIcons.LightMode, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                modifier = Modifier.weight(1f)
+                label = {
+                    GText(
+                        text = stringResource(R.string.settings_theme_white),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                leadingIcon = { GIcon(GIcons.LightMode, contentDescription = null, modifier = Modifier.size(14.dp)) },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                selectedRole = SeaGlassRole.Warm
             )
             GFilterChip(
                 selected = settings.darkModePreference == "system",
                 onClick = { onUpdateSettings(settings.copy(darkModePreference = "system")) },
-                label = { GText(stringResource(R.string.settings_theme_dark_system)) },
-                modifier = Modifier.weight(1f)
+                label = {
+                    GText(
+                        text = stringResource(R.string.settings_theme_dark_system),
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                selectedRole = SeaGlassRole.Primary
             )
         }
 
@@ -421,14 +475,15 @@ internal fun ThemeAndLanguageSections(
             color = GlassTheme.colors.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(8.dp))
-        GOutlineButton(onClick = onOpenDesignSheet) {
+        GOutlineButton(onClick = onOpenDesignSheet, role = SeaGlassRole.Tertiary) {
             GText(stringResource(R.string.settings_open_design_sheet))
         }
     }
 
     SettingsCard(
         title = stringResource(R.string.settings_language_title),
-        icon = GIcons.Language
+        icon = GIcons.Language,
+        accentRole = SeaGlassRole.Secondary
     ) {
         GText(
             text = stringResource(R.string.settings_language_desc),
@@ -436,21 +491,29 @@ internal fun ThemeAndLanguageSections(
             color = GlassTheme.colors.onSurfaceVariant
         )
         Spacer(modifier = Modifier.height(10.dp))
-        Row(
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             listOf(
-                "system" to stringResource(R.string.settings_language_system),
-                "en" to stringResource(R.string.settings_language_en),
-                "ko" to stringResource(R.string.settings_language_ko),
-                "zh" to stringResource(R.string.settings_language_zh)
-            ).forEach { (code, label) ->
+                Triple("system", stringResource(R.string.settings_language_system), SeaGlassRole.Secondary),
+                Triple("en", stringResource(R.string.settings_language_en), SeaGlassRole.Primary),
+                Triple("ko", stringResource(R.string.settings_language_ko), SeaGlassRole.Tertiary),
+                Triple("zh", stringResource(R.string.settings_language_zh), SeaGlassRole.Warm)
+            ).forEach { (code, label, chipRole) ->
                 GFilterChip(
                     selected = settings.languagePreference == code,
                     onClick = { onSetLanguage(code) },
-                    label = { GText(label) },
-                    modifier = Modifier.weight(1f)
+                    label = {
+                        GText(
+                            text = label,
+                            fontSize = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    selectedRole = chipRole
                 )
             }
         }
@@ -476,7 +539,8 @@ internal fun DocumentsAndApiSections(
 ) {
     SettingsCard(
         title = stringResource(R.string.settings_documents_title),
-        icon = GIcons.Description
+        icon = GIcons.Description,
+        accentRole = SeaGlassRole.Secondary
     ) {
         GText(
             text = stringResource(R.string.settings_documents_summary, documentStats.documents, documentStats.chunks),
@@ -509,7 +573,8 @@ internal fun DocumentsAndApiSections(
 
     SettingsCard(
         title = stringResource(R.string.settings_api_mode_section),
-        icon = GIcons.Dns
+        icon = GIcons.Dns,
+        accentRole = SeaGlassRole.Primary
     ) {
         GText(
             text = stringResource(R.string.settings_api_mode_desc),
@@ -539,7 +604,7 @@ internal fun DocumentsAndApiSections(
                     color = GlassTheme.colors.onSurfaceVariant
                 )
             }
-            GSwitch(checked = isApiModeEnabled, onCheckedChange = onSetApiEnabled)
+            GSwitch(checked = isApiModeEnabled, onCheckedChange = onSetApiEnabled, activeRole = SeaGlassRole.Primary)
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -548,13 +613,15 @@ internal fun DocumentsAndApiSections(
             subtitle = if (settings.isApiExternalAccessEnabled) stringResource(R.string.settings_api_bind_all)
             else stringResource(R.string.settings_api_bind_loopback),
             checked = settings.isApiExternalAccessEnabled,
-            onCheckedChange = onSetApiExternalAccess
+            onCheckedChange = onSetApiExternalAccess,
+            activeRole = SeaGlassRole.Warm
         )
 
         Spacer(modifier = Modifier.height(10.dp))
         GOutlineButton(
             onClick = onOpenApiScreen,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            role = SeaGlassRole.Primary
         ) {
             GIcon(imageVector = GIcons.Dns, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(8.dp))
@@ -564,7 +631,8 @@ internal fun DocumentsAndApiSections(
 
     SettingsCard(
         title = stringResource(R.string.settings_storage_title),
-        icon = GIcons.Lock
+        icon = GIcons.Lock,
+        accentRole = SeaGlassRole.Error
     ) {
         GText(
             text = stringResource(R.string.settings_storage_desc),
@@ -590,19 +658,22 @@ internal fun AppUpdatesSettingsSection(
 ) {
     SettingsCard(
         title = stringResource(R.string.settings_updates_section),
-        icon = GIcons.Refresh
+        icon = GIcons.Refresh,
+        accentRole = SeaGlassRole.Warm
     ) {
         SettingToggleRow(
             title = stringResource(R.string.settings_auto_update_title),
             subtitle = stringResource(R.string.settings_auto_update_warning),
             checked = settings.autoCheckUpdates,
-            onCheckedChange = onToggleAutoCheck
+            onCheckedChange = onToggleAutoCheck,
+            activeRole = SeaGlassRole.Warm
         )
         Spacer(modifier = Modifier.height(10.dp))
         GOutlineButton(
             onClick = onCheckNow,
             enabled = !isCheckingUpdate,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            role = SeaGlassRole.Warm
         ) {
             GIcon(imageVector = GIcons.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(8.dp))

@@ -197,6 +197,8 @@ private fun DesktopMessageRow(
     }
 
     if (message.role == MessageRole.USER) {
+        val isSeaGlass = LocalSeaGlassMode.current
+        val userTone = seaGlassPalette(SeaGlassRole.Primary)
         Row(
             modifier = modifier.fillMaxWidth().hoverable(rowInteraction),
             horizontalArrangement = Arrangement.End
@@ -205,10 +207,10 @@ private fun DesktopMessageRow(
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .adaptiveGlassSurface(
-                        cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 12.dp,
+                        cornerRadius = if (isSeaGlass) 18.dp else 12.dp,
                         fallbackBackground = GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f),
                         fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                        seaGlassTone = seaGlassPalette(SeaGlassRole.Primary),
+                        seaGlassTone = userTone,
                         seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
@@ -232,7 +234,7 @@ private fun DesktopMessageRow(
                 GText(
                     text = message.content,
                     style = GlassTheme.type.bodyMedium.copy(fontSize = 14.sp, lineHeight = 21.sp),
-                    color = GlassTheme.colors.onSurface
+                    color = if (isSeaGlass) userTone.ink else GlassTheme.colors.onSurface
                 )
             }
         }

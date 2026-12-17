@@ -34,6 +34,7 @@ import com.localllm.android.ui.glass.GIconButton
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.SeaGlassRole
 import java.io.File
 import java.util.Locale
 
@@ -185,7 +186,8 @@ internal fun ModelBundleCardItem(
                         else stringResource(R.string.model_manager_vision_off),
                         fontSize = 11.sp
                     )
-                }
+                },
+                selectedRole = SeaGlassRole.Tertiary
             )
 
             GFilterChip(
@@ -205,7 +207,8 @@ internal fun ModelBundleCardItem(
                         else stringResource(R.string.model_manager_drafter_off),
                         fontSize = 11.sp
                     )
-                }
+                },
+                selectedRole = SeaGlassRole.Warm
             )
         }
 

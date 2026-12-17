@@ -6,10 +6,13 @@ import com.localllm.android.model.GenerationSettings
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.glassColors
+import com.localllm.android.ui.glass.glassPalette
+import com.localllm.android.ui.glass.seaGlassAccentCycle
 import com.localllm.android.ui.glass.seaGlassPaletteFor
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.state.DesktopSettingsStore
 import dev.mttmcknn.seaglass.SeaGlassPalette
+import androidx.compose.ui.unit.Dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,5 +111,56 @@ class SeaGlassDesignSystemTest {
             assertTrue("$preset thickness out of range", style.thickness.value in 0f..14f)
             assertTrue("$preset transmission out of range", style.transmission in 0f..1f)
         }
+    }
+
+    @Test
+    fun `dark Sea Glass palettes keep a restrained hue-matched rim instead of white glare`() {
+        val darkColors = glassColors("seaglass", dark = true)
+        listOf(
+            SeaGlassRole.Neutral,
+            SeaGlassRole.Primary,
+            SeaGlassRole.Secondary,
+            SeaGlassRole.Tertiary,
+            SeaGlassRole.Warm,
+            SeaGlassRole.Error
+        ).forEach { role ->
+            val palette = seaGlassPaletteFor(darkColors, role)
+            assertTrue(
+                "Dark $role edge luminance ${palette.edge.luminance()} should stay subdued (< 0.30)",
+                palette.edge.luminance() < 0.30f
+            )
+            val ratio = contrastRatio(palette.body, palette.ink)
+            assertTrue("Dark $role contrast $ratio < 4.5", ratio >= 4.5f)
+        }
+        val variantNeutral = glassPalette(darkColors.surfaceVariant, darkColors.onSurface)
+        assertTrue(
+            "Dark surfaceVariant edge luminance ${variantNeutral.edge.luminance()} should stay subdued (< 0.25)",
+            variantNeutral.edge.luminance() < 0.25f
+        )
+    }
+
+    @Test
+    fun `five Sea Glass accent roles map to five distinct coastal pigments in light and dark modes`() {
+        val roles = (0 until 5).map(::seaGlassAccentCycle)
+        assertEquals(
+            listOf(SeaGlassRole.Primary, SeaGlassRole.Secondary, SeaGlassRole.Tertiary, SeaGlassRole.Warm, SeaGlassRole.Error),
+            roles
+        )
+        listOf(false, true).forEach { dark ->
+            val colors = glassColors("seaglass", dark)
+            val distinctBodies = roles.map { seaGlassPaletteFor(colors, it).body }.toSet()
+            assertEquals("Expected 5 distinct Sea Glass pigments for dark=$dark", 5, distinctBodies.size)
+        }
+    }
+
+    @Test
+    fun `card and chip presets bound corner radius and Design Sheet applies system bar insets`() {
+        assertTrue("Card preset must cap cornerRadius", seaGlassStyle(SeaGlassPreset.Card).cornerRadius != Dp.Unspecified)
+        assertTrue("Chip preset must cap cornerRadius", seaGlassStyle(SeaGlassPreset.Chip).cornerRadius != Dp.Unspecified)
+        val sheetSource = repoFile(
+            "shared-ui/src/commonMain/kotlin/com/localllm/shared/ui/seaglass/sheet/SeaGlassDesignSheetScreen.kt"
+        ).readText()
+        assertTrue("Design sheet must guard top status bar", sheetSource.contains("statusBarsPadding()"))
+        assertTrue("Design sheet must guard bottom navigation bar", sheetSource.contains("navigationBarsPadding()"))
     }
 }
