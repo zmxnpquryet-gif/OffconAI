@@ -172,6 +172,13 @@ if [ "$cygwin" = "true" -o "$msys" = "true" ] ; then
     esac
 fi
 
+# GitHub Actions runs the Android APK build, desktop tests and a native
+# llama.cpp build in one job. A persistent Gradle daemon keeps its heap alive
+# into the native build; use a single-use daemon in CI so that memory is freed.
+if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
+    set -- "$@" --no-daemon
+fi
+
 # Escape application args
 save () {
     for i do printf %s\\n "$i" | sed "s/'/'\\\\''/g;1s/^/'/;\$s/\$/' \\\\/" ; done
