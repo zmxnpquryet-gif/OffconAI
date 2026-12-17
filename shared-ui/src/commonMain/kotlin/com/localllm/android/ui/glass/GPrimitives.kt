@@ -24,6 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import dev.mttmcknn.seaglass.SeaGlassShape
+import dev.mttmcknn.seaglass.seaGlass
 
 /** Ambient content color (filled buttons override it; explicit colors always win). */
 val LocalGContentColor = staticCompositionLocalOf { Color.Black }
@@ -79,18 +81,16 @@ fun GCard(
     content: @Composable BoxScope.() -> Unit
 ) {
     if (LocalSeaGlassMode.current) {
-        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
         val tone = if (containerColor != null) {
-            sg.frost.copy(fill = containerColor)
+            glassPalette(containerColor, GlassTheme.colors.onSurface)
         } else {
-            sg.frost
+            seaGlassPalette(SeaGlassRole.Neutral)
         }
         Box(
-            modifier = modifier.adaptiveGlassSurface(
-                cornerRadius = cornerRadius,
-                fallbackBackground = containerColor ?: GlassTheme.colors.surface,
-                seaGlassTone = tone,
-                seaGlassStyle = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Card
+            modifier = modifier.seaGlass(
+                style = seaGlassStyle(SeaGlassPreset.Card),
+                palette = tone,
+                shape = SeaGlassShape.Rounded
             ),
             content = content
         )

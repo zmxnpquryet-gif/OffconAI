@@ -2,83 +2,109 @@ package com.localllm.android.ui.glass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.localllm.shared.ui.seaglass.material.SeaGlassStyle
-import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
-import com.localllm.shared.ui.seaglass.material.seaGlass
-import com.localllm.shared.ui.seaglass.shapes.MorphingRoundedCornerShape
-import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
-import com.localllm.shared.ui.seaglass.theme.SeaGlassTone
-import com.localllm.shared.ui.seaglass.theme.darkSeaGlassColorScheme
-import com.localllm.shared.ui.seaglass.theme.lightSeaGlassColorScheme
+import dev.mttmcknn.seaglass.SeaGlassPalette
+import dev.mttmcknn.seaglass.SeaGlassShape
+import dev.mttmcknn.seaglass.SeaGlassStyle
+import dev.mttmcknn.seaglass.seaGlass
 
 /** True when the user selects `"seaglass"` as the active theme palette. */
 val LocalSeaGlassMode = staticCompositionLocalOf { false }
 
-internal fun seaGlassCompatColors(dark: Boolean): GlassColors {
-    val sg = if (dark) darkSeaGlassColorScheme() else lightSeaGlassColorScheme()
-    return if (dark) {
-        GlassColors(
-            background = sg.paper,
-            onBackground = sg.inkPrimary,
-            surface = sg.frost.fill,
-            onSurface = sg.inkPrimary,
-            surfaceVariant = sg.frost.hi,
-            onSurfaceVariant = sg.inkMuted,
-            primary = sg.cobalt.glow,
-            onPrimary = sg.paper,
-            primaryContainer = sg.cobalt.fill,
-            onPrimaryContainer = sg.cobalt.ink,
-            secondary = sg.seafoam.fill,
-            onSecondary = sg.seafoam.ink,
-            secondaryContainer = sg.aqua.fill,
-            onSecondaryContainer = sg.aqua.ink,
-            tertiary = sg.seafoam.glow,
-            outline = Color(0xFF313B40),
-            error = Color(0xFFF1998E),
-            errorContainer = sg.coral.fill,
-            onErrorContainer = sg.coral.ink,
-            tertiaryContainer = sg.seafoam.fill,
-            onTertiaryContainer = sg.seafoam.ink
-        )
-    } else {
-        GlassColors(
-            background = sg.paper,
-            onBackground = sg.inkPrimary,
-            surface = sg.frost.hi,
-            onSurface = sg.inkPrimary,
-            surfaceVariant = sg.frost.fill,
-            onSurfaceVariant = sg.inkMuted,
-            primary = sg.cobalt.ink,
-            onPrimary = Color(0xFFF6F9FD),
-            primaryContainer = sg.cobalt.fill,
-            onPrimaryContainer = sg.cobalt.ink,
-            secondary = sg.seafoam.fill,
-            onSecondary = sg.seafoam.ink,
-            secondaryContainer = sg.aqua.fill,
-            onSecondaryContainer = sg.aqua.ink,
-            tertiary = sg.seafoam.ink,
-            outline = Color(0xFFD2D7D2),
-            error = sg.coral.ink,
-            errorContainer = sg.coral.fill,
-            onErrorContainer = sg.coral.ink,
-            tertiaryContainer = sg.seafoam.fill,
-            onTertiaryContainer = sg.seafoam.ink
-        )
-    }
+/** Semantic pigment roles for the vendored Sea Glass material. */
+enum class SeaGlassRole {
+    Primary,
+    Secondary,
+    Tertiary,
+    Neutral,
+    Error
+}
+
+/** OffconAI-tuned optical recipes built on the Sea Glass library presets. */
+enum class SeaGlassPreset {
+    Pill,
+    Hero,
+    Card,
+    Subtle,
+    Chip,
+    Track,
+    Pebble,
+    DesktopControl
+}
+
+/** Build a Sea Glass palette from an opaque body pigment and its foreground ink. */
+fun glassPalette(body: Color, ink: Color): SeaGlassPalette = SeaGlassPalette(
+    body = body,
+    edge = lerp(body, Color.White, 0.35f),
+    ink = ink
+)
+
+/** Resolve the active GlassTheme colors into a Sea Glass palette. */
+fun seaGlassPaletteFor(colors: GlassColors, role: SeaGlassRole): SeaGlassPalette = when (role) {
+    SeaGlassRole.Primary -> glassPalette(colors.primaryContainer, colors.onPrimaryContainer)
+    SeaGlassRole.Secondary -> glassPalette(colors.secondaryContainer, colors.onSecondaryContainer)
+    SeaGlassRole.Tertiary -> glassPalette(colors.tertiaryContainer, colors.onTertiaryContainer)
+    SeaGlassRole.Neutral -> glassPalette(colors.surface, colors.onSurface)
+    SeaGlassRole.Error -> glassPalette(colors.errorContainer, colors.onErrorContainer)
+}
+
+@Composable
+fun seaGlassPalette(role: SeaGlassRole = SeaGlassRole.Neutral): SeaGlassPalette =
+    seaGlassPaletteFor(GlassTheme.colors, role)
+
+/**
+ * Map the old OffconAI optical presets onto the library's immutable recipes.
+ * Lengths are dp; the upstream renderer clamps each value to its documented range.
+ */
+fun seaGlassStyle(preset: SeaGlassPreset): SeaGlassStyle = when (preset) {
+    SeaGlassPreset.Pill -> SeaGlassStyle.Reference
+    SeaGlassPreset.Hero -> SeaGlassStyle.Tumbled.copy(elevation = 10.dp, thickness = 8.dp)
+    SeaGlassPreset.Card -> SeaGlassStyle.Reference.copy(
+        frost = 0.62f,
+        grain = 0.30f,
+        tumble = 0.020f,
+        thickness = 5.dp,
+        bulge = 0.55f,
+        elevation = 8.dp,
+        transmission = 0.52f
+    )
+    SeaGlassPreset.Subtle -> SeaGlassStyle.Quiet
+    SeaGlassPreset.Chip -> SeaGlassStyle.Reference.copy(
+        frost = 0.58f,
+        grain = 0.36f,
+        tumble = 0.018f,
+        thickness = 4.dp,
+        elevation = 5.dp
+    )
+    SeaGlassPreset.Track -> SeaGlassStyle.Quiet.copy(
+        grain = 0.18f,
+        tumble = 0.008f,
+        thickness = 2.dp,
+        elevation = 2.dp,
+        transmission = 0.70f
+    )
+    SeaGlassPreset.Pebble -> SeaGlassStyle.Tumbled
+    SeaGlassPreset.DesktopControl -> SeaGlassStyle.Quiet.copy(
+        frost = 0.40f,
+        grain = 0.20f,
+        tumble = 0.010f,
+        thickness = 3.dp,
+        bulge = 0.40f,
+        elevation = 4.dp,
+        transmission = 0.62f
+    )
 }
 
 /**
- * Applies restrained Sea Glass optical surface when [LocalSeaGlassMode] is active,
+ * Applies the Sea Glass library material while [LocalSeaGlassMode] is active,
  * otherwise falls back to the caller's standard crisp background + hairline border.
  */
 @Composable
@@ -86,26 +112,23 @@ fun Modifier.adaptiveGlassSurface(
     cornerRadius: Dp,
     fallbackBackground: Color,
     fallbackBorderColor: Color? = null,
-    seaGlassTone: SeaGlassTone = SeaGlassTheme.colors.frost,
-    seaGlassStyle: SeaGlassStyle = SeaGlassStyles.DesktopControl,
-    interactionSource: InteractionSource? = null
+    seaGlassTone: SeaGlassPalette = seaGlassPalette(SeaGlassRole.Neutral),
+    seaGlassStyle: SeaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl),
+    shape: SeaGlassShape = if (cornerRadius >= 999.dp) SeaGlassShape.Capsule else SeaGlassShape.Rounded
 ): Modifier {
     return if (LocalSeaGlassMode.current) {
-        val shape: Shape = MorphingRoundedCornerShape(cornerRadius, tumble = 0.004f)
-        this.seaGlass(
-            palette = seaGlassTone,
-            shape = shape,
-            style = seaGlassStyle,
-            interactionSource = interactionSource
-        )
+        this.seaGlass(style = seaGlassStyle, palette = seaGlassTone, shape = shape)
     } else {
-        val shape = RoundedCornerShape(cornerRadius)
+        val crispShape = RoundedCornerShape(cornerRadius)
         this
-            .clip(shape)
+            .clip(crispShape)
             .background(fallbackBackground)
             .then(
-                if (fallbackBorderColor != null) Modifier.border(1.dp, fallbackBorderColor, shape)
-                else Modifier
+                if (fallbackBorderColor != null) {
+                    Modifier.border(1.dp, fallbackBorderColor, crispShape)
+                } else {
+                    Modifier
+                }
             )
     }
 }

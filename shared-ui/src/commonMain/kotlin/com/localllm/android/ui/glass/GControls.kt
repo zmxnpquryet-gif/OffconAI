@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import dev.mttmcknn.seaglass.SeaGlassShape
+import dev.mttmcknn.seaglass.seaGlass
 import kotlin.math.roundToInt
 
 /**
@@ -74,13 +76,48 @@ fun GSwitch(
 ) {
     val colors = GlassTheme.colors
     if (LocalSeaGlassMode.current && onCheckedChange != null) {
-        com.localllm.shared.ui.seaglass.components.SeaGlassSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = modifier,
-            enabled = enabled,
-            activePalette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
-        )
+        val interaction = remember { MutableInteractionSource() }
+        val palette = if (checked) {
+            seaGlassPalette(SeaGlassRole.Secondary)
+        } else {
+            seaGlassPalette(SeaGlassRole.Neutral)
+        }
+        Box(
+            modifier = modifier
+                .size(width = 52.dp, height = 48.dp)
+                .hoverable(interactionSource = interaction, enabled = enabled)
+                .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+                .toggleable(
+                    value = checked,
+                    interactionSource = interaction,
+                    indication = null,
+                    enabled = enabled,
+                    role = Role.Switch,
+                    onValueChange = onCheckedChange
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            val thumbOffset by animateFloatAsState(if (checked) 1f else 0f, label = "seaGlassSwitch")
+            Box(
+                modifier = Modifier
+                    .size(width = 52.dp, height = 30.dp)
+                    .seaGlass(
+                        style = seaGlassStyle(SeaGlassPreset.Track),
+                        palette = palette,
+                        shape = SeaGlassShape.Capsule
+                    )
+                    .padding(3.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(((52 - 6 - 24) * thumbOffset).dp.roundToPx(), 0) }
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.95f))
+                )
+            }
+        }
         return
     }
     val thumbOffset by animateFloatAsState(
@@ -147,97 +184,7 @@ fun GSlider(
     steps: Int = 0
 ) {
     val colors = GlassTheme.colors
-    if (LocalSeaGlassMode.current) {
-        com.localllm.shared.ui.seaglass.components.SeaGlassSlider(
-            value = value,
-            onValueChange = { next ->
-                val frac = ((next - valueRange.start) / (valueRange.endInclusive - valueRange.start).coerceAtLeast(1e-5f)).coerceIn(0f, 1f)
-                onValueChange(snap(frac, valueRange, steps))
-            },
-            modifier = modifier,
-            valueRange = valueRange,
-            activePalette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.cobalt
-        )
-        return
-    }
-    var dragging by remember { mutableStateOf(false) }
-    val currentOnValueChange by rememberUpdatedState(onValueChange)
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(
-                    current = value,
-                    range = valueRange,
-                    steps = steps.coerceAtLeast(0)
-                )
-                setProgress { target ->
-                    currentOnValueChange(
-                        snap(target.coerceIn(valueRange.start, valueRange.endInclusive), valueRange, steps)
-                    )
-                    true
-                }
-            }
-            .pointerInput(valueRange, steps) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false }
-                ) { change, _ ->
-                    change.consume()
-                    val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    currentOnValueChange(snap(fraction, valueRange, steps))
-                }
-            },
-        contentAlignment = Alignment.CenterStart
-    ) {
-        val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
-        val width = maxWidth
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(colors.surfaceVariant.copy(alpha = 0.8f))
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction.coerceAtLeast(0.001f))
-                .height(5.dp)
-                .clip(RoundedCornerShape(3.dp))
-                .background(colors.primary)
-        )
-        if (steps > 0) {
-            for (i in 0..steps + 1) {
-                val fx = i.toFloat() / (steps + 1)
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset((width.toPx() * fx).roundToInt() - 2.dp.roundToPx(), 0) }
-                        .size(4.dp)
-                        .clip(CircleShape)
-                        .background(colors.onSurface.copy(alpha = 0.35f)),
-                )
-            }
-        }
-        Box(
-            modifier = Modifier
-                .offset {
-                    val px = (width.toPx() * fraction).roundToInt()
-                    IntOffset(px - 11.dp.roundToPx(), 0)
-                }
-                .size(22.dp)
-                .clip(CircleShape)
-                .background(colors.primary)
-                .border(2.dp, glassHighlight(0.7f), CircleShape)
-        )
-    }
-}
-
-private fun snap(fraction: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Float {
-    if (steps <= 0) return range.start + fraction * (range.endInclusive - range.start)
-    val discrete = (fraction * (steps + 1)).roundToInt().coerceIn(0, steps + 1).toFloat() / (steps + 1)
-    return range.start + discrete * (range.endInclusive - range.start)
+    GSliderBody(value, onValueChange, modifier, valueRange, steps, colors)
 }
 
 /** Selectable filter chip replacing M3 FilterChip (same call signature). */
@@ -251,20 +198,17 @@ fun GFilterChip(
 ) {
     val colors = GlassTheme.colors
     if (LocalSeaGlassMode.current) {
-        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
-        val tone = if (selected) sg.seafoam else sg.frost
+        val tone = seaGlassPalette(if (selected) SeaGlassRole.Secondary else SeaGlassRole.Neutral)
         val interaction = remember { MutableInteractionSource() }
         CompositionLocalProvider(LocalGContentColor provides tone.ink) {
             Row(
                 modifier = modifier
-                    .then(
-                        Modifier.adaptiveGlassSurface(
-                            cornerRadius = if (selected) 12.dp else 999.dp,
-                            fallbackBackground = colors.surfaceVariant,
-                            seaGlassTone = tone,
-                            seaGlassStyle = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Chip,
-                            interactionSource = interaction
-                        )
+                    .adaptiveGlassSurface(
+                        cornerRadius = 999.dp,
+                        fallbackBackground = colors.surfaceVariant,
+                        seaGlassTone = tone,
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.Chip),
+                        shape = SeaGlassShape.Capsule
                     )
                     .hoverable(interactionSource = interaction)
                     .pointerHoverIcon(PointerIcon.Hand)
@@ -332,14 +276,6 @@ fun GLinearProgress(
     trackColor: Color = GlassTheme.colors.surfaceVariant,
     height: Dp = 4.dp
 ) {
-    if (LocalSeaGlassMode.current && progress != null) {
-        com.localllm.shared.ui.seaglass.components.WavyLinearProgressIndicator(
-            progress = progress,
-            modifier = modifier,
-            palette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
-        )
-        return
-    }
     if (progress == null) {
         val t = rememberInfiniteTransition(label = "indeterminate")
         val slide by t.animateFloat(
@@ -372,13 +308,6 @@ fun GSpinner(
     color: Color = GlassTheme.colors.primary,
     strokeWidth: Dp = 3.dp
 ) {
-    if (LocalSeaGlassMode.current) {
-        com.localllm.shared.ui.seaglass.components.MorphingSeaGlassLoader(
-            modifier = modifier,
-            palette = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors.seafoam
-        )
-        return
-    }
     val t = rememberInfiniteTransition(label = "spin")
     val angle by t.animateFloat(
         initialValue = 0f, targetValue = 360f,

@@ -29,6 +29,8 @@ kotlin {
             api(compose.runtime)
             api(compose.foundation)
             api(compose.ui)
+            // Vendored Sea Glass material and components (Apache-2.0; see third_party/sea-glass).
+            // The optional Material 3 adapters were removed so no new design dependency is pulled in.
         }
         val androidMain by getting {
             dependencies {

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -32,6 +33,8 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import dev.mttmcknn.seaglass.SeaGlassButton
+import dev.mttmcknn.seaglass.SeaGlassShape
 
 /** Primary glass button with desktop hover feedback and hand pointer. */
 @Composable
@@ -48,19 +51,20 @@ fun GButton(
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     if (LocalSeaGlassMode.current) {
-        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
         val tone = when {
-            danger -> sg.coral
-            containerColor != null -> sg.cobalt.copy(fill = containerColor)
-            else -> sg.cobalt
+            danger -> seaGlassPalette(SeaGlassRole.Error)
+            containerColor != null -> glassPalette(containerColor, contentColor ?: GlassTheme.colors.onPrimary)
+            else -> seaGlassPalette(SeaGlassRole.Primary)
         }
         val fg = contentColor ?: tone.ink
-        com.localllm.shared.ui.seaglass.components.SeaGlassButton(
+        SeaGlassButton(
             onClick = onClick,
-            modifier = modifier,
-            size = com.localllm.shared.ui.seaglass.components.SeaGlassButtonSize.Sm,
+            modifier = modifier.then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+            style = seaGlassStyle(SeaGlassPreset.Pill),
             palette = tone,
-            enabled = enabled
+            shape = SeaGlassShape.Capsule,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
         ) {
             CompositionLocalProvider(LocalGContentColor provides fg) {
                 content()
@@ -107,16 +111,17 @@ fun GOutlineButton(
     val pressed by interaction.collectIsPressedAsState()
     val hovered by interaction.collectIsHoveredAsState()
     if (LocalSeaGlassMode.current) {
-        val sg = com.localllm.shared.ui.seaglass.theme.SeaGlassTheme.colors
-        com.localllm.shared.ui.seaglass.components.SeaGlassButton(
+        val tone = seaGlassPalette(SeaGlassRole.Neutral)
+        SeaGlassButton(
             onClick = onClick,
-            modifier = modifier,
-            size = com.localllm.shared.ui.seaglass.components.SeaGlassButtonSize.Sm,
-            palette = sg.frost,
-            style = com.localllm.shared.ui.seaglass.material.SeaGlassStyles.Subtle,
-            enabled = enabled
+            modifier = modifier.then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier),
+            style = seaGlassStyle(SeaGlassPreset.Subtle),
+            palette = tone,
+            shape = SeaGlassShape.Capsule,
+            enabled = enabled,
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
         ) {
-            CompositionLocalProvider(LocalGContentColor provides sg.frost.ink) {
+            CompositionLocalProvider(LocalGContentColor provides tone.ink) {
                 content()
             }
         }

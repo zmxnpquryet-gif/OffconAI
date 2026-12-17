@@ -96,6 +96,9 @@ import com.localllm.android.ui.theme.OffconMuted
 import com.localllm.android.ui.theme.OffconBorder
 import com.localllm.android.ui.theme.OffconError
 import com.localllm.android.ui.theme.OffconSuccess
+import dev.mttmcknn.seaglass.SeaGlassPalette
+import dev.mttmcknn.seaglass.SeaGlassStyle
+import dev.mttmcknn.seaglass.SeaGlassTheme
 
 /**
  * First-party design tokens. Same palette values as before, zero Material types:
@@ -164,6 +167,61 @@ private val baselineErrorLight = Color(0xFFBA1A1A)
 private val baselineOnErrorLight = Color(0xFFFFFFFF)
 private val baselineErrorContainerLight = Color(0xFFFFDAD6)
 private val baselineOnErrorContainerLight = Color(0xFF410002)
+
+/**
+ * Sea Glass colors are derived from the vendored library palettes so the
+ * surface, buttons, fields and chips share the same pigments.
+ */
+private fun seaGlassCompatColors(dark: Boolean): GlassColors {
+    if (dark) {
+        return GlassColors(
+            background = Color(0xFF101619),
+            onBackground = Color(0xFFE8EFEC),
+            surface = Color(0xFF1B2427),
+            onSurface = Color(0xFFE8EFEC),
+            surfaceVariant = Color(0xFF243034),
+            onSurfaceVariant = Color(0xFFA8B6B2),
+            primary = SeaGlassPalette.Lagoon.body,
+            onPrimary = Color(0xFF142430),
+            primaryContainer = Color(0xFF25324B),
+            onPrimaryContainer = Color(0xFFDCE8FA),
+            secondary = SeaGlassPalette.Mint.body,
+            onSecondary = Color(0xFF14251F),
+            secondaryContainer = Color(0xFF253D36),
+            onSecondaryContainer = Color(0xFFD3F0E3),
+            tertiary = SeaGlassPalette.Lilac.body,
+            outline = Color(0xFF364347),
+            error = SeaGlassPalette.Rose.body,
+            errorContainer = Color(0xFF472C2A),
+            onErrorContainer = Color(0xFFFBE1DD),
+            tertiaryContainer = Color(0xFF3A2942),
+            onTertiaryContainer = Color(0xFFF1E2F6)
+        )
+    }
+    return GlassColors(
+        background = Color(0xFFF7F8F3),
+        onBackground = Color(0xFF1E2629),
+        surface = Color(0xFFF0F4F1),
+        onSurface = Color(0xFF1E2629),
+        surfaceVariant = Color(0xFFE5EAE6),
+        onSurfaceVariant = Color(0xFF566063),
+        primary = SeaGlassPalette.Lagoon.ink,
+        onPrimary = Color(0xFFF6F9FD),
+        primaryContainer = SeaGlassPalette.Lagoon.body,
+        onPrimaryContainer = SeaGlassPalette.Lagoon.ink,
+        secondary = SeaGlassPalette.Mint.ink,
+        onSecondary = Color(0xFFF6F9FD),
+        secondaryContainer = SeaGlassPalette.Mint.body,
+        onSecondaryContainer = SeaGlassPalette.Mint.ink,
+        tertiary = SeaGlassPalette.Lilac.ink,
+        outline = Color(0xFFD2D7D2),
+        error = SeaGlassPalette.Rose.ink,
+        errorContainer = SeaGlassPalette.Rose.body,
+        onErrorContainer = SeaGlassPalette.Rose.ink,
+        tertiaryContainer = SeaGlassPalette.Lilac.body,
+        onTertiaryContainer = SeaGlassPalette.Lilac.ink
+    )
+}
 
 fun glassColors(themeName: String, dark: Boolean): GlassColors {
     return when (themeName.lowercase()) {
@@ -365,7 +423,7 @@ object GlassTheme {
 @Composable
 fun GlassTheme(
     darkModePreference: String = "dark",
-    themeColorName: String = "offcon",
+    themeColorName: String = "seaglass",
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
@@ -378,10 +436,9 @@ fun GlassTheme(
     val isSeaGlass = themeColorName.equals("seaglass", ignoreCase = true)
     ApplyPlatformSystemBars(dark)
 
-    com.localllm.shared.ui.seaglass.theme.SeaGlassTheme(
-        colorScheme = if (dark) com.localllm.shared.ui.seaglass.theme.darkSeaGlassColorScheme() else com.localllm.shared.ui.seaglass.theme.lightSeaGlassColorScheme(),
-        grainOpacity = if (isSeaGlass) 0.20f else 0.28f,
-        tumble = if (isSeaGlass) 0.005f else 0.008f
+    SeaGlassTheme(
+        style = if (isSeaGlass) seaGlassStyle(SeaGlassPreset.DesktopControl) else SeaGlassStyle.Quiet,
+        palette = seaGlassPaletteFor(colors, SeaGlassRole.Primary)
     ) {
         CompositionLocalProvider(
             LocalGlassColors provides colors,

@@ -32,6 +32,7 @@ import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import dev.mttmcknn.seaglass.SeaGlassShape
 
 /**
  * Glass text field replacing M3 TextField/OutlinedTextField.
@@ -59,19 +60,37 @@ fun GTextField(
         label?.let {
             Box(modifier = Modifier.padding(bottom = 6.dp)) { it() }
         }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            modifier = Modifier
+        val fieldShape = RoundedCornerShape(14.dp)
+        val fieldModifier = if (LocalSeaGlassMode.current) {
+            Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .adaptiveGlassSurface(
+                    cornerRadius = 14.dp,
+                    fallbackBackground = colors.surface.copy(alpha = 0.55f),
+                    fallbackBorderColor = if (focused) colors.primary.copy(alpha = 0.6f)
+                    else colors.outline.copy(alpha = 0.25f),
+                    seaGlassTone = seaGlassPalette(
+                        if (focused) SeaGlassRole.Primary else SeaGlassRole.Neutral
+                    ),
+                    seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle),
+                    shape = SeaGlassShape.Capsule
+                )
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .clip(fieldShape)
                 .background(colors.surface.copy(alpha = 0.55f))
                 .border(
                     1.dp,
                     if (focused) colors.primary.copy(alpha = 0.6f)
                     else colors.outline.copy(alpha = 0.25f),
-                    RoundedCornerShape(14.dp)
+                    fieldShape
                 )
+        }
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = fieldModifier
                 .onFocusChanged { focused = it.isFocused }
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             textStyle = GlassTheme.type.bodyMedium.copy(color = colors.onSurface),
@@ -115,13 +134,31 @@ fun GOptionRow(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val backgroundModifier = if (LocalSeaGlassMode.current) {
+        Modifier.adaptiveGlassSurface(
+            cornerRadius = 12.dp,
+            fallbackBackground = GlassTheme.colors.surfaceVariant.copy(
+                alpha = if (hovered && enabled) 0.85f else 0.55f
+            ),
+            seaGlassTone = seaGlassPalette(
+                if (hovered && enabled) SeaGlassRole.Secondary else SeaGlassRole.Neutral
+            ),
+            seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle),
+            shape = SeaGlassShape.Rounded
+        )
+    } else {
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                GlassTheme.colors.surfaceVariant.copy(
+                    alpha = if (hovered && enabled) 0.85f else 0.55f
+                )
+            )
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(
-                GlassTheme.colors.surfaceVariant.copy(alpha = if (hovered && enabled) 0.85f else 0.55f)
-            )
+            .then(backgroundModifier)
             .alpha(if (enabled) 1f else 0.5f)
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)

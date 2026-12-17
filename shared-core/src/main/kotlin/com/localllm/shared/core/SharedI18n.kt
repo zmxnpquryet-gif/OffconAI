@@ -53,7 +53,17 @@ enum class SharedTextKey {
     SYS_CTX_HEADER,
     SYS_REASONING_LOW,
     SYS_REASONING_DEEP,
-    SYS_THINK
+    SYS_THINK,
+    DESIGN_SHEET_TITLE,
+    DESIGN_SHEET_SUBTITLE,
+    DESIGN_SHEET_PALETTES,
+    DESIGN_SHEET_STYLES,
+    DESIGN_SHEET_SHAPES,
+    DESIGN_SHEET_PLAYGROUND,
+    DESIGN_SHEET_NESTED,
+    DESIGN_SHEET_BACK,
+    DESIGN_SHEET_LIGHT,
+    DESIGN_SHEET_DARK
 }
 
 object SharedI18n {
@@ -117,7 +127,17 @@ object SharedI18n {
         SharedTextKey.SYS_CTX_HEADER to "Additional context:",
         SharedTextKey.SYS_REASONING_LOW to "Keep your thinking concise and answer directly.",
         SharedTextKey.SYS_REASONING_DEEP to "Think carefully step by step inside <think>...</think> before giving a clear final answer.",
-        SharedTextKey.SYS_THINK to "Think step by step inside <think>...</think> when helpful before answering."
+        SharedTextKey.SYS_THINK to "Think step by step inside <think>...</think> when helpful before answering.",
+        SharedTextKey.DESIGN_SHEET_TITLE to "Sea Glass Design Sheet",
+        SharedTextKey.DESIGN_SHEET_SUBTITLE to "Vendored Sea Glass 0.1.0 — tumbled material, palettes, shapes, and themes.",
+        SharedTextKey.DESIGN_SHEET_PALETTES to "Palettes",
+        SharedTextKey.DESIGN_SHEET_STYLES to "Styles",
+        SharedTextKey.DESIGN_SHEET_SHAPES to "Shapes",
+        SharedTextKey.DESIGN_SHEET_PLAYGROUND to "Material playground",
+        SharedTextKey.DESIGN_SHEET_NESTED to "Nested themes",
+        SharedTextKey.DESIGN_SHEET_BACK to "Back",
+        SharedTextKey.DESIGN_SHEET_LIGHT to "Light",
+        SharedTextKey.DESIGN_SHEET_DARK to "Dark"
     )
 
     private val ko: Map<SharedTextKey, String> = mapOf(
@@ -149,7 +169,17 @@ object SharedI18n {
         SharedTextKey.SYS_CTX_HEADER to "추가 컨텍스트:",
         SharedTextKey.SYS_REASONING_LOW to "생각을 간결하게 유지하고 바로 답하세요.",
         SharedTextKey.SYS_REASONING_DEEP to "최종 답변 전에 <think>...</think> 안에서 단계적으로 깊이 추론하세요.",
-        SharedTextKey.SYS_THINK to "필요할 때 <think>...</think> 안에서 단계적으로 생각한 뒤 답하세요."
+        SharedTextKey.SYS_THINK to "필요할 때 <think>...</think> 안에서 단계적으로 생각한 뒤 답하세요.",
+        SharedTextKey.DESIGN_SHEET_TITLE to "Sea Glass 디자인 시트",
+        SharedTextKey.DESIGN_SHEET_SUBTITLE to "내장된 Sea Glass 0.1.0 — 광학 재질, 팔레트, 도형, 테마.",
+        SharedTextKey.DESIGN_SHEET_PALETTES to "팔레트",
+        SharedTextKey.DESIGN_SHEET_STYLES to "스타일",
+        SharedTextKey.DESIGN_SHEET_SHAPES to "도형",
+        SharedTextKey.DESIGN_SHEET_PLAYGROUND to "재질 플레이그라운드",
+        SharedTextKey.DESIGN_SHEET_NESTED to "중첩 테마",
+        SharedTextKey.DESIGN_SHEET_BACK to "뒤로",
+        SharedTextKey.DESIGN_SHEET_LIGHT to "라이트",
+        SharedTextKey.DESIGN_SHEET_DARK to "다크"
     )
 
     private val zh: Map<SharedTextKey, String> = mapOf(
@@ -181,6 +211,16 @@ object SharedI18n {
         SharedTextKey.SYS_CTX_HEADER to "附加上下文：",
         SharedTextKey.SYS_REASONING_LOW to "保持思考简洁并直接回答。",
         SharedTextKey.SYS_REASONING_DEEP to "在给出最终答案前，请在 <think>...</think> 中逐步深入推理。",
-        SharedTextKey.SYS_THINK to "有需要时可在 <think>...</think> 中逐步思考后再回答。"
+        SharedTextKey.SYS_THINK to "有需要时可在 <think>...</think> 中逐步思考后再回答。",
+        SharedTextKey.DESIGN_SHEET_TITLE to "Sea Glass 设计规范表",
+        SharedTextKey.DESIGN_SHEET_SUBTITLE to "内置 Sea Glass 0.1.0 — 材质、配色、形状与主题。",
+        SharedTextKey.DESIGN_SHEET_PALETTES to "配色",
+        SharedTextKey.DESIGN_SHEET_STYLES to "风格",
+        SharedTextKey.DESIGN_SHEET_SHAPES to "形状",
+        SharedTextKey.DESIGN_SHEET_PLAYGROUND to "材质实验区",
+        SharedTextKey.DESIGN_SHEET_NESTED to "嵌套主题",
+        SharedTextKey.DESIGN_SHEET_BACK to "返回",
+        SharedTextKey.DESIGN_SHEET_LIGHT to "浅色",
+        SharedTextKey.DESIGN_SHEET_DARK to "深色"
     )
 }
