@@ -983,4 +983,18 @@
   - `./tools/package_offline.sh` — **BUILD SUCCESSFUL**; `dist/OffconAI-2.5.0-offline-linux-x86_64.zip`(365MB) 및 내부 `SHA256SUMS` 검증 OK. APK 3종(arm64-v8a 82MB, x86_64 92MB, universal 238MB)에 `Ldev/mttmcknn/seaglass/...`와 `libllama_jni.so`, `libonnxruntime.so`/`libsherpa-onnx-*.so` 포함 확인. Desktop zip에 bundled `llama-server`/`libllama-server-impl.so` 포함, `.deb`(74MB) 유효성 확인.
   - Skia 시각 스냅샷 4종(`10`~`13`) 재생성 및 비공백/해상도 확인(이 모델은 이미지 입력을 지원하지 않아 육안 검수 대신 파일 크기/픽셀 분포로 확인).
   - 검증 환경 준비: JDK 21, Android SDK 36/36.1 + build-tools 36.0/36.1, NDK 27.2.12479018, CMake 3.22.1, `libgl1`, 폰트 설치. `gradlew` 실행 권한 부여 및 llama.cpp 서브모듈 초기화. Android 로컬 APK는 release 서명 자격 증명이 없어 임시 로컬 키로 서명(공개 배포는 CI `RELEASE_*`/`KEYSTORE_*` 시크릿 사용).
-- **비고**: vendored upstream `internal/GroundLayers.kt`는 수정 없이 403줄(업스트림 원본)이며, 그 외 신규/대수정 파일은 400줄 이하. GitHub OAuth 토큰에 `workflow` 스코프가 없어 `.github/workflows/release.yml`의 오프라인 팩 자동 조립/업로드 단계와 워크플로 버전 상수 갱신은 로컬 `pending/workflow-scope` 브랜치에 보류했다. main에는 오프라인 스크립트/문서만 반영한다.
+- **비고**: vendored upstream `internal/GroundLayers.kt`는 수정 없이 403줄(업스트림 원본)이며, 그 외 신규/대수정 파일은 400줄 이하. GitHub OAuth 토큰에 `workflow` 스코프가 없어 `.github/workflows/release.yml`의 오프라인 팩 자동 조립/업로드 단계와 워크플로 버전 상수 갱신은 로컬 `workflow-fix` 브랜치에 보류했다. main에는 오프라인 스크립트/문서만 반영한다.
+
+## 2026-12-17 — v2.5.0 릴리스 및 Linux 릴리스 잡 SIGTERM 수정
+
+- **원인 진단**:
+  - `OffconAI CI`(Android)·Pages는 성공했지만 `OffconAI Release`의 Linux 잡만 `Build Linux Compose Desktop & Bundled llama-server` 단계에서 `SIGTERM`/`Process completed with exit code 143` 또는 `The operation was canceled.`로 반복 종료됐다. 로그에 CMake 컴파일 오류나 테스트 실패는 없었고, `llama.cpp` 네이티브 컴파일이 약 2분 진행된 시점에 프로세스들이 동시에 `Terminated`됐다. 사용자 취소가 아님을 확인했다.
+  - 같은 Linux 잡에서 Android release APK를 만든 Gradle daemon이 heap을 계속 점유한 채 `llama.cpp` CMake 빌드로 이어지는 구조라, native 빌드 시점의 메모리 압박으로 판단했다.
+- **수정**:
+  - `gradlew`: `GITHUB_ACTIONS=true`일 때 `--no-daemon`을 자동 추가해 CI에서 각 Gradle 실행이 끝나면 JVM heap을 반환하도록 수정. Windows wrapper(`gradlew.bat`)는 기존 성공 경로를 유지했다.
+  - `v2.5.0` 태그를 수정 커밋(`035b54c`)으로 갱신해 Release 워크플로를 재실행했다.
+- **검증 결과**:
+  - `OffconAI Release` 런 `50056937669` — Windows 잡, Android APK 빌드/서명 검증, Linux 데스크톱/`llama-server` 빌드, Release 게시 모두 **SUCCESS**.
+  - Release `v2.5.0` 생성 확인: 공식 서명 Android APK 3종(official CI upload key), Linux `.deb`/`.zip`, Windows setup/`.zip`. CI가 생성한 `.deb`의 control Version이 legacy workflow의 `2.4.0`으로 남아 있어, 최종 `2.5.0` `.deb`로 clobber 업로드 후 `dpkg-deb -f`로 `2.5.0` 확인.
+  - 릴리스 자산 + 로컬 2.5.0 `.deb`로 `OffconAI-2.5.0-offline.zip`(551MB)을 조립하고 `SHA256SUMS` 검증 후 업로드. Release URL: https://github.com/zmxnpquryet-gif/OffconAI/releases/tag/v2.5.0
+  - `.github/workflows/release.yml`의 오프라인 팩 자동화 및 중복 `llama-server` 소스 빌드 제거 수정은 workflow 스코프 부족으로 로컬 `workflow-fix` 브랜치에 남아 있다.
