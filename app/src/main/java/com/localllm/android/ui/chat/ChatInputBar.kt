@@ -72,6 +72,13 @@ import com.localllm.android.ui.glass.GSlider
 import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
+import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
+import dev.mttmcknn.seaglass.SeaGlassShape
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -341,9 +348,19 @@ fun ChatInputBar(
         val capsuleShape = RoundedCornerShape(20.dp)
         val capsuleBorder = if (composerFocused) GlassTheme.colors.primary.copy(alpha = 0.55f)
         else GlassTheme.colors.outline
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
+        val capsuleSurface = if (LocalSeaGlassMode.current) {
+            Modifier.adaptiveGlassSurface(
+                cornerRadius = 20.dp,
+                fallbackBackground = GlassTheme.colors.surface,
+                fallbackBorderColor = capsuleBorder,
+                seaGlassTone = seaGlassPalette(
+                    if (composerFocused) SeaGlassRole.Primary else SeaGlassRole.Neutral
+                ),
+                seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle),
+                shape = SeaGlassShape.Rounded
+            )
+        } else {
+            Modifier
                 .shadow(
                     elevation = if (isDarkCanvas) 0.dp else 1.dp,
                     shape = capsuleShape,
@@ -353,6 +370,11 @@ fun ChatInputBar(
                 .clip(capsuleShape)
                 .background(GlassTheme.colors.surface)
                 .border(1.dp, capsuleBorder, capsuleShape)
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(capsuleSurface)
                 .padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

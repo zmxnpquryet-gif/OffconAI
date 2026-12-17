@@ -715,5 +715,5 @@
 
     <!-- Sea Glass Design Sheet -->
     <string name="settings_open_design_sheet">Sea Glass 디자인 시트 열기</string>
-    <string name="settings_design_sheet_desc">프로스티드 Sea Glass + M3E 컴포넌트, 미세 서리 입자, 듀얼 스프링 모션을 실시간으로 테스트합니다.</string>
+    <string name="settings_design_sheet_desc">내장된 Sea Glass 0.1.0 재질, 팔레트, 광학 레시피, 중첩 테마를 살펴봅니다.</string>
 </resources>

@@ -715,5 +715,5 @@
 
     <!-- Sea Glass Design Sheet -->
     <string name="settings_open_design_sheet">Open Sea Glass Design Sheet</string>
-    <string name="settings_design_sheet_desc">Inspect all interactive frosted Sea Glass + M3E components, optical grain, and dual-spring physics.</string>
+    <string name="settings_design_sheet_desc">Explore the embedded Sea Glass 0.1.0 material, palettes, optical recipes, and nested themes.</string>
 </resources>

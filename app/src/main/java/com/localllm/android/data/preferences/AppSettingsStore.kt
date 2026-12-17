@@ -35,7 +35,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
     fun loadSettings(): GenerationSettings = GenerationSettings(
         hfToken = secrets.get(SecretPrefs.HF_TOKEN) ?: "",
         runtime = parseStoredRuntime(prefs.getString(KEY_RUNTIME, null)),
-        themeColorName = prefs.getString("theme_color", "offcon") ?: "offcon",
+        themeColorName = prefs.getString("theme_color", "seaglass") ?: "seaglass",
         darkModePreference = prefs.getString("dark_mode", "system") ?: "system",
         temperature = prefs.getFloat("temperature", 0.7f),
         topP = prefs.getFloat("top_p", 0.9f),

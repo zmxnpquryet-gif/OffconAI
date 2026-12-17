@@ -45,12 +45,14 @@ import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.OffconMark
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopDestination
 import com.localllm.desktop.state.DesktopUiState
-import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
-import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 import java.io.File
 
 /**
@@ -214,9 +216,8 @@ fun DesktopSidebar(
                     cornerRadius = if (LocalSeaGlassMode.current) 14.dp else 8.dp,
                     fallbackBackground = if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f),
                     fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.55f),
-                    seaGlassTone = SeaGlassTheme.colors.aqua,
-                    seaGlassStyle = SeaGlassStyles.DesktopControl,
-                    interactionSource = modelInteraction
+                    seaGlassTone = seaGlassPalette(SeaGlassRole.Tertiary),
+                    seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                 )
                 .hoverable(modelInteraction)
                 .pointerHoverIcon(PointerIcon.Hand)
@@ -321,9 +322,8 @@ private fun ConversationSidebarRow(
                     Modifier.adaptiveGlassSurface(
                         cornerRadius = 10.dp,
                         fallbackBackground = rowBg,
-                        seaGlassTone = SeaGlassTheme.colors.lilac,
-                        seaGlassStyle = SeaGlassStyles.Subtle,
-                        interactionSource = interaction
+                        seaGlassTone = seaGlassPalette(SeaGlassRole.Tertiary),
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
                     )
                 } else {
                     Modifier.clip(RoundedCornerShape(7.dp)).background(rowBg)

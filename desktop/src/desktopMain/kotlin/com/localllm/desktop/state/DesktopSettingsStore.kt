@@ -70,7 +70,7 @@ class DesktopSettingsStore(
                 enableGpuAcceleration = json.optBoolean("enable_gpu", base.enableGpuAcceleration),
                 enableMtp = json.optBoolean("enable_mtp", base.enableMtp),
                 darkModePreference = json.optString("dark_mode", "dark"),
-                themeColorName = json.optString("theme_color", "offcon"),
+                themeColorName = json.optString("theme_color", "seaglass"),
                 languagePreference = json.optString("language", "en"),
                 autoCheckUpdates = json.optBoolean("auto_check_updates", false),
                 hfToken = decryptField(json.optString("hf_token_enc", ""))

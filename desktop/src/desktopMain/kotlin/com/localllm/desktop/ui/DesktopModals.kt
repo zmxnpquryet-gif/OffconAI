@@ -242,7 +242,7 @@ private fun AppearanceSettingsPane(
         DesktopDivider()
         SettingInlineRow(label = strings.themePalette) {
             DesktopSegmentedControl(
-                options = listOf("offcon" to "Default", "seaglass" to strings.seaGlassPalette, "chatgpt" to "Emerald", "liquid" to "Blue", "cyber" to "Mint"),
+                options = listOf("seaglass" to strings.seaGlassPalette, "offcon" to "Default", "chatgpt" to "Emerald", "liquid" to "Blue", "cyber" to "Mint"),
                 selected = state.prefs.settings.themeColorName,
                 onSelect = { p -> onUpdatePrefs { it.copy(settings = it.settings.copy(themeColorName = p)) } }
             )

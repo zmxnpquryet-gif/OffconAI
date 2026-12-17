@@ -161,7 +161,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Msi)
             packageName = "OffconAI Desktop"
-            packageVersion = "2.4.0"
+            packageVersion = "2.5.0"
             appResourcesRootDir.set(bundledEnginesRoot)
             linux {
                 iconFile.set(project.file("assets/offcon.png"))

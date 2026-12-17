@@ -34,7 +34,7 @@ data class GenerationSettings(
      */
     val builtInSystemPromptEnabled: Boolean = true,
     val darkModePreference: String = "dark", // "system", "dark", "light"
-    val themeColorName: String = "offcon", // "offcon", "artistic", "liquid", "chatgpt", "cyber", "obsidian", "amber", "frost"
+    val themeColorName: String = "seaglass", // "seaglass", "offcon", "artistic", "liquid", "chatgpt", "cyber", "obsidian", "amber", "frost"
     val languagePreference: String = "system", // "system", "en", "ko", "zh"
     val hfSource: String = "official", // "official", "mirror" — 模型下载源
     val hfToken: String = "", // Optional Hugging Face Access Token for gated/private models

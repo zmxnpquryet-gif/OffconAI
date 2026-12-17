@@ -77,7 +77,7 @@ class StdioMcpHost : AutoCloseable {
                 JSONObject()
                     .put("protocolVersion", "2024-11-05")
                     .put("capabilities", JSONObject())
-                    .put("clientInfo", JSONObject().put("name", "OffconAI-Desktop").put("version", "2.4.0"))
+                    .put("clientInfo", JSONObject().put("name", "OffconAI-Desktop").put("version", "2.5.0"))
             ) ?: return@withContext Result.failure(IllegalStateException("MCP stdio initialize timed out"))
             if (initResp.has("error")) {
                 return@withContext Result.failure(IllegalStateException(initResp.optJSONObject("error")?.optString("message") ?: "MCP init error"))

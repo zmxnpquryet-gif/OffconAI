@@ -343,7 +343,7 @@ internal fun ThemeAndLanguageSections(
         Spacer(modifier = Modifier.height(8.dp))
 
         val themes = listOf(
-            Triple("seaglass", "Sea Glass", Color(0xFFBCDCCC)),
+            Triple("seaglass", "Sea Glass", Color(0xFFB5D0EB)),
             Triple("offcon", "Offcon Blue", Color(0xFF4F63F0)),
             Triple("artistic", "Artistic Purple", Color(0xFFD0BCFF)),
             Triple("liquid", "Liquid Glass", Color(0xFF7DD3FC)),

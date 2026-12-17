@@ -49,12 +49,14 @@ import com.localllm.android.ui.chat.ReasoningCard
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.state.DesktopUiState
 import com.localllm.shared.ui.LocalFileImage
-import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
-import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
 import kotlinx.coroutines.delay
 
 /**
@@ -206,8 +208,8 @@ private fun DesktopMessageRow(
                         cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 12.dp,
                         fallbackBackground = GlassTheme.colors.surfaceVariant.copy(alpha = 0.72f),
                         fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                        seaGlassTone = SeaGlassTheme.colors.cobalt,
-                        seaGlassStyle = SeaGlassStyles.DesktopControl
+                        seaGlassTone = seaGlassPalette(SeaGlassRole.Primary),
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {

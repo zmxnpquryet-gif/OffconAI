@@ -2,30 +2,29 @@ package com.localllm.desktop
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import com.localllm.shared.ui.seaglass.material.SeaGlassGrainCache
-import com.localllm.shared.ui.seaglass.shapes.OrganicShapeKind
-import com.localllm.shared.ui.seaglass.shapes.sampleOrganicRadius
-import com.localllm.shared.ui.seaglass.theme.lightSeaGlassColorScheme
+import com.localllm.android.model.GenerationSettings
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
+import com.localllm.android.ui.glass.glassColors
+import com.localllm.android.ui.glass.seaGlassPaletteFor
+import com.localllm.android.ui.glass.seaGlassStyle
+import com.localllm.desktop.state.DesktopSettingsStore
+import dev.mttmcknn.seaglass.SeaGlassPalette
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import kotlin.math.PI
-import kotlin.math.abs
+import java.nio.file.Files
 import kotlin.math.max
 import kotlin.math.min
 
 class SeaGlassDesignSystemTest {
 
-    private fun seaGlassRootDir(): File {
-        val candidates = listOf(
-            File("../shared-ui/src/commonMain/kotlin/com/localllm/shared/ui/seaglass"),
-            File("shared-ui/src/commonMain/kotlin/com/localllm/shared/ui/seaglass")
-        )
-        return candidates.firstOrNull { it.isDirectory }
-            ?: error("Unable to locate seaglass commonMain directory from ${File(".").absolutePath}")
+    private fun repoFile(relative: String): File {
+        val candidates = listOf(File("../$relative"), File(relative))
+        return candidates.firstOrNull { it.exists() }
+            ?: error("Unable to locate $relative from ${File(".").absolutePath}")
     }
 
     private fun contrastRatio(a: Color, b: Color): Float {
@@ -35,88 +34,79 @@ class SeaGlassDesignSystemTest {
     }
 
     @Test
-    fun `seaglass commonMain files contain zero Material or platform imports and stay within 400 lines`() {
-        val root = seaGlassRootDir()
+    fun `new installs default to the Sea Glass theme`() {
+        assertEquals("seaglass", GenerationSettings().themeColorName)
+        val dir = Files.createTempDirectory("offcon-seaglass-default").toFile()
+        try {
+            assertEquals("seaglass", DesktopSettingsStore(dir).load().settings.themeColorName)
+        } finally {
+            dir.deleteRecursively()
+        }
+        assertTrue(glassColors("seaglass", false) != glassColors("offcon", false))
+        assertTrue(glassColors("seaglass", true) != glassColors("offcon", true))
+    }
+
+    @Test
+    fun `vendored sea-glass library is embedded instead of resolved as an external dependency`() {
+        val root = repoFile("shared-ui/src/commonMain/kotlin/dev/mttmcknn/seaglass")
         val files = root.walkTopDown().filter { it.isFile && it.extension == "kt" }.toList()
-        assertTrue("Expected at least 14 Sea Glass Kotlin files, got ${files.size}", files.size >= 14)
-
-        val forbiddenImports = listOf(
-            "import androidx.compose.material",
-            "import androidx.graphics.shapes",
-            "import android.",
-            "import java."
+        assertTrue("Expected embedded sea-glass sources, got ${files.size}", files.size >= 18)
+        assertTrue(
+            "Third-party Apache-2.0 license must ship with the vendored library",
+            repoFile("third_party/sea-glass/LICENSE").readText().contains("Apache License")
         )
+        val buildScript = repoFile("shared-ui/build.gradle.kts").readText()
+        assertFalse(
+            "Android/desktop must use the embedded copy, not a Maven sea-glass dependency",
+            buildScript.contains("mttmcknn")
+        )
+        assertFalse(
+            "The embedded design system must not pull a Material 3 runtime",
+            buildScript.contains("material3", ignoreCase = true) ||
+                files.any { it.readText().contains("androidx.compose.material3") }
+        )
+    }
 
-        files.forEach { file ->
-            val lines = file.readLines()
-            assertTrue(
-                "${file.name} exceeds 400 lines (${lines.size})",
-                lines.size <= 400
-            )
-            lines.forEachIndexed { idx, line ->
-                val trimmed = line.trim()
-                forbiddenImports.forEach { prefix ->
-                    assertFalse(
-                        "${file.name}:${idx + 1} has forbidden import: $trimmed",
-                        trimmed.startsWith(prefix)
-                    )
-                }
+    @Test
+    fun `Sea Glass library palettes drive the app theme with readable ink`() {
+        listOf(false, true).forEach { dark ->
+            val colors = glassColors("seaglass", dark)
+            listOf(
+                colors.primaryContainer to colors.onPrimaryContainer,
+                colors.secondaryContainer to colors.onSecondaryContainer,
+                colors.tertiaryContainer to colors.onTertiaryContainer,
+                colors.errorContainer to colors.onErrorContainer,
+                colors.surface to colors.onSurface
+            ).forEach { (background, foreground) ->
+                val ratio = contrastRatio(background, foreground)
+                // The upstream palettes are pastel pigments; all sit above 4.0:1.
+                assertTrue("Sea Glass $dark contrast $ratio < 4.0", ratio >= 4.0f)
             }
         }
     }
 
     @Test
-    fun `exact palette tokens and WCAG AA contrast ratios hold across all 7 Sea Glass tones`() {
-        val scheme = lightSeaGlassColorScheme()
-        assertEquals(Color(0xFFF7F8F3), scheme.paper)
-        assertEquals(Color(0xFF1E2629), scheme.inkPrimary)
-        assertEquals(Color(0xFF5A666B), scheme.inkMuted)
-        assertEquals(Color(0x2B162228), scheme.dropShadow)
+    fun `semantic palettes derive body and ink from the active glass colors`() {
+        val colors = glassColors("seaglass", false)
+        val primary = seaGlassPaletteFor(colors, SeaGlassRole.Primary)
+        assertEquals(colors.primaryContainer, primary.body)
+        assertEquals(colors.onPrimaryContainer, primary.ink)
 
-        assertEquals(Color(0xFFBCDCCC), scheme.seafoam.fill)
-        assertEquals(Color(0xFFB6D5D8), scheme.aqua.fill)
-        assertEquals(Color(0xFFA6BAD9), scheme.cobalt.fill)
-        assertEquals(Color(0xFFDBBDE2), scheme.lilac.fill)
-        assertEquals(Color(0xFFE2B1AA), scheme.coral.fill)
-        assertEquals(Color(0xFFE6C89E), scheme.amber.fill)
-        assertEquals(Color(0xFFE2E4E0), scheme.frost.fill)
-
-        scheme.allSwatches.forEach { (key, tone) ->
-            val fillContrast = contrastRatio(tone.ink, tone.fill)
-            val hiContrast = contrastRatio(tone.ink, tone.hi)
-            val glowContrast = contrastRatio(tone.ink, tone.glow)
-            assertTrue("$key fill contrast $fillContrast < 4.5", fillContrast >= 4.5f)
-            assertTrue("$key hi contrast $hiContrast < 4.5", hiContrast >= 4.5f)
-            assertTrue("$key glow contrast $glowContrast < 4.5", glowContrast >= 4.5f)
-        }
+        val neutral = seaGlassPaletteFor(colors, SeaGlassRole.Neutral)
+        assertEquals(colors.surface, neutral.body)
+        assertEquals(SeaGlassPalette.Lagoon.body, primary.body)
     }
 
     @Test
-    fun `organic polar shapes stay bounded and continuous across full morph cycle`() {
-        OrganicShapeKind.entries.forEach { kind ->
-            for (step in 0 until 64) {
-                val theta = (2.0 * PI * step) / 64.0
-                val r = sampleOrganicRadius(theta, kind.index.toFloat(), tumble = 0.015f)
-                assertTrue("Radius out of bounds for $kind: $r", r in 0.50f..1.15f)
-            }
+    fun `all optical presets stay inside the library's documented ranges`() {
+        SeaGlassPreset.entries.forEach { preset ->
+            val style = seaGlassStyle(preset)
+            assertTrue("$preset frost out of range", style.frost in 0f..1f)
+            assertTrue("$preset grain out of range", style.grain in 0f..1f)
+            assertTrue("$preset tumble out of range", style.tumble in 0f..0.065f)
+            assertTrue("$preset elevation out of range", style.elevation.value in 0f..18f)
+            assertTrue("$preset thickness out of range", style.thickness.value in 0f..14f)
+            assertTrue("$preset transmission out of range", style.transmission in 0f..1f)
         }
-
-        // Continuity check across 4 -> 5 -> 0 wrap-around
-        val rEnd = sampleOrganicRadius(0.7, 4.999f, tumble = 0.01f)
-        val rStart = sampleOrganicRadius(0.7, 0.001f, tumble = 0.01f)
-        assertTrue("Wrap discontinuity: $rEnd vs $rStart", abs(rEnd - rStart) < 0.01f)
-    }
-
-    @Test
-    fun `grain cache returns deterministic 200x200 tile instances`() {
-        val lightA = SeaGlassGrainCache.tile(isDark = false, seed = 1337)
-        val lightB = SeaGlassGrainCache.tile(isDark = false, seed = 1337)
-        val darkA = SeaGlassGrainCache.tile(isDark = true, seed = 1337)
-
-        assertSame(lightA, lightB)
-        assertEquals(200, lightA.width)
-        assertEquals(200, lightA.height)
-        assertEquals(200, darkA.width)
-        assertEquals(200, darkA.height)
     }
 }

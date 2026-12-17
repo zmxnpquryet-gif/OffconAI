@@ -40,9 +40,11 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
 import com.localllm.android.ui.glass.LocalSeaGlassMode
+import com.localllm.android.ui.glass.SeaGlassPreset
+import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
-import com.localllm.shared.ui.seaglass.material.SeaGlassStyles
-import com.localllm.shared.ui.seaglass.theme.SeaGlassTheme
+import com.localllm.android.ui.glass.seaGlassPalette
+import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -104,9 +106,8 @@ internal fun DesktopTopHeaderBar(
                         cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
                         fallbackBackground = if (pillHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
                         fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                        seaGlassTone = SeaGlassTheme.colors.seafoam,
-                        seaGlassStyle = SeaGlassStyles.DesktopControl,
-                        interactionSource = pillInteraction
+                        seaGlassTone = seaGlassPalette(SeaGlassRole.Secondary),
+                        seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                     )
                     .hoverable(pillInteraction)
                     .pointerHoverIcon(PointerIcon.Hand)
@@ -177,9 +178,8 @@ private fun TopEngineSwitcher(
                     cornerRadius = if (LocalSeaGlassMode.current) 999.dp else 6.dp,
                     fallbackBackground = if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
                     fallbackBorderColor = GlassTheme.colors.outline.copy(alpha = 0.6f),
-                    seaGlassTone = SeaGlassTheme.colors.frost,
-                    seaGlassStyle = SeaGlassStyles.DesktopControl,
-                    interactionSource = interaction
+                    seaGlassTone = seaGlassPalette(SeaGlassRole.Neutral),
+                    seaGlassStyle = seaGlassStyle(SeaGlassPreset.DesktopControl)
                 )
                 .hoverable(interaction)
                 .pointerHoverIcon(PointerIcon.Hand)
