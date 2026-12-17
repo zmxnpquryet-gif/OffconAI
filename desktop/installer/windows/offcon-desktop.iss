@@ -1,7 +1,7 @@
 ; OffconAI Desktop — Windows Installer Wizard (Inno Setup 6)
 
-#ifndef AppVersion
-  #define AppVersion "2.5.0"
+#ifndef AppVer
+  #define AppVer "2.5.0"
 #endif
 #ifndef RepoRoot
   #define RepoRoot "..\..\.."
@@ -16,8 +16,8 @@
 [Setup]
 AppId={{B8E2D7A4-9C41-4E9B-8A12-3F7E4C9A2105}
 AppName=OffconAI Desktop
-AppVersion={#AppVersion}
-AppVerName=OffconAI Desktop {#AppVersion}
+AppVersion={#AppVer}
+AppVerName=OffconAI Desktop {#AppVer}
 AppPublisher=OffconAI
 AppPublisherURL=https://zmxnpquryet-gif.github.io/OffconAI/
 AppSupportURL=https://github.com/zmxnpquryet-gif/OffconAI

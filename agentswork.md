@@ -959,3 +959,28 @@
   - `./gradlew :desktop:desktopTest --console=plain`(JDK 21 Temurin, Linux) — `DesktopCoreFeaturesTest` 10/10, `DesktopMtpAndMcpTest` 9/9, `SeaGlassDesignSystemTest` 4/4 통과. `DesktopVisualSnapshotTest`는 이 검증 환경에 시스템 폰트가 없어 `Could not load font`로 실패(변경과 무관한 환경 제약, CI ubuntu-latest에서는 통과).
   - `org.json:json:20240303` 단독 재현으로 이스케이프 동작 확인: 원문 경로 `contains` = false, 파싱 후 값 비교 = true.
   - Windows 실기 검증은 `OffconAI Release` `workflow_dispatch`(tag `v2.4.0`) 재실행으로 확인 예정.
+
+## 2026-12-17 — Sea Glass를 vendored `dev.mttmcknn:sea-glass:0.1.0`로 교체, 기본 테마 전환 및 오프라인 설치 팩 추가
+
+- **요청/원인**:
+  - 기존 4,684줄 커스텀 Sea Glass + M3E 디자인 시스템(`com.localllm.shared.ui.seaglass.*`)을 공개 Sea Glass 0.1.0(Compose Multiplatform, Apache-2.0, `dev.mttmcknn:sea-glass`)의 재질/컴포넌트로 교체.
+  - Android는 외부 Sea Glass 아티팩트를 해석하지 않도록 앱에 내장하고 새 외부 디자인 의존을 추가하지 않음. Material 3 어댑터는 제거해 `:shared-ui`의 zero-Material 정책 유지.
+  - 오프라인 설치용 패키지를 만들고 Android/Desktop에서 Sea Glass 사용 범위를 확대.
+- **수정/생성**:
+  - `shared-ui/src/{commonMain,androidMain,desktopMain}/kotlin/dev/mttmcknn/seaglass/**` 신규: Maven Central 0.1.0 common/android/skiko 소스 vendoring. `SeaGlassMaterialTheme.kt`, `SeaGlassColorScheme.android.kt` 삭제, `SeaGlassStyle.kt`의 Material3 기반 `fromColorScheme`/`materialTheme` 제거, `LocalContentColor`를 `LocalSeaGlassContentColor`로 대체. `third_party/sea-glass/{LICENSE,README.md}`에 출처/버전/변경 기록.
+  - `shared-ui/src/commonMain/kotlin/com/localllm/shared/ui/seaglass/**` 커스텀 구현 21개 파일 삭제. `GlassSeaGlassBridge.kt`를 `SeaGlassRole`/`SeaGlassPreset`/`glassPalette`/`seaGlassPaletteFor`/`seaGlassStyle`/`adaptiveGlassSurface`로 재작성해 upstream `Modifier.seaGlass`를 사용.
+  - `GlassTheme.kt`: Sea Glass 색상 토큰을 라이브러리 팔레트 기반(다크는 다크 컨테이너 + 라이트 잉크)으로 재정의, 기본 `themeColorName = "seaglass"`.
+  - `GButtons`, `GControls`, `GFields`, `GPrimitives`: upstream `SeaGlassButton`과 `Modifier.seaGlass`로 버튼/카드/스위치 트랙/필터칩/텍스트필드/옵션행 확대. `GControls` 비대화 방지를 위해 `GSliderImpl.kt`로 슬라이더 본문 분리.
+  - `shared-ui/.../seaglass/sheet/SeaGlassDesignSheetScreen.kt` 재작성: `SeaGlassTheme`/`SeaGlassButton`/`SeaGlassSurface`/팔레트·레시피·도형·중첩 테마 쇼케이스.
+  - 앱/데스크톱: `GenerationSettings`, `AppSettingsStore`, `DesktopSettingsStore` 기본 테마 seaglass; `ChatInputBar` composer와 데스크톱 header/sidebar/composer/chat bubble/empty state/controls 호출부 갱신; `DesktopModals` 테마 목록 순서 조정; `SharedI18n`에 `DESIGN_SHEET_*` EN/KO/ZH 10개 키 추가 및 설정 설명 문자열 3개국어 갱신.
+  - 버전 `2.5.0`(versionCode 30), desktop packageVersion / MCP clientInfo / Inno Setup AppVersion 갱신.
+  - `tools/package_offline.sh` 신규: 서명된 per-ABI Android release APK(universal 포함), 현재 호스트 데스크톱 zip/.deb, 라이선스, `INSTALL.md`, `SHA256SUMS`, 단일 zip 생성. `.gitignore`에 `/dist/` 추가.
+  - 문서: README.en/ko/zh 오프라인 팩/출처, `docs/ARCHITECTURE.md`, `docs/UIUX.md` 갱신.
+  - 테스트: `SeaGlassDesignSystemTest`를 새 통합 검증(기본 테마, vendored 소스/외부 의존 부재, 팔레트 대비, 프리셋 범위)으로 재작성.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 4 suites / 25 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped).
+  - `./gradlew :app:assembleDebug --console=plain` — **BUILD SUCCESSFUL**(로컬 `debug.keystore` 생성 후; 이 컨테이너의 4GB cgroup에서는 `--no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g`와 `CMAKE_BUILD_PARALLEL_LEVEL=2`로 실행).
+  - `./tools/package_offline.sh` — **BUILD SUCCESSFUL**; `dist/OffconAI-2.5.0-offline-linux-x86_64.zip`(365MB) 및 내부 `SHA256SUMS` 검증 OK. APK 3종(arm64-v8a 82MB, x86_64 92MB, universal 238MB)에 `Ldev/mttmcknn/seaglass/...`와 `libllama_jni.so`, `libonnxruntime.so`/`libsherpa-onnx-*.so` 포함 확인. Desktop zip에 bundled `llama-server`/`libllama-server-impl.so` 포함, `.deb`(74MB) 유효성 확인.
+  - Skia 시각 스냅샷 4종(`10`~`13`) 재생성 및 비공백/해상도 확인(이 모델은 이미지 입력을 지원하지 않아 육안 검수 대신 파일 크기/픽셀 분포로 확인).
+  - 검증 환경 준비: JDK 21, Android SDK 36/36.1 + build-tools 36.0/36.1, NDK 27.2.12479018, CMake 3.22.1, `libgl1`, 폰트 설치. `gradlew` 실행 권한 부여 및 llama.cpp 서브모듈 초기화. Android 로컬 APK는 release 서명 자격 증명이 없어 임시 로컬 키로 서명(공개 배포는 CI `RELEASE_*`/`KEYSTORE_*` 시크릿 사용).
+- **비고**: vendored upstream `internal/GroundLayers.kt`는 수정 없이 403줄(업스트림 원본)이며, 그 외 신규/대수정 파일은 400줄 이하. GitHub OAuth 토큰에 `workflow` 스코프가 없어 `.github/workflows/release.yml`의 오프라인 팩 자동 조립/업로드 단계와 워크플로 버전 상수 갱신은 로컬 `pending/workflow-scope` 브랜치에 보류했다. main에는 오프라인 스크립트/문서만 반영한다.

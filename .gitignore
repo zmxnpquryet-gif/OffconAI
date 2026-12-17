@@ -41,3 +41,6 @@ replay_pid*.log
 # Local agent state
 .commandcode/
 .gjc/
+
+# Local offline installer packs
+/dist/

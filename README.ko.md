@@ -136,6 +136,14 @@ cd OffconAI
 
 필요 환경: JDK 17/21, Android SDK 36, NDK 27, arm64-v8a 또는 x86_64 기기. 네이티브 llama.cpp 서브모듈은 업스트림 v1.0.0 (`b1b770d`)에 고정되어 있습니다.
 
+### 오프라인 설치 패키지
+
+~~~bash
+./tools/package_offline.sh
+~~~
+
+`dist/OffconAI-<버전>-offline-<호스트>.zip`에 ABI별 Android 릴리스 APK, 현재 호스트용 데스크톱 배포본, 라이선스, 체크섬, 설치 안내를 생성합니다. Sea Glass 0.1.0(Apache-2.0)은 `:shared-ui`에 내장되어 있어 외부 Sea Glass 아티팩트를 해석하지 않으며 Play Services나 런타임 디자인 에셋 다운로드도 필요하지 않습니다.
+
 ### 로컬 API
 
 ~~~bash
@@ -149,7 +157,7 @@ curl http://<phone-ip>:11434/v1/models \
 
 ~~~text
 shared-core/  공용 Kotlin/JVM 모델, 프롬프트·툴콜 코덱, AES-256-GCM SQLite 저장소, API 서버 코어
-shared-ui/    Compose Multiplatform GlassTheme, MarkdownText, 구문/Diff 하이라이터, 번들 폰트
+shared-ui/    Compose Multiplatform GlassTheme + 내장 Sea Glass 0.1.0, MarkdownText, 구문/Diff 하이라이터, 번들 폰트
 app/          Android UI, llama.cpp/LiteRT 런타임, 음성, OCR, Keystore 저장소, QR LAN P2P 클라이언트
 desktop/      Compose Multiplatform 데스크톱 워크스페이스, 관리형 llama-server, 폴더 RAG, stdio MCP, QR LAN P2P
 docs/         아키텍처, 모델 카탈로그, UI 방향, GitHub Pages
@@ -166,3 +174,5 @@ OffconAI가 구독료를 아껴주거나 사적인 대화를 지켜준다면 [�
 ## 라이선스
 
 Apache License 2.0. 모델 파일은 별도로 다운로드하며 각 모델의 라이선스를 따릅니다.
+
+`:shared-ui`에 내장된 Sea Glass 재질/컴포넌트 소스는 [mttmcknn/sea-glass](https://github.com/mttmcknn/sea-glass) 0.1.0(Apache-2.0)에서 가져왔습니다. [`third_party/sea-glass`](third_party/sea-glass/README.md)를 참고하세요.

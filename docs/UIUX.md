@@ -17,7 +17,7 @@ This pass intentionally excludes Work mode. The app keeps one primary chat flow,
 4. A drawer hierarchy with recent conversations separated from tools.
 5. Native voice and STT pipeline voice remain visibly distinct.
 6. Model management remains a dedicated destination instead of being folded into chat navigation.
-7. Light and dark palettes share semantic tokens; the dark theme uses elevated slate surfaces rather than outlines and translucent glass.
+7. Light and dark palettes share semantic tokens. Sea Glass (the vendored Sea Glass 0.1.0 material) is the default palette in 2.5; other user-selected palettes remain available and fall back to crisp surfaces.
 
 ## Deliberately excluded
 

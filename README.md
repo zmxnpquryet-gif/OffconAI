@@ -138,6 +138,14 @@ cd OffconAI
 
 Requirements: JDK 17/21, Android SDK 36, NDK 27, and an arm64-v8a or x86_64 device. The native llama.cpp submodule is pinned to upstream v1.0.0 (`b1b770d`).
 
+### Offline installer pack
+
+~~~bash
+./tools/package_offline.sh
+~~~
+
+This writes `dist/OffconAI-<version>-offline-<host>.zip` containing per-ABI Android release APKs, the current host's desktop distribution, licenses, checksums, and install notes. Sea Glass 0.1.0 (Apache-2.0) is embedded in `:shared-ui`; no external Sea Glass artifact is resolved and no Play Services or runtime design-asset download is required.
+
 ### Local API
 
 ~~~bash
@@ -151,7 +159,7 @@ The server exposes Ollama /api/* and OpenAI-compatible /v1/* endpoints. LAN bind
 
 ~~~text
 shared-core/  Shared Kotlin/JVM models, prompt/tool-call codecs, AES-256-GCM SQLite store, API server core
-shared-ui/    Compose Multiplatform GlassTheme, MarkdownText, syntax/diff highlighter, Pretendard + JetBrains Mono
+shared-ui/    Compose Multiplatform GlassTheme + embedded Sea Glass 0.1.0, MarkdownText, syntax/diff highlighter, Pretendard + JetBrains Mono
 app/          Android UI, llama.cpp/LiteRT runtimes, voice, OCR, Keystore storage, QR LAN P2P client
 desktop/      Compose Multiplatform Desktop workspace, managed llama-server, folder RAG, stdio MCP, QR LAN P2P
 docs/         Architecture, model catalog, UI direction, GitHub Pages
@@ -185,3 +193,5 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/UIUX.md](docs/UIUX.md) before 
 ## License
 
 Apache License 2.0. Model files retain their own licenses and are downloaded separately.
+
+The Sea Glass material and component sources embedded in `:shared-ui` are vendored from [mttmcknn/sea-glass](https://github.com/mttmcknn/sea-glass) 0.1.0 under Apache-2.0; see [`third_party/sea-glass`](third_party/sea-glass/README.md).
