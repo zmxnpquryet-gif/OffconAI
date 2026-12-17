@@ -1,7 +1,7 @@
 ; OffconAI Desktop — Windows Installer Wizard (Inno Setup 6)
 
 #ifndef AppVer
-  #define AppVer "2.5.0"
+  #define AppVer "2.5.1"
 #endif
 #ifndef RepoRoot
   #define RepoRoot "..\..\.."

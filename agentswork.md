@@ -998,3 +998,49 @@
   - Release `v2.5.0` 생성 확인: 공식 서명 Android APK 3종(official CI upload key), Linux `.deb`/`.zip`, Windows setup/`.zip`. CI가 생성한 `.deb`의 control Version이 legacy workflow의 `2.4.0`으로 남아 있어, 최종 `2.5.0` `.deb`로 clobber 업로드 후 `dpkg-deb -f`로 `2.5.0` 확인.
   - 릴리스 자산 + 로컬 2.5.0 `.deb`로 `OffconAI-2.5.0-offline.zip`(551MB)을 조립하고 `SHA256SUMS` 검증 후 업로드. Release URL: https://github.com/zmxnpquryet-gif/OffconAI/releases/tag/v2.5.0
   - `.github/workflows/release.yml`의 오프라인 팩 자동화 및 중복 `llama-server` 소스 빌드 제거 수정은 workflow 스코프 부족으로 로컬 `workflow-fix` 브랜치에 남아 있다.
+
+## 2026-12-17 — Android 실기 스크린샷 기반 Sea Glass 다크모드 광학·모서리 클리핑·시스템 바 인셋·설정 칩 레이아웃 수정
+
+- **원인 진단** (이전 v2.5.0 `dev.mttmcknn:sea-glass` 통합분 수정):
+  1. **다크모드 Sea Glass 광학 깨짐**: 업스트림 `SeaGlassBodyShader.kt`/`Optics.kt`가 밝은 파스텔 피그먼트 전용 수식(`1 - (1 - tint) * depth` 및 `1.0` 순백 반사·하단 `exitCatch`·`edge = lerp(body, White, 0.35)`)을 써서 다크 표면이 중앙은 순흑(`#000`)으로 뭉개지고 가장자리엔 과도한 백색 네온 링이 발생했으며, `RealtimeGround.kt`/`GroundLayers.kt`의 그림자 색(`#3F4342`)이 다크 카드(`#1B2427`)보다 밝아 버튼 아래에 뿌연 회색 얼룩이 생김.
+  2. **대형 카드 과도한 라운드 클리핑**: `Contour.kt`의 `SeaGlassShape.Rounded`가 `radius = short * 0.46`으로 고정돼 헤더·플레이그라운드 카드·대화상자·데스크톱 컴포저가 75~115dp 반경 타원으로 팽창하며 텍스트(`Reference · Rounded · Lagoon`)가 좌상단 곡선에 잘림.
+  3. **Design Sheet 시스템 바 침범 및 모바일 헤더 압축**: `MainActivity.kt`의 `enableEdgeToEdge()` 환경에서 `SeaGlassDesignSheetScreen`에 `statusBarsPadding()`/`navigationBarsPadding()`이 없어 상단 상태바·하단 3버튼 내비바와 겹쳤고, 좁은 화면에서 `Back`/`Title`/`Light`가 한 행에 몰려 제목·부제가 좁게 줄바꿈됨. 다크모드에서도 밝은 파스텔 카드만 표시되었고 `MainActivity`가 `"system"` 다크모드를 반영하지 않음.
+  4. **Android 설정 칩 행 줄바꿈·높이 불일치**: `GFilterChip`에 중앙 정렬·일정 최소 높이·단일행 제약이 없고 좁은 360dp 화면에서 3~4등분 `weight(1f)` 행에 긴 한글 라벨(`다크 모드`, `화이트 모드`, `시스템 기본값`)을 넣어 2줄짜리 비대한 타원 칩과 1줄 칩이 상단 정렬로 어긋남.
+- **수정 및 생성**:
+  - **내장 Sea Glass 렌더러 (`shared-ui/.../dev/mttmcknn/seaglass/`)**:
+    - `SeaGlassStyle.kt`, `RenderModel.kt`, `Contour.kt`, `MaterialField.kt`, `LiveMaterialGeometry*.kt`, `LiveMaterialRenderer.kt`, `SeaGlassRenderer.kt`, `SeaGlass.kt`: 선택적 `cornerRadius: Dp` 추가 및 `Rounded` 기본 반경 상한(`28dp`)·대형 카드 스무딩/텀블 스케일 보정(소형 버튼은 업스트림과 동일 유지).
+    - `SeaGlassBodyShader.kt`, `Optics.kt`, `RealtimeGround.kt`, `GroundLayers.kt`: sRGB 휘도(`bodyLuma`) 기반 연속 전환(`lightness`)을 도입해 밝은 파스텔 피그먼트는 업스트림과 100% 동일하게 유지하고, 다크 피그먼트는 블랙 크러시 없는 스모크 글래스 바디·절제된 색조 림 하이라이트·어두운 그림자(`#040708`/`#020405`)로 렌더링.
+  - **공용 테마·컴포넌트 (`shared-ui/.../glass/`)**:
+    - `GlassSeaGlassBridge.kt`, `GlassTheme.kt`: 다크 `glassPalette`의 `edge`를 잉크 계열 색조 림으로 산출하고 다크 `surface`/`surfaceVariant` 층위 구분 강화, `adaptiveGlassSurface`가 `cornerRadius`를 `SeaGlassStyle`로 전달하도록 수정.
+    - `GPrimitives.kt`, `GOverlays.kt`, `GFields.kt`, `GButtons.kt`, `GControls.kt`: `GCard`/`GDialog`/`GTextField`/`GButton`/`GOutlineButton`에 제한된 `cornerRadius`와 다크 `surfaceVariant` 대비 적용; `GFilterChip` 중앙 정렬·`40dp` 최소 높이·컴팩트 여백·`Rounded(20.dp)` 적용.
+  - **Design Sheet 및 Android 화면**:
+    - `SeaGlassDesignSheetScreen.kt`(221줄) 및 신규 `SeaGlassDesignSheetSections.kt`(299줄) 분리: `statusBarsPadding()`/`navigationBarsPadding()` 적용, 다크/라이트 적응 5색 팔레트, 모바일 2단 반응형 헤더, `PlaygroundCard` 내부 전용 프리뷰 트레이 및 `NestedShowcaseRow` 패딩 보정.
+    - `MainActivity.kt`: `DESIGN_SHEET` 진입 시 `"system"` 다크모드까지 반영하도록 수정.
+    - `SettingsIntegrationSections.kt`, `SettingsEngineSections.kt`, `ModelManagerScreen.kt`: 칩 행에 `IntrinsicSize.Min` + `fillMaxHeight()` + 단일행 말줄임, 언어 선택은 `FlowRow`, 모델 탭은 `horizontalScroll` 적용.
+  - **테스트 및 시각 스냅샷**:
+    - `SeaGlassDesignSystemTest.kt`: 다크 림 휘도, `Card`/`Chip` 반경 상한, Design Sheet 인셋 회귀 테스트 추가.
+    - `SeaGlassMobileSnapshotTest.kt` 신규 생성: 360×844 모바일 다크 Design Sheet(`14`) 및 한글 설정 칩 프리뷰(`15`) Skia 스냅샷 추가.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 5 suites / 28 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped; Android `arm64-v8a`/`x86_64` CMake 및 debug APK 빌드 통과).
+  - 생성된 Skia 시각 스냅샷 6종(`10`, `11`, `12`, `13`, `14`, `15`) 직접 이미지 열람 검수 완료(360dp 모바일 다크 설정 칩 1줄 정렬·높이 통일, 다크 스모크 글래스 림·그림자, Design Sheet 헤더·플레이그라운드 클리핑 해소 확인).
+
+## 2026-12-17 — Sea Glass 5색 팔레트(Lagoon · Mint · Lilac · Amber · Rose) 전역 확대 및 다크 색채 강화
+
+- **배경** (이전 Sea Glass 단색 위주 적용 개선):
+  - 설정·채팅·모델 관리자·데스크톱 UI 전반이 `Neutral` 회색과 `Secondary`(Mint) 한 가지 강조색 위주로 구성돼 Sea Glass 고유의 다채로운 해변 유리 팔레트가 드러나지 않았다.
+- **수정 내용**:
+  - **공용 팔레트 및 컨트롤 (`:shared-ui`)**:
+    - `GlassSeaGlassBridge.kt`, `GlassTheme.kt`, `SeaGlassDesignSheetSections.kt`: `SeaGlassRole.Warm`(Amber) 및 5색 순환 `seaGlassAccentCycle` 추가; 다크모드 5색 피그먼트(`Lagoon #1C4363`, `Mint #194B40`, `Lilac #3E2A59`, `Amber #523B1E`, `Rose #572A3A`) 채도와 색조 림 대비를 강화(채도 높은 피그먼트만 림 발광 강화, 중립 슬레이트는 차분하게 유지).
+    - `GButtons.kt`, `GControls.kt`: `GButton`/`GOutlineButton`/`GFilterChip`/`GSwitch`에 선택적 `SeaGlassRole` 파라미터 추가(기존 호출부와 100% 호환).
+  - **Android UI (`:app`)**:
+    - `SettingsEngineSections.kt`, `SettingsIntegrationSections.kt`: `SettingsCard` 헤더에 섹션별 28dp Sea Glass 조약돌 아이콘 배지(`Disc`)를 적용하고, 섹션/옵션별로 Lagoon(런타임·HF 공식·API), Mint(언어·메모리 가드·RAG), Lilac(테마·다크모드·디자인 시트·MCP·도구·샘플링), Amber(화이트모드·성능·KV 캐시·업데이트), Rose(위험/삭제) 5색을 배분.
+    - `ModelManagerScreen.kt`, `ModelBundleCard.kt`: 필터 탭 4종(Lagoon/Mint/Lilac/Amber)과 Vision(Lilac)/Drafter(Amber) 칩에 개별 Sea Glass 역할 부여.
+    - `ChatTopBar.kt`, `ChatMessageItem.kt`, `ChatEmptyState.kt`: 상단 모델 필(Mint/Amber), 사용자 버블(Lagoon + `tone.ink`), 도구 카드(Lilac), 빈 상태 추천 조약돌 아이콘(Mint/Lagoon/Amber) 적용.
+  - **Desktop UI (`:desktop`)**:
+    - `DesktopHeaderBar.kt`, `DesktopSidebar.kt`, `DesktopEmptyState.kt`, `DesktopControls.kt`, `DesktopChatPane.kt`: 엔진 스위처(Amber), 모델 상태 필·하단 카드(Mint/Amber), 활성 헤더 버튼·선택 대화(Lilac), 빠른 프롬프트 4종 및 `DesktopSegmentedControl` 활성 탭에 5색 순환 적용.
+  - **테스트 및 스냅샷**:
+    - `SeaGlassDesignSystemTest.kt`: 5색 구별성 및 다크 대비(>= 4.5:1)·림 휘도(< 0.30) 검증 추가.
+    - `SeaGlassMobileSnapshotTest.kt`: 다크(`15`) + 라이트(`16`) 5색 설정 프리뷰 스냅샷 확장.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 5 suites / 29 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped).
+  - 스냅샷 `12`, `13`, `14`, `15`, `16` 이미지 육안 검수 완료.
