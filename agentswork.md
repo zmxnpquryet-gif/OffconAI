@@ -1044,3 +1044,44 @@
 - **검증 결과**:
   - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 5 suites / 29 tests, `app`: 54 suites / 366 tests, 0 failures, 0 skipped).
   - 스냅샷 `12`, `13`, `14`, `15`, `16` 이미지 육안 검수 완료.
+
+## 2026-12-21 — 추론 강도 조절 실동작 및 전역 모션(애니메이션) 적용
+
+- **원인 진단**:
+  1. **추론 조절이 저장·실행되지 않음**: `MainViewModel.setReasoningEffort()`가 `updateSettings()`를 거치지 않고 `_settings.value`만 직접 바꿔 설정이 저장되지 않았고, `PromptFormatter`는 Low/High 두 구간의 시스템 지시문만 바꿔 Medium/High/Max 차이가 사실상 없었다.
+  2. **슬라이더 입력 결함**: `GSlider`가 `detectHorizontalDragGestures`만 처리해 탭으로 값을 못 바꿨고, 0..1 범위에 5개 스텝을 두어 Low 구간에 두 스텝(0.0, 0.25)이 중복됐다.
+  3. **엔진이 호출을 무시**: Android `llama.cpp` JNI 완료 루프는 추론 토큰 예산을 전혀 제한하지 않았고, Desktop의 관리형 `llama-server`/OpenAI 호환/ Ollama 요청 payload도 추론 설정을 전혀 보내지 않았다. 없었던 Desktop 모델 인스펙터 추론 UI도 추가가 필요했다.
+  4. **과도하게 정적인 화면**: 공용 버튼·칩·스위치·슬라이더·대화상자와 Android 목록/화면 전환, Desktop 헤더/사이드바/인스펙터/모달에 상태 전환 애니메이션이 거의 없었다.
+- **수정 내용**:
+  - **추론 계층 (`:shared-core`)**:
+    - `ReasoningEffortTier.kt`(이전 2인자 enum을 4단계 anchor·설명·예산·`apiValue` 포함으로 확장): LOW=0.2/0토큰, MEDIUM=0.5/512, HIGH=0.8/1,536, MAX=1.0/4,096. `descriptionKey`와 `fromOrdinal` 추가.
+    - `PromptFormatter.kt`: `LOW`는 `SYS_REASONING_LOW`, `MEDIUM`은 `SYS_THINK`, `HIGH`는 `SYS_REASONING_DEEP`, `MAX`는 신규 `SYS_REASONING_MAX`로 4단계 구분(기존 0.9가 DEEP과 동일하던 문제 개선).
+    - `SharedI18n.kt`: `REASONING_EFFORT_TITLE`, `EFFORT_*_DESC`, `SYS_REASONING_MAX` EN/KO/ZH 추가 및 기존 시스템 지시문을 티어별로 명확화.
+  - **Android UI·엔진 (`:app`)**:
+    - `MainViewModel.setReasoningEffort()`가 `updateSettings()`로 저장하도록 수정.
+    - `ChatInputBar.kt`는 5스텝 0..1 슬라이더 대신 신규 공용 `GReasoningEffortControl`(4스텝, 티어 설명 교차 페이드) 사용, 추론 필 press 애니메이션과 composer `animateContentSize` 추가.
+    - `LlmEngine.kt`·`LlamaSessionRunner.kt`·`LlamaContext.kt`: 지원 추론 모델이면 티어별 `reasoning_budget_tokens`를 native에 전달. `llama_jni.cpp`는 `<think>` 시작을 감지해 예산 초과 시 `</think>` 토큰을 강제 디코드·방출하고, 프롬프트가 이미 `<think>`로 열린 경우와 모델이 직접 `<think>`를 출력하는 경우(DeepSeek 등) 모두 감시.
+    - `app/src/main/res/values{,-ko,-zh}/strings.xml`, `AppStrings.kt`: 신규 추론 타이틀·티어 설명·MAX 지시문 3개국어 추가/매핑.
+  - **Desktop 엔진·UI (`:desktop`)**:
+    - `DesktopInspectorPane.kt`: 모델/샘플링 탭에 `GReasoningEffortControl` 추가, 변경 시 prefs 저장.
+    - `DesktopLlamaServerEngine.kt`: `/v1/chat/completions` payload에 `chat_template_kwargs.enable_thinking`(LOW는 false)과 `reasoning_budget_tokens` 전송.
+    - `OpenAiCompatibleStreamClient.kt`: llama.cpp 네이티브는 확장 필드 사용, 일반 OpenAI 호환 엔드포인트는 `reasoning_effort`, Ollama는 `think` 전송.
+  - **공용 모션 (`:shared-ui`)**:
+    - 신규 `GlassMotion.kt`(120/220/340ms 토큰, `PressSpring`, `Modifier.pressScale`)와 `GReasoningEffortControl.kt` 분리(둘 다 400줄 이하).
+    - `GButtons.kt`, `GControls.kt`: 버튼·아이콘 버튼·필터칩 hover/색상 보간, press scale, 스위치 트랙 색 보간, determinate progress 값 보간.
+    - `GSliderImpl.kt`: drag뿐 아니라 탭(down) 즉시 반영, `awaitEachGesture` 기반 drag/tap 통합, thumb spring/scale, fill·thumb 값 보간.
+    - `GOverlays.kt`: `GDialog`·`GMenu`·`GSheet` 등장 페이드/스케일/슬라이드, `GMenuItem` hover 배경 보간 및 press scale.
+    - vendored `SeaGlass.kt`의 `SeaGlassButton`: 누름 이동·스케일, hover 스케일을 spring으로 보간(기존 즉시 2dp 이동 개선).
+  - **화면 전환 및 목록 모션 (`:app`, `:desktop`)**:
+    - Android `MainActivity`: `Crossfade`를 페이드+수평 슬라이드 `AnimatedContent`로 교체.
+    - Android `ChatScreen`·`ModelManagerScreen`: `LazyColumn` 항목에 `animateItem(fadeInSpec, placementSpec)`; `SettingsCard`·`ModelBundleCard`·`ChatInputBar`에 `animateContentSize`; `ChatTopBar` 모델 필 press scale.
+    - Desktop `DesktopControls`·`DesktopHeaderBar`·`DesktopSidebar`·`DesktopEmptyState`·`DesktopChatPane`·`DesktopChatComposer`·`DesktopInspectorPane`·`DesktopModals`: 버튼·헤더 필·사이드바 행·탭·닫기·첨부·메시지 액션·모달 행에 press scale 및 hover 색상 보간.
+  - **테스트·스냅샷**:
+    - `PromptFormatterSystemPromptTest`: 4티어(특히 MAX) 지시문 검증으로 갱신.
+    - `ReasoningEffortTierTest`: 티어별 anchor·예산·`fromOrdinal` 회귀 테스트 추가.
+    - `DesktopCoreFeaturesTest`: 관리형 llama-server 예산 payload(0/512/1536/4096) 및 외부 OpenAI/Ollama/llama.cpp 확장 필드 테스트 추가.
+    - `SeaGlassMobileSnapshotTest`: 추론 컨트롤 다크/라이트 스냅샷 `17_seaglass_reasoning_{dark,light}.png` 추가.
+- **검증 결과**:
+  - `./gradlew :shared-core:test :desktop:desktopTest :app:testDebugUnitTest --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g --console=plain` — **BUILD SUCCESSFUL** (`shared-core`: 2 suites / 6 tests, `desktop`: 5 suites / 32 tests, `app`: 54 suites / 367 tests, 0 failures, 0 skipped).
+  - `./gradlew :app:assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2g --console=plain` — **BUILD SUCCESSFUL** (arm64-v8a/x86_64 CMake 및 APK 패키징 통과).
+  - Skia 스냅샷 `17_seaglass_reasoning_dark.png`·`17_seaglass_reasoning_light.png` 생성 및 비공백 경계(360×420, 카드 좌우 16dp 여백) 확인. 현재 세션 모델은 이미지 입력을 지원하지 않아 육안 검수는 수행하지 않았고, 레이아웃 검증은 단위 테스트·경계 분석으로 수행했다.
