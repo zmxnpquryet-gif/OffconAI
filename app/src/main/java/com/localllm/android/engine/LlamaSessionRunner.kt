@@ -165,7 +165,8 @@ internal class LlamaSessionRunner(
         attachment: ChatAttachment?,
         numPredictOverride: Int?,
         reasoningParser: ReasoningStreamParser,
-        startTime: Long
+        startTime: Long,
+        reasoningBudgetTokens: Int = -1
     ): Flow<GenerationChunk> = flow {
         val ctx = llamaContext
             ?: throw IllegalStateException(AppStrings.get(R.string.eng_not_init))
@@ -194,6 +195,12 @@ internal class LlamaSessionRunner(
             "repetition_penalty" to settings.repetitionPenalty.toDouble().coerceAtLeast(0.1),
             "n_predict" to (numPredictOverride?.coerceIn(1, 16384) ?: -1)
         )
+        val startInReasoning = formattedPrompt.trimEnd().endsWith("<think>")
+        if (reasoningBudgetTokens >= 0) {
+            completionParams["reasoning_budget_tokens"] = reasoningBudgetTokens
+            completionParams["reasoning_end_tag"] = "</think>"
+            completionParams["start_in_reasoning"] = startInReasoning
+        }
         if (imagePath != null) {
             completionParams["image_path"] = imagePath
         }

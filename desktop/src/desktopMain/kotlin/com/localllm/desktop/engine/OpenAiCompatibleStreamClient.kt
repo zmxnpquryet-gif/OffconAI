@@ -4,6 +4,7 @@ import com.localllm.android.engine.GenerationChunk
 import com.localllm.android.engine.McpToolCall
 import com.localllm.android.engine.ReasoningStreamParser
 import com.localllm.android.model.GenerationSettings
+import com.localllm.android.model.ReasoningEffortTier
 import com.localllm.shared.core.engine.EngineChatMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -100,7 +101,10 @@ class OpenAiCompatibleStreamClient(
         val payload = if (format.isOllamaNative) {
             buildOllamaChatPayload(modelId, messages, settings, imagePaths, maxTokens)
         } else {
-            buildOpenAiChatPayload(modelId, messages, settings, imagePaths, maxTokens)
+            buildOpenAiChatPayload(
+                modelId, messages, settings, imagePaths, maxTokens,
+                llamaCppExtensions = format == ApiEndpointFormat.LLAMA_CPP_NATIVE
+            )
         }
 
         val req = buildRequest(url, apiKey)
@@ -242,7 +246,8 @@ class OpenAiCompatibleStreamClient(
         messages: List<EngineChatMessage>,
         settings: GenerationSettings,
         imagePaths: List<String>,
-        maxTokens: Int?
+        maxTokens: Int?,
+        llamaCppExtensions: Boolean = false
     ): JSONObject {
         val arr = JSONArray()
         messages.forEachIndexed { idx, msg ->
@@ -262,7 +267,8 @@ class OpenAiCompatibleStreamClient(
                 arr.put(JSONObject().put("role", msg.role).put("content", msg.content))
             }
         }
-        return JSONObject()
+        val effortTier = ReasoningEffortTier.of(settings.reasoningEffort)
+        val payload = JSONObject()
             .put("model", modelId.ifBlank { "local" })
             .put("messages", arr)
             .put("stream", true)
@@ -271,6 +277,13 @@ class OpenAiCompatibleStreamClient(
             .put("top_k", settings.topK)
             .put("repeat_penalty", settings.repetitionPenalty.toDouble())
             .apply { if (maxTokens != null && maxTokens > 0) put("max_tokens", maxTokens) }
+        if (llamaCppExtensions) {
+            payload.put("chat_template_kwargs", JSONObject().put("enable_thinking", effortTier != ReasoningEffortTier.LOW))
+            payload.put("reasoning_budget_tokens", effortTier.reasoningBudgetTokens)
+        } else {
+            payload.put("reasoning_effort", effortTier.apiValue)
+        }
+        return payload
     }
 
     internal fun buildOllamaChatPayload(
@@ -304,6 +317,7 @@ class OpenAiCompatibleStreamClient(
             .put("model", modelId.ifBlank { "local" })
             .put("messages", arr)
             .put("stream", true)
+            .put("think", ReasoningEffortTier.of(settings.reasoningEffort) != ReasoningEffortTier.LOW)
             .put("options", opts)
     }
 

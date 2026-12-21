@@ -5,6 +5,7 @@ import com.localllm.android.engine.McpToolCall
 import com.localllm.android.engine.ReasoningStreamParser
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
+import com.localllm.android.model.ReasoningEffortTier
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.shared.core.SharedLog
 import com.localllm.shared.core.engine.EngineChatMessage
@@ -291,6 +292,7 @@ class DesktopLlamaServerEngine(
                 arr.put(JSONObject().put("role", msg.role).put("content", msg.content))
             }
         }
+        val effortTier = ReasoningEffortTier.of(settings.reasoningEffort)
         return JSONObject()
             .put("model", _activeModel?.id ?: "local")
             .put("messages", arr)
@@ -299,6 +301,11 @@ class DesktopLlamaServerEngine(
             .put("top_p", settings.topP.toDouble())
             .put("top_k", settings.topK)
             .put("repeat_penalty", settings.repetitionPenalty.toDouble())
+            // llama.cpp accepts these on /v1/chat/completions. The template kwarg
+            // disables thinking for Low; the token budget ends thought early for
+            // Medium/High/Max regardless of the model's reasoning format.
+            .put("chat_template_kwargs", JSONObject().put("enable_thinking", effortTier != ReasoningEffortTier.LOW))
+            .put("reasoning_budget_tokens", effortTier.reasoningBudgetTokens)
             .apply { if (maxTokens != null && maxTokens > 0) put("max_tokens", maxTokens) }
     }
 

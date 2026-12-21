@@ -13,6 +13,7 @@ import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
 import com.localllm.android.model.ModelRuntimeType
+import com.localllm.android.model.ReasoningEffortTier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -274,7 +275,17 @@ class LlmEngine(private val context: Context) {
         if (model.runtimeType == ModelRuntimeType.LITE_RT) {
             emitAll(liteRtRunner.stream(formattedPrompt, settings, attachment, reasoningParser, startTime))
         } else {
-            emitAll(llamaRunner.stream(formattedPrompt, settings, attachment, numPredictOverride, reasoningParser, startTime))
+            val reasoningBudget = if (model.supportsReasoning) {
+                ReasoningEffortTier.of(settings.reasoningEffort).reasoningBudgetTokens
+            } else {
+                -1
+            }
+            emitAll(
+                llamaRunner.stream(
+                    formattedPrompt, settings, attachment, numPredictOverride, reasoningParser, startTime,
+                    reasoningBudgetTokens = reasoningBudget
+                )
+            )
         }
     }.flowOn(Dispatchers.Default)
 

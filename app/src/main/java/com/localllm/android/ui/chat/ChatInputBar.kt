@@ -4,9 +4,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,15 +70,17 @@ import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GLinearProgress
 import com.localllm.android.ui.glass.GOptionRow
+import com.localllm.android.ui.glass.GReasoningEffortControl
 import com.localllm.android.ui.glass.GSheet
-import com.localllm.android.ui.glass.GSlider
 import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.GlassMotion
 import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import dev.mttmcknn.seaglass.SeaGlassShape
@@ -118,6 +123,7 @@ fun ChatInputBar(
 ) {
     var showAttachmentSheet by remember { mutableStateOf(false) }
     var showReasoningSlider by remember { mutableStateOf(false) }
+    val reasoningPillInteraction = remember { MutableInteractionSource() }
     var pickerLaunching by remember { mutableStateOf(false) }
     val pickerGuard = remember { PickerLaunchGuard() }
     val context = LocalContext.current
@@ -203,6 +209,7 @@ fun ChatInputBar(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .animateContentSize(tween(GlassMotion.StandardMs))
             .navigationBarsPadding()
             .imePadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -211,14 +218,7 @@ fun ChatInputBar(
         if (activeModel?.supportsReasoning == true) {
             val tier = ReasoningEffortTier.of(reasoningEffort)
             val tierLabel = stringResource(tier.labelRes)
-            val pillText = stringResource(
-                R.string.chat_reasoning_effort_label,
-                stringResource(
-                    R.string.chat_reasoning_effort_with_value,
-                    tierLabel,
-                    String.format(Locale.US, "%.1f", reasoningEffort)
-                )
-            )
+            val pillText = stringResource(R.string.chat_reasoning_effort_label, tierLabel)
             val pillState = stringResource(
                 if (showReasoningSlider) R.string.chat_state_expanded else R.string.chat_state_collapsed
             )
@@ -233,13 +233,18 @@ fun ChatInputBar(
             ) {
                 Row(
                     modifier = Modifier
+                        .pressScale(reasoningPillInteraction, pressedScale = 0.97f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(GlassTheme.colors.secondary)
                         .semantics {
                             contentDescription = pillDescription
                             stateDescription = pillState
                         }
-                        .clickable(role = Role.Button) { showReasoningSlider = !showReasoningSlider }
+                        .clickable(
+                            interactionSource = reasoningPillInteraction,
+                            indication = null,
+                            role = Role.Button
+                        ) { showReasoningSlider = !showReasoningSlider }
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -268,16 +273,9 @@ fun ChatInputBar(
                         .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(12.dp))
                         .padding(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    GText(
-                        text = stringResource(R.string.chat_reasoning_slider_title),
-                        style = GlassTheme.type.labelSmall,
-                        color = GlassTheme.colors.onSurfaceVariant
-                    )
-                    GSlider(
-                        value = reasoningEffort,
-                        onValueChange = onReasoningEffortChanged,
-                        valueRange = 0f..1f,
-                        steps = 3
+                    GReasoningEffortControl(
+                        effort = reasoningEffort,
+                        onEffortChange = onReasoningEffortChanged
                     )
                 }
             }

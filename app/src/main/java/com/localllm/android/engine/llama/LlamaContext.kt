@@ -85,6 +85,9 @@ class LlamaContext(params: Map<String, Any>) {
                 (params["top_p"] as? Number)?.toFloat() ?: 0.95f,
                 (params["repetition_penalty"] as? Number)?.toFloat() ?: 1.0f,
                 (params["n_predict"] as? Number)?.toInt() ?: -1,
+                (params["reasoning_budget_tokens"] as? Number)?.toInt() ?: -1,
+                params["reasoning_end_tag"] as? String ?: "",
+                params["start_in_reasoning"] as? Boolean ?: false,
                 this
             )
             if (status != STATUS_OK) throw CompletionException(status)
@@ -203,6 +206,9 @@ class LlamaContext(params: Map<String, Any>) {
         topP: Float,
         repetitionPenalty: Float,
         nPredict: Int,
+        reasoningBudgetTokens: Int,
+        reasoningEndTag: String,
+        startInReasoning: Boolean,
         callbackTarget: LlamaContext
     ): Int
     private external fun nativeOmniCompletion(

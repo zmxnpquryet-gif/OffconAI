@@ -71,7 +71,7 @@ class PromptFormatterSystemPromptTest {
     }
 
     @Test
-    fun `reasoning effort selects low, default, and deep system instructions`() {
+    fun `reasoning effort selects a distinct system instruction for every tier`() {
         val low = PromptFormatter.buildSystemInstruction(
             systemPrompt = "",
             toolsContext = null,
@@ -88,6 +88,12 @@ class PromptFormatterSystemPromptTest {
             systemPrompt = "",
             toolsContext = null,
             supportsReasoning = true,
+            effort = 0.8f
+        )
+        val maximum = PromptFormatter.buildSystemInstruction(
+            systemPrompt = "",
+            toolsContext = null,
+            supportsReasoning = true,
             effort = 0.9f
         )
 
@@ -96,6 +102,8 @@ class PromptFormatterSystemPromptTest {
         assertTrue(medium.contains(AppStrings.get(R.string.sys_think)))
         assertTrue(deep.contains(AppStrings.get(R.string.sys_reasoning_deep)))
         assertFalse(deep.contains(AppStrings.get(R.string.sys_think)))
+        assertTrue(maximum.contains(AppStrings.get(R.string.sys_reasoning_max)))
+        assertFalse(maximum.contains(AppStrings.get(R.string.sys_reasoning_deep)))
     }
 
     @Test

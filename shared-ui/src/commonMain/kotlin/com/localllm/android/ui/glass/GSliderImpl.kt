@@ -2,7 +2,12 @@ package com.localllm.android.ui.glass
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -58,19 +64,37 @@ internal fun GSliderBody(
                 }
             }
             .pointerInput(valueRange, steps) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = { dragging = false },
-                    onDragCancel = { dragging = false }
-                ) { change, _ ->
-                    change.consume()
-                    val fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    currentOnValueChange(snap(fraction, valueRange, steps))
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dragging = true
+                    fun update(x: Float) {
+                        val fraction = (x / size.width).coerceIn(0f, 1f)
+                        currentOnValueChange(snap(fraction, valueRange, steps))
+                    }
+                    update(down.position.x)
+                    try {
+                        drag(down.id) { change ->
+                            change.consume()
+                            update(change.position.x)
+                        }
+                    } finally {
+                        dragging = false
+                    }
                 }
             },
         contentAlignment = Alignment.CenterStart
     ) {
         val fraction = ((value - valueRange.start) / (valueRange.endInclusive - valueRange.start)).coerceIn(0f, 1f)
+        val displayedFraction by animateFloatAsState(
+            targetValue = fraction,
+            animationSpec = if (dragging) tween(0) else spring(dampingRatio = 0.82f, stiffness = 420f),
+            label = "sliderFraction"
+        )
+        val thumbScale by animateFloatAsState(
+            targetValue = if (dragging) 1.18f else 1f,
+            animationSpec = spring(dampingRatio = 0.70f, stiffness = 650f),
+            label = "sliderThumbScale"
+        )
         val width = maxWidth
         Box(
             modifier = Modifier
@@ -81,7 +105,7 @@ internal fun GSliderBody(
         )
         Box(
             modifier = Modifier
-                .fillMaxWidth(fraction.coerceAtLeast(0.001f))
+                .fillMaxWidth(displayedFraction.coerceAtLeast(0.001f))
                 .height(5.dp)
                 .clip(RoundedCornerShape(3.dp))
                 .background(colors.primary)
@@ -101,8 +125,12 @@ internal fun GSliderBody(
         Box(
             modifier = Modifier
                 .offset {
-                    val px = (width.toPx() * fraction).roundToInt()
+                    val px = (width.toPx() * displayedFraction).roundToInt()
                     IntOffset(px - 11.dp.roundToPx(), 0)
+                }
+                .graphicsLayer {
+                    scaleX = thumbScale
+                    scaleY = thumbScale
                 }
                 .size(22.dp)
                 .clip(CircleShape)

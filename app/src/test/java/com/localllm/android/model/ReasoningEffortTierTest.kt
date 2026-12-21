@@ -52,10 +52,22 @@ class ReasoningEffortTierTest {
 
     @Test
     fun sliderValuesMapToTheLabelsTheUserSees() {
-        // The discrete slider steps are 0.2 / 0.5 / 0.8 / 1.0.
+        // The selector anchors are 0.2 / 0.5 / 0.8 / 1.0.
         assertEquals(R.string.gen_effort_low, ReasoningEffortTier.of(0.2f).labelRes)
         assertEquals(R.string.gen_effort_medium, ReasoningEffortTier.of(0.5f).labelRes)
         assertEquals(R.string.gen_effort_high, ReasoningEffortTier.of(0.8f).labelRes)
         assertEquals(R.string.gen_effort_max, ReasoningEffortTier.of(1.0f).labelRes)
+    }
+
+    @Test
+    fun everyTierHasADistinctAnchorAndReasoningBudget() {
+        val tiers = ReasoningEffortTier.entries
+        assertEquals(4, tiers.map { it.anchor }.toSet().size)
+        assertEquals(4, tiers.map { it.reasoningBudgetTokens }.toSet().size)
+        assertEquals(listOf(0, 512, 1536, 4096), tiers.map { it.reasoningBudgetTokens })
+        tiers.forEach { tier ->
+            assertEquals(tier, ReasoningEffortTier.fromOrdinal(tier.ordinal))
+            assertEquals(tier, ReasoningEffortTier.of(tier.anchor))
+        }
     }
 }

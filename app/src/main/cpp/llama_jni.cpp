@@ -665,6 +665,9 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
         jfloat top_p,
         jfloat repetition_penalty,
         jint n_predict,
+        jint reasoning_budget_tokens,
+        jstring j_reasoning_end_tag,
+        jboolean start_in_reasoning,
         jobject callback_target) {
     const auto session = acquire_session(handle);
     if (session == nullptr || session->ctx == nullptr || session->vocab == nullptr) {
@@ -689,7 +692,22 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
 
     const std::string prompt = jstring_to_utf8(env, j_prompt);
     const std::string image_path = jstring_to_utf8(env, j_image_path);
+    const std::string reasoning_end_tag = jstring_to_utf8(env, j_reasoning_end_tag);
     if (prompt.empty()) return STATUS_PROMPT_FAILED;
+
+    bool reasoning_budget_enabled =
+        reasoning_budget_tokens >= 0 && !reasoning_end_tag.empty();
+    bool in_reasoning = reasoning_budget_enabled && start_in_reasoning == JNI_TRUE;
+    int reasoning_tokens = 0;
+    std::string generated_text;
+    std::vector<llama_token> reasoning_close_tokens;
+    if (reasoning_budget_enabled) {
+        reasoning_close_tokens = tokenize(session->vocab, reasoning_end_tag, false);
+        if (reasoning_close_tokens.empty()) {
+            reasoning_budget_enabled = false;
+            in_reasoning = false;
+        }
+    }
 
     llama_memory_clear(llama_get_memory(session->ctx), true);
 
@@ -746,8 +764,48 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
         if (batch.token == nullptr) {
             status = STATUS_OUT_OF_MEMORY;
         } else {
+            auto force_close_reasoning = [&]() -> bool {
+                // Flush a partial UTF-8 suffix first so the forced tag follows the
+                // model's text in the emitted stream.
+                if (!pending.empty()) {
+                    emit_bytes(env, callback_target, pending);
+                    generated_text += pending;
+                    pending.clear();
+                }
+                for (llama_token close_token : reasoning_close_tokens) {
+                    if (session->stop.load() || session->closing.load()) break;
+                    std::string piece = raw_token_piece(session->vocab, close_token, true);
+                    if (piece.empty()) piece = raw_token_piece(session->vocab, close_token, false);
+                    if (!piece.empty()) {
+                        emit_bytes(env, callback_target, piece);
+                        generated_text += piece;
+                    }
+                    batch.n_tokens = 1;
+                    batch.token[0] = close_token;
+                    batch.pos[0] = n_past;
+                    batch.n_seq_id[0] = 1;
+                    batch.seq_id[0][0] = 0;
+                    batch.logits[0] = 1;
+                    if (llama_decode(session->ctx, batch) != 0) {
+                        return false;
+                    }
+                    ++n_past;
+                    ++generated;
+                }
+                in_reasoning = false;
+                return true;
+            };
             while (generated < max_new) {
                 if (session->stop.load() || session->closing.load()) break;
+                if (in_reasoning && reasoning_budget_enabled &&
+                    !reasoning_close_tokens.empty() && reasoning_tokens >= reasoning_budget_tokens) {
+                    if (!force_close_reasoning()) {
+                        LOGE("decode failed while forcing reasoning budget close");
+                        status = STATUS_DECODE_FAILED;
+                        break;
+                    }
+                    continue;
+                }
 
                 const llama_token token = llama_sampler_sample(sampler, session->ctx, -1);
                 if (token < 0) {
@@ -757,7 +815,24 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
                 if (llama_vocab_is_eog(session->vocab, token)) break;
 
                 bool stop_turn = false;
-                pending += token_to_piece(session->vocab, token, stop_turn);
+                const std::string token_piece = token_to_piece(session->vocab, token, stop_turn);
+                pending += token_piece;
+                if (reasoning_budget_enabled) {
+                    generated_text += token_piece;
+                    if (in_reasoning) {
+                        ++reasoning_tokens;
+                        if (generated_text.find(reasoning_end_tag) != std::string::npos) {
+                            in_reasoning = false;
+                        }
+                    } else if (generated_text.find_first_not_of(" \t\r\n") != std::string::npos &&
+                               generated_text.compare(generated_text.find_first_not_of(" \t\r\n"), 7, "<think>") == 0) {
+                        // Some reasoning templates (for example DeepSeek) do not
+                        // pre-open the block in the prompt, so start counting when
+                        // the model itself emits the opening tag.
+                        in_reasoning = true;
+                        reasoning_tokens = 0;
+                    }
+                }
                 if (stop_turn) break;
                 const size_t hold = utf8_incomplete_suffix(pending);
                 const size_t ready = pending.size() - hold;

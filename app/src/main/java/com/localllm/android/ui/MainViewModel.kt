@@ -385,9 +385,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         updateSettings(_settings.value.copy(hfSource = source))
     }
 
-    fun setReasoningEffort(effort: Float) {
-        _settings.value = _settings.value.copy(reasoningEffort = effort)
-    }
+    fun setReasoningEffort(effort: Float) =
+        updateSettings(_settings.value.copy(reasoningEffort = effort.coerceIn(0f, 1f)))
 
     // ---- MCP & Chat Inference actions ----
     fun connectMcp(url: String, bearerToken: String? = null) = mcpController.connectMcp(url, bearerToken)

@@ -39,10 +39,12 @@ import androidx.compose.ui.unit.sp
 import com.localllm.android.model.LlmModel
 import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
+import com.localllm.android.ui.glass.GReasoningEffortControl
 import com.localllm.android.ui.glass.GSlider
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextField
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.desktop.hardware.ComputeBackend
 import com.localllm.desktop.i18n.DesktopStrings
 import com.localllm.desktop.mcp.ToolApprovalScope
@@ -103,6 +105,7 @@ fun DesktopInspectorPane(
                 Box(
                     modifier = Modifier
                         .weight(1f)
+                        .pressScale(interaction, pressedScale = 0.97f)
                         .clip(RoundedCornerShape(8.dp))
                         .background(tabBg)
                         .hoverable(interaction)
@@ -121,12 +124,14 @@ fun DesktopInspectorPane(
                     )
                 }
             }
+            val closeInteraction = remember { MutableInteractionSource() }
             Box(
                 modifier = Modifier
                     .size(28.dp)
+                    .pressScale(closeInteraction, pressedScale = 0.94f)
                     .clip(RoundedCornerShape(8.dp))
                     .pointerHoverIcon(PointerIcon.Hand)
-                    .clickable(onClick = onClose),
+                    .clickable(interactionSource = closeInteraction, indication = null, onClick = onClose),
                 contentAlignment = Alignment.Center
             ) {
                 GIcon(GIcons.Close, contentDescription = null, tint = GlassTheme.colors.onSurfaceVariant, modifier = Modifier.size(15.dp))
@@ -241,6 +246,12 @@ private fun ModelInspectorContent(
         value = s.gpuLayers.toFloat(),
         range = 0f..99f,
         onValueChange = { v -> onUpdatePrefs { it.copy(settings = it.settings.copy(gpuLayers = v.toInt())) } }
+    )
+    GReasoningEffortControl(
+        effort = s.reasoningEffort,
+        onEffortChange = { v ->
+            onUpdatePrefs { it.copy(settings = it.settings.copy(reasoningEffort = v)) }
+        }
     )
 
     GTextField(

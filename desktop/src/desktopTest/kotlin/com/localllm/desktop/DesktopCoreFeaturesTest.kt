@@ -2,6 +2,7 @@ package com.localllm.desktop
 
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.LlmModel
+import com.localllm.android.model.ReasoningEffortTier
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.DesktopEngineProvisioner
@@ -251,6 +252,44 @@ class DesktopCoreFeaturesTest {
             maxTokens = 256
         )
         assertTrue(payload.toString().contains("data:image/png;base64,"))
+    }
+
+    @Test
+    fun `managed llama-server payload enforces the selected reasoning effort`() {
+        val engine = DesktopLlamaServerEngine({ "/usr/bin/llama-server" }, { ComputeBackend.CPU_COMPAT })
+        val messages = listOf(EngineChatMessage("user", "Solve it"))
+        val budgets = ReasoningEffortTier.entries.map { tier ->
+            val payload = engine.buildChatPayload(
+                messages = messages,
+                settings = GenerationSettings(reasoningEffort = tier.anchor),
+                imagePaths = emptyList(),
+                maxTokens = 256
+            )
+            assertEquals(tier != ReasoningEffortTier.LOW, payload.optJSONObject("chat_template_kwargs")?.optBoolean("enable_thinking"))
+            payload.optInt("reasoning_budget_tokens")
+        }
+        assertEquals(listOf(0, 512, 1536, 4096), budgets)
+        assertEquals(4, budgets.toSet().size)
+    }
+
+    @Test
+    fun `external endpoints receive standard reasoning_effort and Ollama think flags`() {
+        val client = OpenAiCompatibleStreamClient()
+        val messages = listOf(EngineChatMessage("user", "Solve it"))
+        val high = GenerationSettings(reasoningEffort = 0.8f)
+        val openAi = client.buildOpenAiChatPayload("demo", messages, high, emptyList(), 128)
+        assertEquals("high", openAi.optString("reasoning_effort"))
+        val ollama = client.buildOllamaChatPayload("demo", messages, high, emptyList(), 128)
+        assertEquals(true, ollama.optBoolean("think"))
+        val ollamaLow = client.buildOllamaChatPayload(
+            "demo", messages, GenerationSettings(reasoningEffort = 0.2f), emptyList(), 128
+        )
+        assertEquals(false, ollamaLow.optBoolean("think"))
+        val llamaNative = client.buildOpenAiChatPayload(
+            "demo", messages, high, emptyList(), 128, llamaCppExtensions = true
+        )
+        assertEquals(1536, llamaNative.optInt("reasoning_budget_tokens"))
+        assertFalse(llamaNative.has("reasoning_effort"))
     }
 
     @Test

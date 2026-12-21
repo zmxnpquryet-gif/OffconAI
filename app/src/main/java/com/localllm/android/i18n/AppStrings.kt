@@ -49,11 +49,17 @@ object AppStrings {
         SharedTextKey.EFFORT_MEDIUM -> R.string.gen_effort_medium
         SharedTextKey.EFFORT_HIGH -> R.string.gen_effort_high
         SharedTextKey.EFFORT_MAX -> R.string.gen_effort_max
+        SharedTextKey.EFFORT_LOW_DESC -> R.string.gen_effort_low_desc
+        SharedTextKey.EFFORT_MEDIUM_DESC -> R.string.gen_effort_medium_desc
+        SharedTextKey.EFFORT_HIGH_DESC -> R.string.gen_effort_high_desc
+        SharedTextKey.EFFORT_MAX_DESC -> R.string.gen_effort_max_desc
+        SharedTextKey.REASONING_EFFORT_TITLE -> R.string.reasoning_effort_title
         SharedTextKey.SYS_PROMPT -> R.string.sys_prompt
         SharedTextKey.SYS_DOC_HEADER -> R.string.sys_doc_header
         SharedTextKey.SYS_CTX_HEADER -> R.string.sys_ctx_header
         SharedTextKey.SYS_REASONING_LOW -> R.string.sys_reasoning_low
         SharedTextKey.SYS_REASONING_DEEP -> R.string.sys_reasoning_deep
+        SharedTextKey.SYS_REASONING_MAX -> R.string.sys_reasoning_max
         SharedTextKey.SYS_THINK -> R.string.sys_think
         else -> 0
     }

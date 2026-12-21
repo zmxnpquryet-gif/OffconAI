@@ -1,6 +1,7 @@
 package com.localllm.android.engine
 
 import com.localllm.android.model.PromptTemplateType
+import com.localllm.android.model.ReasoningEffortTier
 import com.localllm.shared.core.SharedI18n
 import com.localllm.shared.core.SharedLog
 import com.localllm.shared.core.SharedTextKey
@@ -174,13 +175,18 @@ object PromptFormatter {
                 append("\n\n" + SharedI18n.get(SharedTextKey.SYS_CTX_HEADER) + "\n").append(toolsContext.trim())
             }
             if (supportsReasoning) {
+                val tier = ReasoningEffortTier.of(effort)
                 append("\n").append(
                     when {
-                        // Low keeps the channel but asks for near-empty thinking;
-                        // High/Max push the model to reason at length first.
-                        effort <= 0.25f -> SharedI18n.get(SharedTextKey.SYS_REASONING_LOW)
-                        effort >= 0.85f -> SharedI18n.get(SharedTextKey.SYS_REASONING_DEEP)
-                        else -> SharedI18n.get(SharedTextKey.SYS_THINK)
+                        // Every tier now has its own instruction; the native and
+                        // server-side budgets also cap thinking inside the channel.
+                        tier == ReasoningEffortTier.LOW ->
+                            SharedI18n.get(SharedTextKey.SYS_REASONING_LOW)
+                        tier == ReasoningEffortTier.MEDIUM ->
+                            SharedI18n.get(SharedTextKey.SYS_THINK)
+                        tier == ReasoningEffortTier.HIGH ->
+                            SharedI18n.get(SharedTextKey.SYS_REASONING_DEEP)
+                        else -> SharedI18n.get(SharedTextKey.SYS_REASONING_MAX)
                     }
                 )
             }

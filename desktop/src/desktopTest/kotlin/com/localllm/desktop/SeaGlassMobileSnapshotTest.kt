@@ -33,6 +33,7 @@ import com.localllm.android.ui.glass.GFilterChip
 import com.localllm.android.ui.glass.GIcon
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GOutlineButton
+import com.localllm.android.ui.glass.GReasoningEffortControl
 import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
@@ -71,6 +72,33 @@ class SeaGlassMobileSnapshotTest {
         renderScene("16_seaglass_settings_mobile_light.png", width = 360, height = 844) {
             GlassTheme(darkModePreference = "light", themeColorName = "seaglass") {
                 MobileSettingsPreview()
+            }
+        }
+    }
+
+    @Test
+    fun renderReasoningEffortSnapshots() {
+        listOf(true to "dark", false to "light").forEach { (dark, label) ->
+            renderScene("17_seaglass_reasoning_${label}.png", width = 360, height = 420) {
+                GlassTheme(
+                    darkModePreference = if (dark) "dark" else "light",
+                    themeColorName = "seaglass"
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(GlassTheme.colors.background)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        PreviewCard("추론 조절", GIcons.Psychology, SeaGlassRole.Tertiary) {
+                            GReasoningEffortControl(
+                                effort = if (dark) 0.5f else 0.8f,
+                                onEffortChange = {}
+                            )
+                        }
+                    }
+                }
             }
         }
     }
