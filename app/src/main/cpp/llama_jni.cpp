@@ -698,6 +698,7 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
     bool reasoning_budget_enabled =
         reasoning_budget_tokens >= 0 && !reasoning_end_tag.empty();
     bool in_reasoning = reasoning_budget_enabled && start_in_reasoning == JNI_TRUE;
+    bool reasoning_started = in_reasoning;
     int reasoning_tokens = 0;
     std::string generated_text;
     std::vector<llama_token> reasoning_close_tokens;
@@ -824,12 +825,14 @@ Java_com_localllm_android_engine_llama_LlamaContext_nativeCompletion(
                         if (generated_text.find(reasoning_end_tag) != std::string::npos) {
                             in_reasoning = false;
                         }
-                    } else if (generated_text.find_first_not_of(" \t\r\n") != std::string::npos &&
+                    } else if (!reasoning_started &&
+                               generated_text.find_first_not_of(" \t\r\n") != std::string::npos &&
                                generated_text.compare(generated_text.find_first_not_of(" \t\r\n"), 7, "<think>") == 0) {
                         // Some reasoning templates (for example DeepSeek) do not
                         // pre-open the block in the prompt, so start counting when
                         // the model itself emits the opening tag.
                         in_reasoning = true;
+                        reasoning_started = true;
                         reasoning_tokens = 0;
                     }
                 }
