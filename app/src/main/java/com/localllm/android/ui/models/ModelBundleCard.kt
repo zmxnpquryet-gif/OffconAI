@@ -1,5 +1,7 @@
 package com.localllm.android.ui.models
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -34,6 +36,7 @@ import com.localllm.android.ui.glass.GIconButton
 import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.GlassMotion
 import com.localllm.android.ui.glass.SeaGlassRole
 import java.io.File
 import java.util.Locale
@@ -47,13 +50,15 @@ internal fun ModelBundleCardItem(
     onDelete: () -> Unit,
     onToggleVision: () -> Unit,
     onToggleDrafter: () -> Unit,
-    @Suppress("UNUSED_PARAMETER") onRuntimeChange: (ModelRuntimeType) -> Unit
+    @Suppress("UNUSED_PARAMETER") onRuntimeChange: (ModelRuntimeType) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val borderColor = if (isActive) GlassTheme.colors.primary else GlassTheme.colors.outline
 
     Column(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .animateContentSize(tween(GlassMotion.StandardMs))
             .clip(RoundedCornerShape(14.dp))
             .background(GlassTheme.colors.surface)
             .border(1.dp, borderColor, RoundedCornerShape(14.dp))

@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,6 +24,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -259,14 +262,31 @@ public fun SeaGlassButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val hovered by interactionSource.collectIsHoveredAsState()
     val focused by interactionSource.collectIsFocusedAsState()
     val density = LocalDensity.current
+    val pressLift by animateFloatAsState(
+        targetValue = if (pressed) 2f else 0f,
+        animationSpec = spring(dampingRatio = 0.70f, stiffness = 650f),
+        label = "seaGlassPressLift",
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = when {
+            pressed -> 0.965f
+            hovered && enabled -> 1.012f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 600f),
+        label = "seaGlassPressScale",
+    )
     CompositionLocalProvider(LocalSeaGlassContentColor provides palette.ink) {
         Box(
             modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .graphicsLayer {
-                    translationY = if (pressed) with(density) { 2.dp.toPx() } else 0f
+                    translationY = with(density) { pressLift.dp.toPx() }
+                    scaleX = pressScale
+                    scaleY = pressScale
                     alpha = if (enabled) 1f else .45f
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 }

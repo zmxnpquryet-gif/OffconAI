@@ -8,7 +8,13 @@ import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -86,7 +92,14 @@ class MainActivity : ComponentActivity() {
                     darkModePreference = settings.darkModePreference,
                     themeColorName = settings.themeColorName
                 ) {
-                    Crossfade(targetState = currentScreen, label = "screenTransition") { screen ->
+                    AnimatedContent(
+                        targetState = currentScreen,
+                        transitionSpec = {
+                            (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 14 }) togetherWith
+                                (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -it / 14 })
+                        },
+                        label = "screenTransition"
+                    ) { screen ->
                         when (screen) {
                             AppScreen.MODELS -> ModelManagerScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())
                             AppScreen.SETTINGS -> SettingsScreen(viewModel = viewModel, modifier = Modifier.fillMaxSize())

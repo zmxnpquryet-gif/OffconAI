@@ -1,14 +1,20 @@
 package com.localllm.android.ui.glass
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -34,11 +40,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -100,25 +113,33 @@ fun GDialog(
     dismissButton: (@Composable () -> Unit)? = null
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        GCard(modifier = modifier.fillMaxWidth(), cornerRadius = if (LocalSeaGlassMode.current) 24.dp else 20.dp) {
-            Column(modifier = Modifier.padding(24.dp)) {
-                title?.let {
-                    it()
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-                text?.let { it() }
-                if (confirmButton != null || dismissButton != null) {
-                    Spacer(modifier = Modifier.height(18.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        dismissButton?.let { it() }
-                        if (confirmButton != null && dismissButton != null) {
-                            Spacer(modifier = Modifier.width(8.dp))
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(GlassMotion.StandardMs)) +
+                scaleIn(initialScale = 0.94f, animationSpec = tween(GlassMotion.StandardMs))
+        ) {
+            GCard(modifier = modifier.fillMaxWidth(), cornerRadius = if (LocalSeaGlassMode.current) 24.dp else 20.dp) {
+                Column(modifier = Modifier.padding(24.dp)) {
+                    title?.let {
+                        it()
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                    text?.let { it() }
+                    if (confirmButton != null || dismissButton != null) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            dismissButton?.let { it() }
+                            if (confirmButton != null && dismissButton != null) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                            }
+                            confirmButton?.let { it() }
                         }
-                        confirmButton?.let { it() }
                     }
                 }
             }
@@ -139,11 +160,19 @@ fun GMenu(
         onDismissRequest = onDismissRequest,
         properties = PopupProperties(focusable = true)
     ) {
-        GCard(modifier = modifier, cornerRadius = 16.dp) {
-            Column(
-                modifier = Modifier.padding(vertical = 8.dp),
-                content = content
-            )
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        AnimatedVisibility(
+            visible = shown,
+            enter = fadeIn(tween(GlassMotion.FastMs)) +
+                scaleIn(initialScale = 0.94f, animationSpec = tween(GlassMotion.FastMs))
+        ) {
+            GCard(modifier = modifier, cornerRadius = 16.dp) {
+                Column(
+                    modifier = Modifier.padding(vertical = 8.dp),
+                    content = content
+                )
+            }
         }
     }
 }
@@ -156,10 +185,21 @@ fun GMenuItem(
     trailingIcon: (@Composable () -> Unit)? = null,
     text: @Composable () -> Unit
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val rowBg by animateColorAsState(
+        targetValue = if (hovered) GlassTheme.colors.surfaceVariant.copy(alpha = 0.65f) else Color.Transparent,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "menuItemBackground"
+    )
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressScale(interaction, pressedScale = 0.985f)
+            .background(rowBg)
+            .hoverable(interaction)
+            .pointerHoverIcon(PointerIcon.Hand)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -210,17 +250,25 @@ fun GSheet(
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val maxSheetContentHeight = maxHeight * maxHeightFraction
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .semantics { contentDescription = dismissLabel }
-                    .clickable(onClick = onDismissRequest)
-            )
+            var shown by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) { shown = true }
             AnimatedVisibility(
-                visible = true,
-                enter = slideInVertically { it },
-                exit = slideOutVertically { it },
+                visible = shown,
+                enter = fadeIn(tween(GlassMotion.FastMs)),
+                exit = fadeOut(tween(GlassMotion.FastMs))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .semantics { contentDescription = dismissLabel }
+                        .clickable(onClick = onDismissRequest)
+                )
+            }
+            AnimatedVisibility(
+                visible = shown,
+                enter = slideInVertically(tween(GlassMotion.SlowMs)) { it },
+                exit = slideOutVertically(tween(GlassMotion.StandardMs)) { it },
                 modifier = Modifier.align(Alignment.BottomCenter)
             ) {
                 Box(

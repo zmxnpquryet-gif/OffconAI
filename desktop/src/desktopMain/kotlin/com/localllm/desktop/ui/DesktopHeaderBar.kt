@@ -43,6 +43,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.engine.ApiEndpointFormat
@@ -110,6 +111,7 @@ internal fun DesktopTopHeaderBar(
             Row(
                 modifier = Modifier
                     .height(28.dp)
+                    .pressScale(pillInteraction, pressedScale = 0.96f)
                     .adaptiveGlassSurface(
                         cornerRadius = if (isSeaGlass) 999.dp else 6.dp,
                         fallbackBackground = if (pillHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
@@ -188,6 +190,7 @@ private fun TopEngineSwitcher(
         Row(
             modifier = Modifier
                 .height(28.dp)
+                .pressScale(interaction, pressedScale = 0.96f)
                 .adaptiveGlassSurface(
                     cornerRadius = if (isSeaGlass) 999.dp else 6.dp,
                     fallbackBackground = if (hovered || expanded) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,
@@ -273,6 +276,7 @@ private fun SwitcherRow(label: String, meta: String, selected: Boolean, onClick:
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressScale(inter, pressedScale = 0.985f)
             .clip(RoundedCornerShape(6.dp))
             .background(if (selected || hov) GlassTheme.colors.surfaceVariant else Color.Transparent)
             .hoverable(inter)
@@ -296,6 +300,7 @@ private fun GhostHeaderButton(label: String, active: Boolean, onClick: () -> Uni
     Box(
         modifier = Modifier
             .height(28.dp)
+            .pressScale(interaction, pressedScale = 0.96f)
             .then(
                 if (isSeaGlass && active) {
                     Modifier.adaptiveGlassSurface(

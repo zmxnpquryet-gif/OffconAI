@@ -1,5 +1,7 @@
 package com.localllm.android.ui.settings
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +41,7 @@ import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.GlassMotion
 import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
@@ -59,6 +62,7 @@ internal fun SettingsCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .animateContentSize(tween(GlassMotion.StandardMs))
             .clip(RoundedCornerShape(14.dp))
             .background(GlassTheme.colors.surface)
             .border(1.dp, GlassTheme.colors.outline, RoundedCornerShape(14.dp))

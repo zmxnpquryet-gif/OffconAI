@@ -7,6 +7,8 @@ import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -82,11 +84,17 @@ fun GButton(
         hovered && enabled -> 0.92f
         else -> 1f
     }
+    val animatedBg by animateColorAsState(
+        targetValue = bg.copy(alpha = bgAlpha),
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "buttonBackground"
+    )
     Row(
         modifier = modifier
+            .pressScale(interaction, enabled = enabled)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(12.dp))
-            .background(bg.copy(alpha = bgAlpha))
+            .background(animatedBg)
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -144,12 +152,23 @@ fun GOutlineButton(
         else -> GlassTheme.colors.surface
     }
     val borderColor = if (hovered && enabled) GlassTheme.colors.primary.copy(alpha = 0.45f) else GlassTheme.colors.outline
+    val animatedBg by animateColorAsState(
+        targetValue = bg,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "outlineButtonBackground"
+    )
+    val animatedBorder by animateColorAsState(
+        targetValue = borderColor,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "outlineButtonBorder"
+    )
     Row(
         modifier = modifier
+            .pressScale(interaction, enabled = enabled)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(12.dp))
-            .background(bg)
-            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
+            .background(animatedBg)
+            .border(1.dp, animatedBorder, RoundedCornerShape(12.dp))
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -170,11 +189,17 @@ fun GTextButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val animatedBg by animateColorAsState(
+        targetValue = if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "textButtonBackground"
+    )
     Row(
         modifier = modifier
+            .pressScale(interaction, enabled = enabled)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .background(animatedBg)
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
@@ -195,12 +220,18 @@ fun GIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val animatedBg by animateColorAsState(
+        targetValue = if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "iconButtonBackground"
+    )
     Box(
         modifier = modifier
+            .pressScale(interaction, enabled = enabled)
             .alpha(if (enabled) 1f else 0.4f)
             .size(48.dp)
             .clip(CircleShape)
-            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .background(animatedBg)
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick),
@@ -219,12 +250,18 @@ fun GCompactIconButton(
 ) {
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val animatedBg by animateColorAsState(
+        targetValue = if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent,
+        animationSpec = tween(GlassMotion.FastMs),
+        label = "compactIconButtonBackground"
+    )
     Box(
         modifier = modifier
+            .pressScale(interaction, enabled = enabled)
             .alpha(if (enabled) 1f else 0.4f)
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
             .clip(CircleShape)
-            .background(if (hovered && enabled) GlassTheme.colors.surfaceVariant.copy(alpha = 0.55f) else Color.Transparent)
+            .background(animatedBg)
             .hoverable(interactionSource = interaction, enabled = enabled)
             .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick),

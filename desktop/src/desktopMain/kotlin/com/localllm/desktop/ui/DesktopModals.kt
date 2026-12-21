@@ -46,6 +46,7 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GSwitch
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -205,6 +206,7 @@ private fun SettingsNavItem(label: String, icon: ImageVector, selected: Boolean,
         modifier = Modifier
             .fillMaxWidth()
             .height(34.dp)
+            .pressScale(interaction, pressedScale = 0.985f)
             .clip(RoundedCornerShape(7.dp))
             .background(itemBg)
             .hoverable(interaction)

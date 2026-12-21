@@ -52,6 +52,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
@@ -308,6 +309,7 @@ private fun MessageActionPill(label: String, emphasized: Boolean, onClick: () ->
     )
     Box(
         modifier = Modifier
+            .pressScale(interaction, pressedScale = 0.96f)
             .clip(RoundedCornerShape(7.dp))
             .background(pillBg)
             .hoverable(interaction)

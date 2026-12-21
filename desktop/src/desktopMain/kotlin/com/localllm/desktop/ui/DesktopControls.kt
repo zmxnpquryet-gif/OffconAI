@@ -48,6 +48,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassAccentCycle
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
@@ -73,6 +74,7 @@ fun DesktopPrimaryButton(
         Row(
             modifier = modifier
                 .height(32.dp)
+                .pressScale(interaction, pressedScale = 0.96f, enabled = enabled)
                 .alpha(btnAlpha)
                 .adaptiveGlassSurface(
                     cornerRadius = 999.dp,
@@ -110,6 +112,7 @@ fun DesktopPrimaryButton(
     Row(
         modifier = modifier
             .height(32.dp)
+            .pressScale(interaction, pressedScale = 0.96f, enabled = enabled)
             .alpha(btnAlpha)
             .clip(RoundedCornerShape(7.dp))
             .background(animatedBg)
@@ -142,6 +145,7 @@ fun DesktopSecondaryButton(
         Row(
             modifier = modifier
                 .height(32.dp)
+                .pressScale(interaction, pressedScale = 0.96f, enabled = enabled)
                 .alpha(btnAlpha)
                 .adaptiveGlassSurface(
                     cornerRadius = 999.dp,
@@ -175,6 +179,7 @@ fun DesktopSecondaryButton(
     Row(
         modifier = modifier
             .height(32.dp)
+            .pressScale(interaction, pressedScale = 0.96f, enabled = enabled)
             .alpha(btnAlpha)
             .clip(RoundedCornerShape(7.dp))
             .background(animatedBg)
@@ -226,6 +231,7 @@ fun <T> DesktopSegmentedControl(
             )
             Box(
                 modifier = Modifier
+                    .pressScale(interaction, pressedScale = 0.97f)
                     .then(
                         if (isSeaGlass && isSelected) {
                             Modifier.adaptiveGlassSurface(

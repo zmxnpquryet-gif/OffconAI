@@ -3,6 +3,8 @@ package com.localllm.android.ui.chat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +45,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 
@@ -64,6 +67,7 @@ fun ChatTopBar(
 ) {
     var isModelMenuExpanded by remember { mutableStateOf(false) }
     var isMoreMenuExpanded by remember { mutableStateOf(false) }
+    val modelPillInteraction = remember { MutableInteractionSource() }
 
     Row(
         modifier = modifier
@@ -85,6 +89,7 @@ fun ChatTopBar(
 
         Box(
             modifier = Modifier
+                .pressScale(modelPillInteraction, pressedScale = 0.97f)
                 .adaptiveGlassSurface(
                     cornerRadius = if (LocalSeaGlassMode.current) 18.dp else 10.dp,
                     fallbackBackground = GlassTheme.colors.surface,
@@ -94,7 +99,8 @@ fun ChatTopBar(
                     ),
                     seaGlassStyle = seaGlassStyle(SeaGlassPreset.Subtle)
                 )
-                .clickable { isModelMenuExpanded = true }
+                .hoverable(modelPillInteraction)
+                .clickable(interactionSource = modelPillInteraction, indication = null) { isModelMenuExpanded = true }
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             contentAlignment = Alignment.Center
         ) {

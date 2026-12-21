@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -15,6 +16,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.StrokeCap
@@ -88,6 +91,7 @@ fun GSwitch(
         Box(
             modifier = modifier
                 .size(width = 52.dp, height = 48.dp)
+                .pressScale(interaction, pressedScale = 0.96f, enabled = enabled)
                 .hoverable(interactionSource = interaction, enabled = enabled)
                 .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
                 .toggleable(
@@ -129,9 +133,29 @@ fun GSwitch(
     val onChange = onCheckedChange
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val pressed by interaction.collectIsPressedAsState()
+    val trackColor by animateColorAsState(
+        targetValue = when {
+            checked && hovered -> activeColor.copy(alpha = 0.88f)
+            checked -> activeColor
+            colors.background.luminance() < 0.5f -> colors.surfaceVariant
+            else -> colors.outline
+        },
+        animationSpec = tween(GlassMotion.StandardMs),
+        label = "switchTrackColor"
+    )
+    val switchScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.96f else 1f,
+        animationSpec = GlassMotion.PressSpring,
+        label = "switchScale"
+    )
     Box(
         modifier = modifier
             .size(width = 52.dp, height = 48.dp)
+            .graphicsLayer {
+                scaleX = switchScale
+                scaleY = switchScale
+            }
             .then(
                 if (onChange != null) {
                     Modifier
@@ -155,14 +179,7 @@ fun GSwitch(
             modifier = Modifier
                 .size(width = 52.dp, height = 30.dp)
                 .clip(RoundedCornerShape(15.dp))
-                .background(
-                    when {
-                        checked && hovered -> activeColor.copy(alpha = 0.88f)
-                        checked -> activeColor
-                        colors.background.luminance() < 0.5f -> colors.surfaceVariant
-                        else -> colors.outline
-                    }
-                )
+                .background(trackColor)
                 .padding(3.dp),
             contentAlignment = Alignment.CenterStart
         ) {
@@ -214,6 +231,7 @@ fun GFilterChip(
             Row(
                 modifier = modifier
                     .defaultMinSize(minHeight = 40.dp)
+                    .pressScale(interaction, pressedScale = 0.96f)
                     .adaptiveGlassSurface(
                         cornerRadius = 20.dp,
                         fallbackBackground = colors.surfaceVariant,
@@ -241,27 +259,36 @@ fun GFilterChip(
     val isDark = colors.background.luminance() < 0.5f
     val interaction = remember { MutableInteractionSource() }
     val hovered by interaction.collectIsHoveredAsState()
+    val chipBg by animateColorAsState(
+        targetValue = when {
+            selected -> colors.primary.copy(alpha = if (isDark) 0.26f else 0.12f)
+            hovered -> colors.surfaceVariant.copy(alpha = 0.85f)
+            else -> colors.surfaceVariant
+        },
+        animationSpec = tween(GlassMotion.StandardMs),
+        label = "chipBackground"
+    )
+    val chipBorder by animateColorAsState(
+        targetValue = when {
+            selected -> colors.primary.copy(alpha = 0.45f)
+            hovered -> colors.outline.copy(alpha = 0.65f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(GlassMotion.StandardMs),
+        label = "chipBorder"
+    )
     CompositionLocalProvider(
         LocalGContentColor provides if (selected) colors.primary else colors.onSurfaceVariant
     ) {
         Row(
             modifier = modifier
                 .defaultMinSize(minHeight = 40.dp)
+                .pressScale(interaction, pressedScale = 0.96f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                    when {
-                        selected -> colors.primary.copy(alpha = if (isDark) 0.26f else 0.12f)
-                        hovered -> colors.surfaceVariant.copy(alpha = 0.85f)
-                        else -> colors.surfaceVariant
-                    }
-                )
+                .background(chipBg)
                 .border(
                     width = 1.dp,
-                    color = when {
-                        selected -> colors.primary.copy(alpha = 0.45f)
-                        hovered -> colors.outline.copy(alpha = 0.65f)
-                        else -> Color.Transparent
-                    },
+                    color = chipBorder,
                     shape = RoundedCornerShape(12.dp)
                 )
                 .hoverable(interactionSource = interaction)
@@ -306,7 +333,11 @@ fun GLinearProgress(
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
         }
     } else {
-        val f = progress.coerceIn(0f, 1f)
+        val f by animateFloatAsState(
+            targetValue = progress.coerceIn(0f, 1f),
+            animationSpec = tween(GlassMotion.StandardMs),
+            label = "determinateProgress"
+        )
         Canvas(modifier = modifier.fillMaxWidth().height(height)) {
             drawRoundRect(trackColor, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
             drawRoundRect(color, size = androidx.compose.ui.geometry.Size(size.width * f, size.height),

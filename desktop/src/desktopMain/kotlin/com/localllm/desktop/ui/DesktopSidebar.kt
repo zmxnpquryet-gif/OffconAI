@@ -48,6 +48,7 @@ import com.localllm.android.ui.glass.OffconMark
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
@@ -216,6 +217,7 @@ fun DesktopSidebar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .pressScale(modelInteraction, pressedScale = 0.985f)
                 .adaptiveGlassSurface(
                     cornerRadius = if (isSeaGlass) 14.dp else 8.dp,
                     fallbackBackground = if (modelHover) GlassTheme.colors.surfaceVariant else GlassTheme.colors.background.copy(alpha = 0.55f),
@@ -282,6 +284,7 @@ private fun SidebarNavButton(label: String, shortcut: String, icon: ImageVector,
         modifier = Modifier
             .fillMaxWidth()
             .height(34.dp)
+            .pressScale(interaction, pressedScale = 0.985f)
             .clip(RoundedCornerShape(7.dp))
             .background(bg)
             .hoverable(interaction)
@@ -321,6 +324,7 @@ private fun ConversationSidebarRow(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
+            .pressScale(interaction, pressedScale = 0.985f)
             .then(
                 if (isSeaGlass && selected) {
                     Modifier.adaptiveGlassSurface(

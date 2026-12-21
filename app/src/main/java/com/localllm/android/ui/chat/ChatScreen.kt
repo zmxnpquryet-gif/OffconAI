@@ -1,4 +1,4 @@
-﻿package com.localllm.android.ui.chat
+package com.localllm.android.ui.chat
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
@@ -376,7 +377,11 @@ fun ChatScreen(
                                         showMetrics = settings.showPerformanceMetrics,
                                         isMtpOn = settings.enableMtp && (activeModel?.supportsMtp == true),
                                         reasoningEffortLabel = settings.reasoningEffortLabel,
-                                        onSpeak = viewModel.voiceManager::speak
+                                        onSpeak = viewModel.voiceManager::speak,
+                                        modifier = Modifier.animateItem(
+                                            fadeInSpec = tween(160),
+                                            placementSpec = tween(180)
+                                        )
                                     )
                                 }
 

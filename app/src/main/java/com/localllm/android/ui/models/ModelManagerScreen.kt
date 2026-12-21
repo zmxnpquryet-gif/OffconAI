@@ -4,6 +4,7 @@ import android.net.Uri
 import android.os.StatFs
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -218,7 +219,11 @@ fun ModelManagerScreen(
                             onDelete = { viewModel.deleteModel(model.id) },
                             onToggleVision = { viewModel.toggleModelVision(model.id) },
                             onToggleDrafter = { viewModel.toggleModelDrafter(model.id) },
-                            onRuntimeChange = { viewModel.setModelRuntime(model.id, it) }
+                            onRuntimeChange = { viewModel.setModelRuntime(model.id, it) },
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = tween(160),
+                                placementSpec = tween(180)
+                            )
                         )
                     }
                     item { Spacer(modifier = Modifier.height(24.dp)) }

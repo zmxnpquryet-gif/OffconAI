@@ -32,6 +32,7 @@ import com.localllm.android.ui.glass.OffconMark
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassAccentCycle
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
@@ -87,6 +88,7 @@ internal fun DesktopEmptyState(
                 val tone = seaGlassPalette(seaGlassAccentCycle(index))
                 Row(
                     modifier = Modifier
+                        .pressScale(interaction, pressedScale = 0.97f)
                         .adaptiveGlassSurface(
                             cornerRadius = if (isSeaGlass) 999.dp else 7.dp,
                             fallbackBackground = if (hovered) GlassTheme.colors.surfaceVariant else GlassTheme.colors.surface,

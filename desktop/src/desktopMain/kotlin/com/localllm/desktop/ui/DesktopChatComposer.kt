@@ -56,6 +56,7 @@ import com.localllm.android.ui.glass.LocalSeaGlassMode
 import com.localllm.android.ui.glass.SeaGlassPreset
 import com.localllm.android.ui.glass.SeaGlassRole
 import com.localllm.android.ui.glass.adaptiveGlassSurface
+import com.localllm.android.ui.glass.pressScale
 import com.localllm.android.ui.glass.seaGlassPalette
 import com.localllm.android.ui.glass.seaGlassStyle
 import com.localllm.desktop.i18n.DesktopStrings
@@ -171,6 +172,7 @@ internal fun DesktopComposer(
                 val attachHover by attachInteraction.collectIsHoveredAsState()
                 Row(
                     modifier = Modifier
+                        .pressScale(attachInteraction, pressedScale = 0.96f)
                         .clip(RoundedCornerShape(8.dp))
                         .background(if (attachHover) GlassTheme.colors.surfaceVariant else Color.Transparent)
                         .border(1.dp, GlassTheme.colors.outline.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
