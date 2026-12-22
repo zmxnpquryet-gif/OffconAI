@@ -82,7 +82,7 @@
     <string name="api_external_access_enabled">External access allowed (0.0.0.0 binding)</string>
     <string name="api_external_access_disabled">Security isolation mode (127.0.0.1 local only)</string>
     <string name="api_external_access_desc_on">PCs and devices on the same Wi-Fi or LAN can call APIs directly using this device\'s IP (%1$s:%2$d).</string>
-    <string name="api_external_access_desc_off">External access is blocked for security. Only apps inside this device (127.0.0.1) can access the API.</string>
+    <string name="api_external_access_desc_off">HTTP is limited to this device (127.0.0.1). Use an authenticated, encrypted tunnel for remote access.</string>
     <string name="api_address_info">Connection Addresses</string>
     <string name="api_loopback_label">Local Device Access (Loopback)</string>
     <string name="api_lan_label">Same Wi-Fi / Local Network Access</string>
@@ -290,7 +290,7 @@
     <string name="settings_theme_white">Light</string>
     <string name="settings_theme_palette">Choose theme color palette</string>
     <string name="settings_api_mode_section">API Dedicated Mode (Port 11434)</string>
-    <string name="settings_api_mode_desc">Runs the device as a standalone Ollama-compatible LLM server. Other devices or apps on the local network can connect over HTTP API.</string>
+    <string name="settings_api_mode_desc">HTTP is limited to this device (127.0.0.1). Use an authenticated, encrypted tunnel for remote access.</string>
     <string name="settings_api_server_on">API server running</string>
     <string name="settings_api_server_off">API server off</string>
     <string name="settings_api_url_external">http://%1$s:%2$d (external allowed)</string>

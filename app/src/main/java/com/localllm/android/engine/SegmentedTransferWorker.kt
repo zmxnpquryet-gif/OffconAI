@@ -82,7 +82,15 @@ internal class SegmentedTransferWorker(
             )
             if (ok) return true
         }
-        return downloadSingleStream(taskTitle, finalUrl, targetFile, modelsDir, totalSize, token, onProgress, onError)
+        currentCoroutineContext().ensureActive()
+        val complete = downloadSingleStream(taskTitle, finalUrl, targetFile, modelsDir, totalSize, token, onProgress, onError)
+        if (complete) {
+            // A completed full transfer supersedes any saved range state, including
+            // parts from a prior attempt when the server still supported ranges.
+            File(modelsDir, "${targetFile.name}.partsmeta").delete()
+            repeat(defaultSegments) { index -> File(modelsDir, "${targetFile.name}.part_$index").delete() }
+        }
+        return complete
     }
 
     private suspend fun downloadSegmented(
@@ -250,7 +258,7 @@ internal class SegmentedTransferWorker(
                     token
                 ).build()
 
-                httpClient.newCall(req).execute().use { resp ->
+                httpClient.newCall(req).useDownloadResponse { resp ->
                     if (resp.code != 206) {
                         throw IOException("Expected HTTP 206 on segment $segmentIndex, got ${resp.code}")
                     }
@@ -284,6 +292,9 @@ internal class SegmentedTransferWorker(
                             throw IOException("Invalid part length on segment $segmentIndex")
                         }
                     } catch (e: Exception) {
+                        // A cancelled range already has validated headers. Keep the
+                        // flushed prefix for the next resume, but roll back bad data.
+                        currentCoroutineContext().ensureActive()
                         RandomAccessFile(partFile, "rw").use { it.setLength(currentPartLen) }
                         counter.set(currentPartLen)
                         throw e
@@ -301,34 +312,33 @@ internal class SegmentedTransferWorker(
         }
     }
 
-    private fun mergeParts(partFiles: List<File>, targetFile: File, modelsDir: File) {
+    private suspend fun mergeParts(partFiles: List<File>, targetFile: File, modelsDir: File) {
         val tempMerged = File(modelsDir, "${targetFile.name}.merging")
         if (tempMerged.exists()) tempMerged.delete()
 
-        FileOutputStream(tempMerged).use { fos ->
-            val outChannel = fos.channel
-            for (part in partFiles) {
-                FileInputStream(part).use { fis ->
-                    val inChannel = fis.channel
-                    var transferred = 0L
-                    val size = inChannel.size()
-                    while (transferred < size) {
-                        val count = inChannel.transferTo(transferred, size - transferred, outChannel)
-                        if (count <= 0) throw IOException("Incomplete merge of ${part.name}")
-                        transferred += count
+        try {
+            FileOutputStream(tempMerged).use { fos ->
+                val outChannel = fos.channel
+                for (part in partFiles) {
+                    FileInputStream(part).use { fis ->
+                        val inChannel = fis.channel
+                        var transferred = 0L
+                        val size = inChannel.size()
+                        while (transferred < size) {
+                            currentCoroutineContext().ensureActive()
+                            val count = inChannel.transferTo(transferred, minOf(size - transferred, 16L * 1024 * 1024), outChannel)
+                            if (count <= 0) throw IOException("Incomplete merge of ${part.name}")
+                            transferred += count
+                        }
                     }
                 }
+                outChannel.force(true)
             }
-            outChannel.force(true)
-        }
 
-        if (targetFile.exists() && !targetFile.delete()) {
+            currentCoroutineContext().ensureActive()
+            if (!tempMerged.renameTo(targetFile)) throw IOException("Failed to publish merged download")
+        } finally {
             tempMerged.delete()
-            throw IOException("Could not replace previous file ${targetFile.name}")
-        }
-        if (!tempMerged.renameTo(targetFile)) {
-            tempMerged.delete()
-            throw IOException("Failed to publish merged download")
         }
         partFiles.forEach { it.delete() }
     }
@@ -354,7 +364,7 @@ internal class SegmentedTransferWorker(
                 token
             ).build()
 
-            return httpClient.newCall(req).execute().use { resp ->
+            return httpClient.newCall(req).useDownloadResponse { resp ->
                 if (!resp.isSuccessful) {
                     onError(AppStrings.get(R.string.dl_http_err, resp.code, resp.message))
                     return false
@@ -400,7 +410,7 @@ internal class SegmentedTransferWorker(
                     onError("다운로드가 중단되었습니다: $downloaded/$actualLength bytes")
                     return false
                 }
-                if (targetFile.exists()) targetFile.delete()
+                currentCoroutineContext().ensureActive()
                 if (!tempFile.renameTo(targetFile)) {
                     tempFile.delete()
                     onError("다운로드 파일 이동에 실패했습니다.")

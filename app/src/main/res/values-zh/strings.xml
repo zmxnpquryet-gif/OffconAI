@@ -82,7 +82,7 @@
     <string name="api_external_access_enabled">已允许外部访问（绑定 0.0.0.0）</string>
     <string name="api_external_access_disabled">安全隔离模式（仅 127.0.0.1 本机）</string>
     <string name="api_external_access_desc_on">同一 Wi-Fi 或局域网内的电脑和设备可直接使用本机 IP（%1$s:%2$d）调用 API。</string>
-    <string name="api_external_access_desc_off">出于安全考虑，外部访问已被阻止。只有本设备内的应用（127.0.0.1）可以访问该 API。</string>
+    <string name="api_external_access_desc_off">HTTP 仅限本机 (127.0.0.1) 使用。远程访问请使用经过身份验证的加密隧道。</string>
     <string name="api_address_info">连接地址</string>
     <string name="api_loopback_label">本机访问（回环地址）</string>
     <string name="api_lan_label">同一 Wi-Fi / 局域网访问</string>
@@ -278,7 +278,7 @@
     <string name="settings_theme_white">浅色</string>
     <string name="settings_theme_palette">选择主题配色</string>
     <string name="settings_api_mode_section">API 专用模式（端口 11434）</string>
-    <string name="settings_api_mode_desc">将本设备作为独立的 Ollama 兼容 LLM 服务器运行，局域网内其他设备或应用可通过 HTTP API 连接。</string>
+    <string name="settings_api_mode_desc">HTTP 仅限本机 (127.0.0.1) 使用。远程访问请使用经过身份验证的加密隧道。</string>
     <string name="settings_api_server_on">API 服务器运行中</string>
     <string name="settings_api_server_off">API 服务器已关闭</string>
     <string name="settings_api_url_external">http://%1$s:%2$d（已允许外部访问）</string>

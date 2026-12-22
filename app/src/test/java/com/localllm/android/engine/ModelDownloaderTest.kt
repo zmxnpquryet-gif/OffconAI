@@ -1,7 +1,13 @@
 package com.localllm.android.engine
 
 import com.localllm.android.model.LlmModel
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -303,6 +309,30 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun `cancel closes a blocked probe before the server responds`() = runBlocking {
+        val started = CompletableDeferred<Call>()
+        val release = CountDownLatch(1)
+        val client = OkHttpClient.Builder().addInterceptor { chain ->
+            started.complete(chain.call())
+            release.await(10, TimeUnit.SECONDS)
+            throw java.io.IOException("Probe interrupted")
+        }.build()
+        val dir = tempDir()
+        val job = launch {
+            ModelDownloader(client).downloadUnifiedBundle(model("http://fake.invalid/x"), dir).toList()
+        }
+        try {
+            val call = withTimeout(5_000) { started.await() }
+            job.cancel()
+            assertTrue("the request is still waiting for a response", call.isCanceled())
+        } finally {
+            release.countDown()
+            job.join()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `segment ignores 200 response and does not corrupt parts`() = runBlocking {
         val payload = ByteArray(6 * 1024 * 1024) { (it % 251).toByte() }
         payload[0] = 'G'.code.toByte()
@@ -329,11 +359,17 @@ class ModelDownloaderTest {
         val client = OkHttpClient.Builder().addInterceptor(interceptor).build()
         val downloader = ModelDownloader(client)
         val dir = tempDir()
+        val sidecar = File(dir, "model.gguf.partsmeta")
+        sidecar.writeText(PartsLedger(payload.size.toLong(), PartsLedger.sourceDigest("http://fake.invalid/x")).encode())
+        val partial = File(dir, "model.gguf.part_0")
+        partial.writeBytes(payload.copyOf(1024))
         val statuses = downloader.downloadUnifiedBundle(model("http://fake.invalid/x"), dir).toList()
         val target = File(dir, "model.gguf")
         assertTrue(target.isFile && target.length() == payload.size.toLong())
         assertTrue(statuses.last().isCompleted)
         assertArrayEquals(payload, target.readBytes())
+        assertFalse("full fallback left a stale segment", partial.exists())
+        assertFalse("full fallback left a stale ledger", sidecar.exists())
         dir.deleteRecursively()
         Unit
     }

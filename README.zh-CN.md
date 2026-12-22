@@ -66,6 +66,9 @@ OffconAI 让提示词、对话、模型文件和生成过程都留在设备上�
 | <img src="docs/screenshots/ui-home.png" width="100%" /> | <img src="docs/screenshots/ui-chat.png" width="100%" /> | <img src="docs/screenshots/ui-voice.png" width="100%" /> |
 
 - **一个输入区，清晰的操作。** 无需离开对话即可附加图片、听写、进入语音模式或发送消息。
+- **推理强度。** Android 版和桌面版都会在重新打开应用时保留你选择的推理强度。
+- **Android 版 Excel 导入。** 导入 XLSX 文件时，空单元格后面的值仍保留在原列。连续空列较多时，用单元格地址标明位置。重新导入已有文件即可更新搜索索引。
+- **Android 草稿。** 每个对话中尚未发送的文字和图片仅保存在内存中。点按“新建对话”即可继续编辑尚未发送的第一条消息。即使在建立索引时切换对话，文档也只会在发起导入的对话中自动选中。
 - **全主题同步的色彩。** 更改强调色后，Logo、消息气泡、焦点环、控件和状态显示会一起更新。
 - **适合流式生成的渲染。** Markdown、代码高亮、表格、链接和易读的数学公式可逐步呈现，同时不执行原始 HTML。
 - **真实的运行时数据。** TPS、提示词处理速度、上下文用量、模型格式与加速状态均来自当前后端。
@@ -103,6 +106,8 @@ LFM3 Omni 2B 已接入应用的原生音频路径：
 | CPU 回退与能力检测 | 实时文件夹监控 RAG（FTS5 + 神经嵌入）与本地 `stdio` MCP 内联 Diff 审批 |
 | 带明确状态码的 JNI 桥接 | 5 分钟硬件向导、AES-256-GCM 加密 SQLite、可选 QR 局域网 P2P |
 
+桌面端文件夹搜索会优先从整个索引中选取与搜索词匹配的段落，最多比较 500 个段落。如果搜索词出现在段落后部，摘录会调整起始位置以显示该词。
+
 <p align="center">
   <img src="docs/screenshots/desktop-chat.png" alt="OffconAI CMP 桌面端" width="49%" />
   <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI 桌面端检查器与内联 Diff" width="49%" />
@@ -113,7 +118,8 @@ LFM3 Omni 2B 已接入应用的原生音频路径：
 ## 隐私控制
 
 - 对话与凭据使用 Android Keystore 支持的 AES-256-GCM 加密。
-- 可选的 API 服务器默认只绑定回环地址，并要求使用生成的 bearer 令牌。
+- 桌面应用需要可用且已解锁的 Windows 凭据管理器、macOS 钥匙串或兼容的 Linux 密钥环。升级时会先将旧密钥移入系统凭据存储，验证成功后再删除 `desktop.key`。请单独备份密钥环，单靠设置目录无法恢复加密数据。旧备份中可能仍有原始密钥。
+- HTTP API 服务仅绑定回环地址，默认要求使用自动生成的 bearer 令牌。
 - 不包含遥测或分析功能。自动检查更新默认关闭（需在设置中手动开启），应用启动时零后台网络请求。
 - 工具调用会等待审批，其输出被视为不可信的外部数据。
 - OOM Guard 会在加载模型前估算权重、KV 缓存和计算缓冲区。
@@ -151,7 +157,7 @@ curl http://<phone-ip>:11434/v1/models \
   -H "Authorization: Bearer <local-api-key>"
 ~~~
 
-服务器提供 Ollama `/api/*` 与 OpenAI 兼容的 `/v1/*` 端点。局域网绑定需主动开启；局域网中的 HTTP 流量不加密。
+服务器提供 Ollama `/api/*` 与 OpenAI 兼容的 `/v1/*` 端点。HTTP 仅限本机 (127.0.0.1) 使用。远程访问请使用经过身份验证的加密隧道。 迁移原有局域网绑定时，Android 会更换 API 密钥。请同步更新客户端。
 
 ## 项目结构
 

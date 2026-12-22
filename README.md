@@ -67,6 +67,9 @@ OffconAI keeps prompts, conversations, model files, and generation on the device
 | <img src="docs/screenshots/ui-home.png" width="100%" /> | <img src="docs/screenshots/ui-chat.png" width="100%" /> | <img src="docs/screenshots/ui-voice.png" width="100%" /> |
 
 - **One composer, clear actions.** Attach an image, dictate, enter voice mode, or send without leaving the conversation.
+- **Reasoning effort.** Android and desktop remember your selected level when you reopen the app.
+- **Excel on Android.** When you import an XLSX file, blank cells keep later values in their original columns. A cell address marks a wide gap. Reimport existing files to refresh their search index.
+- **Android drafts.** Each chat keeps its unsent text and image in memory. Tap New Chat to return to an unsent first message. If you switch chats during document indexing, the document is selected in the chat where you imported it.
 - **Theme-wide color changes.** Accent changes propagate to the logo, bubbles, focus rings, controls, and status states.
 - **Streaming-friendly rendering.** Markdown, highlighted code, tables, links, and readable math render without executing raw HTML; trailing listings collapse into copyable artifact cards.
 - **Documents stay searchable.** Imported files are chunked, indexed with lightweight on-device FNV-1a hash embeddings (`HashedTextEmbedder`), and encrypted on-device; only the files you enable for a chat are retrieved into its prompt.
@@ -105,6 +108,8 @@ The current native mode records one buffered turn after a tap and submits it on 
 | CPU fallback and capability detection | Live `WatchService` Folder RAG (FTS5 + neural embeddings) & `stdio` MCP inline Diff |
 | JNI bridge with explicit status codes | First-run hardware wizard, encrypted SQLite history, opt-in QR LAN P2P |
 
+Desktop folder search prioritizes full-text matches across the entire index when choosing up to 500 passages. If a search term appears late in a passage, the excerpt shifts to show it.
+
 <p align="center">
   <img src="docs/screenshots/desktop-chat.png" alt="OffconAI Compose Multiplatform Desktop" width="49%" />
   <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI Desktop Inspector and Inline Diff" width="49%" />
@@ -115,7 +120,8 @@ Architecture details: [Android and platform architecture](docs/ARCHITECTURE.md) 
 ## Privacy controls
 
 - Conversations and credentials are encrypted using Android Keystore-backed AES-256-GCM.
-- The optional API server binds to loopback by default and requires a generated bearer token.
+- The desktop app needs an unlocked system credential store (Windows Credential Manager, macOS Keychain or a compatible Linux keyring). On upgrade it moves the old key into the vault and verifies it before removing `desktop.key`. Back up your keyring separately. The settings folder alone cannot restore encrypted data, and old backups may still contain the original key.
+- The optional HTTP API binds only to loopback. A generated bearer token is required by default.
 - No telemetry or analytics are included. Automatic release update checks are disabled by default (opt-in in Settings).
 - Tool calls pause for approval and their output is treated as untrusted external data.
 - OOM Guard estimates weights, KV cache, and compute buffers before loading a model.
@@ -153,7 +159,7 @@ curl http://<phone-ip>:11434/v1/models \
   -H "Authorization: Bearer <local-api-key>"
 ~~~
 
-The server exposes Ollama /api/* and OpenAI-compatible /v1/* endpoints. LAN binding is opt-in; HTTP traffic on a LAN is not encrypted.
+The server exposes Ollama /api/* and OpenAI-compatible /v1/* endpoints. HTTP is limited to this device (127.0.0.1). Use an authenticated, encrypted tunnel for remote access. Android rotates the API key when migrating a LAN binding. Update your clients with the new key.
 
 ## Project map
 
@@ -168,7 +174,7 @@ docs/         Architecture, model catalog, UI direction, GitHub Pages
 ## FAQ
 
 ### Does OffconAI work offline?
-Yes. After models are downloaded, inference, chat, RAG, voice and the local API run on-device. Automatic update checks are off by default (opt-in), so no background requests are made on startup. Network access is only used when you choose to download a model, connect an MCP server, check for updates, or expose the LAN API.
+Yes. After models are downloaded, inference, chat, RAG, voice and the local API run on-device. Automatic update checks are off by default (opt-in), so no background requests are made on startup. Network access is only used when you choose to download a model, connect an MCP server, check for updates, or pair a LAN device.
 
 ### Can I run my own GGUF models?
 Yes. OffconAI runs GGUF models through llama.cpp and LiteRT-LM bundles, including vision projectors and native Omni audio where the model and runtime support them.

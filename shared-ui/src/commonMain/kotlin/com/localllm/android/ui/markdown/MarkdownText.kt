@@ -79,7 +79,7 @@ fun MarkdownBlocks(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             blocks.forEach { block ->
-                MarkdownBlockView(block, style, color, isStreaming)
+                MarkdownBlockView(block, style, color, isStreaming, depth = 0)
             }
             if (isStreaming) {
                 Box(
@@ -98,8 +98,11 @@ private fun MarkdownBlockView(
     block: MarkdownBlock,
     style: TextStyle,
     color: Color,
-    isStreaming: Boolean
+    isStreaming: Boolean,
+    depth: Int
 ) {
+    // MarkdownBlocks also accepts trees constructed outside MarkdownParser.
+    if (depth > MarkdownParser.MAX_NESTING) return
     when (block) {
         is MarkdownBlock.Heading -> InlineMarkdown(
             spans = block.content,
@@ -131,10 +134,10 @@ private fun MarkdownBlockView(
                     .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                block.blocks.forEach { child -> MarkdownBlockView(child, style, color.copy(alpha = 0.82f), isStreaming) }
+                block.blocks.forEach { child -> MarkdownBlockView(child, style, color.copy(alpha = 0.82f), isStreaming, depth + 1) }
             }
         }
-        is MarkdownBlock.ListBlock -> MarkdownListView(block, style, color, isStreaming)
+        is MarkdownBlock.ListBlock -> MarkdownListView(block, style, color, isStreaming, depth)
         is MarkdownBlock.CodeBlock -> CodeBlockView(block, style, color)
         is MarkdownBlock.Table -> TableView(block, style, color)
         is MarkdownBlock.MathBlock -> {
@@ -160,7 +163,8 @@ private fun MarkdownListView(
     list: MarkdownBlock.ListBlock,
     style: TextStyle,
     color: Color,
-    isStreaming: Boolean
+    isStreaming: Boolean,
+    depth: Int
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         list.items.forEachIndexed { index, item ->
@@ -176,7 +180,7 @@ private fun MarkdownListView(
                     InlineMarkdown(item.content, style, color)
                     if (item.children.isNotEmpty()) {
                         Spacer(Modifier.height(4.dp))
-                        item.children.forEach { child -> MarkdownBlockView(child, style, color, isStreaming) }
+                        item.children.forEach { child -> MarkdownBlockView(child, style, color, isStreaming, depth + 1) }
                     }
                 }
             }

@@ -1,6 +1,5 @@
 package com.localllm.shared.core.crypto
 
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.Base64
@@ -32,24 +31,6 @@ object AesGcmCipher {
         return SecretKeySpec(raw, "AES")
     }
 
-    /** Loads an existing 32-byte local key file or creates one with owner-only permissions. */
-    fun loadOrCreateKeyFile(file: File): SecretKey {
-        if (file.isFile) {
-            val decoded = Base64.getDecoder().decode(file.readText(StandardCharsets.UTF_8).trim())
-            if (decoded.size == 32) return keyFromBytes(decoded)
-        }
-        file.parentFile?.mkdirs()
-        val key = generateKey()
-        val encoded = Base64.getEncoder().encodeToString(key.encoded)
-        file.writeText(encoded, StandardCharsets.UTF_8)
-        // Best-effort owner-only permissions on POSIX systems.
-        file.setReadable(false, false)
-        file.setReadable(true, true)
-        file.setWritable(false, false)
-        file.setWritable(true, true)
-        return key
-    }
-
     fun encrypt(plaintext: String, key: SecretKey): String {
         val iv = ByteArray(IV_BYTES).also { secureRandom.nextBytes(it) }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -63,6 +44,12 @@ object AesGcmCipher {
 
     fun decrypt(ciphertext: String, key: SecretKey): String {
         if (!ciphertext.startsWith(PREFIX)) return ciphertext
+        return decryptEnvelope(ciphertext, key)
+    }
+
+    /** Network envelopes never accept the legacy plaintext format used by local migrations. */
+    fun decryptEnvelope(ciphertext: String, key: SecretKey): String {
+        require(ciphertext.startsWith(PREFIX)) { "Encrypted envelope required" }
         val combined = Base64.getDecoder().decode(ciphertext.removePrefix(PREFIX))
         require(combined.size > IV_BYTES) { "Corrupt AES-GCM payload" }
         val iv = combined.copyOfRange(0, IV_BYTES)

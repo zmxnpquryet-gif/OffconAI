@@ -522,7 +522,6 @@ internal fun ThemeAndLanguageSections(
 
 @Composable
 internal fun DocumentsAndApiSections(
-    settings: GenerationSettings,
     documentStats: DocumentStats,
     documentLibrary: List<DocumentSummary>,
     documentChunksByDocId: Map<String, List<DocumentChunkPreview>>,
@@ -530,10 +529,8 @@ internal fun DocumentsAndApiSections(
     onDeleteDocument: (String) -> Unit,
     isApiModeEnabled: Boolean,
     apiPort: Int,
-    localIpAddress: String,
     onClearDocuments: () -> Unit,
     onSetApiEnabled: (Boolean) -> Unit,
-    onSetApiExternalAccess: (Boolean) -> Unit,
     onOpenApiScreen: () -> Unit,
     onShowClearChatsDialog: () -> Unit
 ) {
@@ -597,8 +594,7 @@ internal fun DocumentsAndApiSections(
                     // "Waiting for requests on port 11434" was shown while the server was
                     // switched off, which reads as "a server is running".
                     text = if (isApiModeEnabled) {
-                        if (settings.isApiExternalAccessEnabled) stringResource(R.string.settings_api_url_external, localIpAddress, apiPort)
-                        else stringResource(R.string.settings_api_url_local, apiPort)
+                        stringResource(R.string.settings_api_url_local, apiPort)
                     } else stringResource(R.string.settings_api_server_off_hint),
                     style = GlassTheme.type.labelSmall,
                     color = GlassTheme.colors.onSurfaceVariant
@@ -606,16 +602,6 @@ internal fun DocumentsAndApiSections(
             }
             GSwitch(checked = isApiModeEnabled, onCheckedChange = onSetApiEnabled, activeRole = SeaGlassRole.Primary)
         }
-
-        Spacer(modifier = Modifier.height(10.dp))
-        SettingToggleRow(
-            title = stringResource(R.string.api_external_access_title),
-            subtitle = if (settings.isApiExternalAccessEnabled) stringResource(R.string.settings_api_bind_all)
-            else stringResource(R.string.settings_api_bind_loopback),
-            checked = settings.isApiExternalAccessEnabled,
-            onCheckedChange = onSetApiExternalAccess,
-            activeRole = SeaGlassRole.Warm
-        )
 
         Spacer(modifier = Modifier.height(10.dp))
         GOutlineButton(

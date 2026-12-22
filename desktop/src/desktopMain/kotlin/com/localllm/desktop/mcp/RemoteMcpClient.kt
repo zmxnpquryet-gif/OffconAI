@@ -1,5 +1,8 @@
 package com.localllm.desktop.mcp
 
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
+import com.localllm.android.engine.McpResponseReader
 import com.localllm.android.engine.McpTool
 import com.localllm.android.engine.McpToolCallResult
 import com.localllm.shared.core.SharedLog
@@ -20,9 +23,11 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.BufferedSource
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
@@ -38,7 +43,7 @@ class RemoteMcpClient(client: OkHttpClient? = null) : Closeable {
     private val http: OkHttpClient = (client ?: OkHttpClient()).newBuilder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
-        .followRedirects(true)
+        .followRedirects(false) // Never redirect an approved call to another provider.
         .followSslRedirects(false)
         .build()
 
@@ -112,31 +117,15 @@ class RemoteMcpClient(client: OkHttpClient? = null) : Closeable {
                         endpointDeferred.completeExceptionally(IllegalStateException("Empty SSE body"))
                         return@use
                     }
-                    var eventName = ""
-                    val dataBuf = StringBuilder()
-                    while (isActive && !src.exhausted()) {
-                        val line = src.readUtf8Line() ?: break
-                        when {
-                            line.isEmpty() -> {
-                                val data = dataBuf.toString().trim()
-                                dataBuf.setLength(0)
-                                if (data.isNotEmpty()) {
-                                    if (eventName == "endpoint") {
-                                        val resolved = resolveEndpoint(url, data)
-                                        if (resolved != null) endpointDeferred.complete(resolved)
-                                        else endpointDeferred.completeExceptionally(IllegalStateException("Cross-origin SSE endpoint rejected"))
-                                    } else {
-                                        dispatchSseData(data)
-                                    }
-                                }
-                                eventName = ""
-                            }
-                            line.startsWith("event:") -> eventName = line.removePrefix("event:").trim()
-                            line.startsWith("data:") -> {
-                                if (dataBuf.isNotEmpty()) dataBuf.append('\n')
-                                dataBuf.append(line.removePrefix("data:").trimStart())
-                            }
+                    McpResponseReader.readEvents(src, persistent = true) { eventName, data ->
+                        if (eventName == "endpoint") {
+                            val resolved = resolveEndpoint(url, data)
+                            if (resolved != null) endpointDeferred.complete(resolved)
+                            else endpointDeferred.completeExceptionally(IllegalStateException("Cross-origin SSE endpoint rejected"))
+                        } else {
+                            dispatchSseData(data)
                         }
+                        isActive
                     }
                 }
             } catch (ce: CancellationException) {
@@ -222,40 +211,32 @@ class RemoteMcpClient(client: OkHttpClient? = null) : Closeable {
     private suspend fun postRpc(endpoint: String, body: JSONObject, timeoutMs: Long = 12_000L): JSONObject? {
         val rpcId = body.opt("id")?.toString()
         val deferred = if (rpcId != null && sseJob != null) {
-            CompletableDeferred<JSONObject>().also { ssePending[rpcId] = it }
+            synchronized(ssePending) {
+                if (ssePending.size >= McpResponseReader.MAX_PENDING) throw IOException(SharedI18n.get(SharedTextKey.MCP_PENDING_LIMIT))
+                CompletableDeferred<JSONObject>().also { ssePending[rpcId] = it }
+            }
         } else null
 
-        val req = buildPostRequest(endpoint, body.toString())
-        val call = http.newCall(req)
-        val directJson: JSONObject? = try {
-            call.execute().use { resp ->
+        try {
+            val req = buildPostRequest(endpoint, body.toString())
+            val directJson = http.newCall(req).execute().use { resp ->
                 resp.header("Mcp-Session-Id")?.takeIf { it.isNotBlank() }?.let { sessionId = it }
                 if (!resp.isSuccessful) {
                     throw IllegalStateException("MCP HTTP ${resp.code}")
                 }
                 val contentType = resp.header("Content-Type").orEmpty().lowercase()
-                val text = resp.body?.string().orEmpty().trim()
-                when {
-                    contentType.contains("text/event-stream") -> extractRpcJsonFromSse(text, rpcId)
-                    text.startsWith("{") -> JSONObject(text)
-                    else -> null
+                val source = resp.body?.source() ?: return@use null
+                if (contentType.contains("text/event-stream")) {
+                    extractRpcJsonFromSse(source, rpcId)
+                } else {
+                    val text = McpResponseReader.readBody(source).trim()
+                    if (text.startsWith("{")) JSONObject(text) else null
                 }
             }
-        } catch (t: Throwable) {
+            return directJson ?: deferred?.let { withTimeoutOrNull(timeoutMs) { it.await() } }
+        } finally {
             if (rpcId != null) ssePending.remove(rpcId)
-            throw t
         }
-        if (directJson != null) {
-            if (rpcId != null) ssePending.remove(rpcId)
-            return directJson
-        }
-        return if (deferred != null) {
-            try {
-                withTimeoutOrNull(timeoutMs) { deferred.await() }
-            } finally {
-                if (rpcId != null) ssePending.remove(rpcId)
-            }
-        } else null
     }
 
     private fun postNotification(endpoint: String, method: String, params: JSONObject) {
@@ -280,24 +261,17 @@ class RemoteMcpClient(client: OkHttpClient? = null) : Closeable {
         ssePending.remove(id)?.complete(obj)
     }
 
-    private fun extractRpcJsonFromSse(body: String, rpcId: String?): JSONObject? {
-        var last: JSONObject? = null
-        val buf = StringBuilder()
-        for (line in body.lines() + listOf("")) {
-            if (line.isBlank()) {
-                val raw = buf.toString().trim()
-                buf.setLength(0)
-                if (raw.startsWith("{")) {
-                    val obj = runCatching { JSONObject(raw) }.getOrNull() ?: continue
-                    if (rpcId == null || obj.opt("id")?.toString() == rpcId) return obj
-                    last = obj
-                }
-            } else if (line.startsWith("data:")) {
-                if (buf.isNotEmpty()) buf.append('\n')
-                buf.append(line.removePrefix("data:").trimStart())
+    private fun extractRpcJsonFromSse(source: BufferedSource, rpcId: String?): JSONObject? {
+        var reply: JSONObject? = null
+        McpResponseReader.readEvents(source, persistent = false) { _, data ->
+            val obj = runCatching { JSONObject(data) }.getOrNull()
+            if (obj != null && (rpcId == null || obj.opt("id")?.toString() == rpcId) &&
+                (obj.has("result") || obj.has("error"))) {
+                reply = obj
             }
+            reply == null
         }
-        return last
+        return reply
     }
 
     internal fun resolveEndpoint(baseUrl: String, data: String): String? = runCatching {

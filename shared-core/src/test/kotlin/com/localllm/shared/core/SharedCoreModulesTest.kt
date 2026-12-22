@@ -1,6 +1,7 @@
 package com.localllm.shared.core
 
 import com.localllm.android.engine.GenerationChunk
+import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.GenerationSettings
@@ -32,16 +33,43 @@ class SharedCoreModulesTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `aes gcm cipher roundtrips plaintext and persists key file`() {
-        val keyFile = File(tempFolder.root, "keys/desktop.key")
-        val key1 = AesGcmCipher.loadOrCreateKeyFile(keyFile)
-        val key2 = AesGcmCipher.loadOrCreateKeyFile(keyFile)
+    fun `aes gcm cipher roundtrips plaintext with reloaded key`() {
+        val key1 = AesGcmCipher.generateKey()
+        val key2 = AesGcmCipher.keyFromBytes(key1.encoded)
         assertEquals(key1.encoded.toList(), key2.encoded.toList())
 
         val secret = "안녕하세요 OffconAI 🔐 secret token"
         val enc = AesGcmCipher.encrypt(secret, key1)
         assertFalse(enc.contains("secret token"))
         assertEquals(secret, AesGcmCipher.decrypt(enc, key2))
+        assertEquals(secret, AesGcmCipher.decryptEnvelope(enc, key2))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            AesGcmCipher.decryptEnvelope(secret, key2)
+        }
+    }
+
+    @Test
+    fun `desktop attachments round trip in the original encrypted column`() {
+        val db = File(tempFolder.root, "attachments.db")
+        val key = AesGcmCipher.generateKey()
+        val files = listOf("one.txt", "secret-second-file.txt").map {
+            ChatAttachment("/local/$it", "text/plain", it, false)
+        }
+        val original = ChatMessage(
+            conversationId = "chat", role = MessageRole.USER, content = "summary",
+            timestamp = 100, attachment = files.first()
+        )
+        EncryptedConversationStore(db, key).use { store ->
+            store.upsertConversation(Conversation(id = "chat"))
+            store.upsertMessage(original)
+            store.upsertMessage(original.copy(id = "multiple", timestamp = 101, additionalAttachments = files.drop(1)))
+        }
+        assertFalse(db.readBytes().toString(Charsets.ISO_8859_1).contains(files.last().fileName))
+        EncryptedConversationStore(db, key).use { store ->
+            val messages = store.listMessages("chat")
+            assertEquals(original, messages.first())
+            assertEquals(files, messages.last().attachments)
+        }
     }
 
     @Test
@@ -156,6 +184,10 @@ class SharedCoreModulesTest {
             getSettings = { GenerationSettings() },
             apiKey = "test_secret_key"
         )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            server.start(host = "0.0.0.0", port = 0)
+        }
+        assertFalse(server.isRunning)
         server.start(host = "127.0.0.1", port = 0)
         try {
             val client = OkHttpClient()

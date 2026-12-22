@@ -19,7 +19,7 @@ import com.localllm.android.engine.DownloadStatus
 import com.localllm.android.engine.HfSource
 import com.localllm.android.engine.LlmEngine
 import com.localllm.android.engine.McpTool
-import com.localllm.android.engine.McpToolCall
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.i18n.AppStrings
 import com.localllm.android.i18n.LocalizedStringProvider
 import com.localllm.android.memory.MemoryGuard
@@ -175,11 +175,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         apiController = ApiServerController(
             application = application,
-            scope = viewModelScope,
             settingsStore = settingsStore,
             strings = strings,
-            currentSettings = { _settings.value },
-            updateSettingsState = { _settings.value = it },
             postStatus = { _engineStatusMessage.value = it }
         )
 
@@ -219,6 +216,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val conversations: StateFlow<List<Conversation>> get() = conversationController.conversations
     val currentConversationId: StateFlow<String?> get() = conversationController.currentConversationId
     val messages: StateFlow<List<ChatMessage>> get() = conversationController.messages
+    val draftText: StateFlow<String> get() = conversationController.draftText
     val pendingAttachment: StateFlow<ChatAttachment?> get() = conversationController.pendingAttachment
     val documentStats: StateFlow<DocumentStats> get() = conversationController.documentStats
     val activeDocumentIds: StateFlow<Set<String>> get() = conversationController.activeDocumentIds
@@ -242,7 +240,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val mcpStatusText: StateFlow<String> get() = mcpController.mcpStatusText
     val mcpTools: StateFlow<List<McpTool>> get() = mcpController.mcpTools
     val mcpTokenSaved: StateFlow<Boolean> get() = mcpController.mcpTokenSaved
-    val pendingToolApproval: StateFlow<McpToolCall?> get() = mcpController.pendingToolApproval
+    val pendingToolApproval: StateFlow<McpApprovalRequest?> get() = mcpController.pendingToolApproval
 
     internal var approvalTimeoutMs: Long
         get() = mcpController.approvalTimeoutMs
@@ -258,7 +256,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val apiServerPort: StateFlow<Int> get() = apiController.apiServerPort
     val apiServerStatusMessage: StateFlow<String?> get() = apiController.apiServerStatusMessage
     val apiRequestCount: StateFlow<Int> get() = apiController.apiRequestCount
-    val localIpAddress: StateFlow<String> get() = apiController.localIpAddress
     val apiServerApiKey: StateFlow<String> get() = apiController.apiServerApiKey
 
     // ---- Navigation & Updates ----
@@ -278,6 +275,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteConversation(id: String) = conversationController.deleteConversation(id)
     fun clearAllHistory() = conversationController.clearAllHistory()
     fun renameConversation(id: String, newTitle: String) = conversationController.renameConversation(id, newTitle)
+    fun setDraftText(id: String?, text: String) = conversationController.setDraftText(id, text)
     fun setPendingAttachment(attachment: ChatAttachment?) = conversationController.setPendingAttachment(attachment)
     fun importDocument(uri: Uri, displayName: String) = conversationController.importDocument(uri, displayName)
     fun toggleDocumentSelection(documentId: String) = conversationController.toggleDocumentSelection(documentId)
@@ -391,7 +389,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---- MCP & Chat Inference actions ----
     fun connectMcp(url: String, bearerToken: String? = null) = mcpController.connectMcp(url, bearerToken)
     fun clearMcpToken() = mcpController.clearToken()
-    fun resolveToolApproval(approved: Boolean) = mcpController.resolveApproval(approved)
+    fun resolveToolApproval(request: McpApprovalRequest, approved: Boolean) = mcpController.resolveApproval(request, approved)
     fun sendMessage(userPrompt: String) = chatRunner.sendMessage(userPrompt)
 
     fun stopGeneration() {
@@ -426,9 +424,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startApiServer() = apiController.startApiServer()
     fun stopApiServer() = apiController.stopApiServer()
     fun restartApiServer() = apiController.restartApiServer()
-    fun setApiServerExternalAccess(enabled: Boolean) = apiController.setExternalAccess(enabled)
     fun regenerateApiKey() = apiController.regenerateApiKey()
-    fun refreshLocalIp() = apiController.refreshLocalIp()
 
     // ---- Memory Guard actions ----
     private fun currentMemoryGuardUiState(): MemoryGuardUiState = MemoryGuardUiState(

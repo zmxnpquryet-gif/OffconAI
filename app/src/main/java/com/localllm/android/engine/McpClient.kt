@@ -82,6 +82,9 @@ class McpClient(client: OkHttpClient? = null) {
 
     fun isConnected(): Boolean = messageEndpoint != null
 
+    internal fun connectedOrigin(): String? =
+        messageEndpoint?.toHttpUrlOrNull()?.redact()?.removeSuffix("/...")
+
     fun disconnect() {
         sessionId = null
         messageEndpoint = null
@@ -256,8 +259,8 @@ class McpClient(client: OkHttpClient? = null) {
     companion object {
         internal const val MAX_TOOL_SCHEMA_CHARS = 2000
         internal const val MAX_TOOLS_CONTEXT_CHARS = 4000
-        internal const val MAX_RESPONSE_BYTES = 8L * 1024 * 1024
-        internal const val MAX_SSE_LINE_BYTES = 256L * 1024
+        internal const val MAX_RESPONSE_BYTES = McpResponseReader.MAX_RESPONSE_BYTES
+        internal const val MAX_SSE_LINE_BYTES = McpResponseReader.MAX_LINE_BYTES
         /** POST may be only an acknowledgement; the real reply arrives over SSE. */
         internal const val SSE_RESPONSE_TIMEOUT_MS = 60_000L
     }
@@ -305,7 +308,10 @@ class McpClient(client: OkHttpClient? = null) {
         // waiter before sending so an early response cannot be lost.
         val pendingKey = expectedId?.toString()
         val pending = if (pendingKey != null && sseResponse != null) {
-            CompletableDeferred<JSONObject>().also { ssePending[pendingKey] = it }
+            synchronized(ssePending) {
+                if (ssePending.size >= McpResponseReader.MAX_PENDING) return null
+                CompletableDeferred<JSONObject>().also { ssePending[pendingKey] = it }
+            }
         } else {
             null
         }
@@ -316,11 +322,7 @@ class McpClient(client: OkHttpClient? = null) {
                 val sid = resp.header("Mcp-Session-Id")
                 val raw = try {
                     resp.body?.source()?.use { src ->
-                        // Bound the buffer: a hostile server must not OOM the app.
-                        if (src.request(MAX_RESPONSE_BYTES + 1)) {
-                            throw IOException("MCP response exceeds $MAX_RESPONSE_BYTES bytes")
-                        }
-                        src.readUtf8()
+                        McpResponseReader.readBody(src)
                     }
                 } catch (_: Exception) {
                     null
@@ -408,30 +410,6 @@ class McpClient(client: OkHttpClient? = null) {
         return id.toString() == expectedId.toString()
     }
 
-    /** readUtf8Line() with a hard bound: a newline-free stream must not OOM us. */
-    private fun readBoundedLine(source: BufferedSource): String? {
-        var want = 64L
-        while (true) {
-            if (!source.request(want)) {
-                if (source.buffer.size == 0L) return null
-                return source.readUtf8().trimEnd('\n', '\r')
-            }
-            val nl = source.buffer.indexOf('\n'.code.toByte())
-            if (nl >= 0) {
-                // The whole line may already be buffered in one socket read:
-                // enforce the cap on the line length, not just on `want`.
-                if (nl > MAX_SSE_LINE_BYTES) {
-                    throw IOException("SSE line exceeds $MAX_SSE_LINE_BYTES bytes")
-                }
-                return source.readUtf8(nl + 1).trimEnd('\n', '\r')
-            }
-            if (source.buffer.size > MAX_SSE_LINE_BYTES) {
-                throw IOException("SSE line exceeds $MAX_SSE_LINE_BYTES bytes")
-            }
-            want = minOf(want * 2, MAX_SSE_LINE_BYTES + 1)
-        }
-    }
-
     private fun parseServerName(envelope: JSONObject?): String? {
         val info = envelope?.optJSONObject("result")?.optJSONObject("serverInfo") ?: return null
         val name = info.optString("name").ifBlank { return null }
@@ -482,7 +460,7 @@ class McpClient(client: OkHttpClient? = null) {
 
             var eventName: String? = null
             repeat(200) {
-                val line = readBoundedLine(source) ?: return null
+                val line = McpResponseReader.readLine(source) ?: return null
                 val t = line.trim()
                 when {
                     t.startsWith("event:") -> eventName = t.removePrefix("event:").trim()
@@ -527,22 +505,9 @@ class McpClient(client: OkHttpClient? = null) {
         sseJob?.cancel()
         sseJob = sseScope.launch {
             try {
-                val data = StringBuilder()
-                while (isActive) {
-                    val line = readBoundedLine(source) ?: break
-                    when {
-                        line.isEmpty() -> {
-                            if (data.isNotEmpty()) dispatchSseData(data.toString())
-                            data.setLength(0)
-                        }
-                        line.startsWith("data:") -> {
-                            val payload = line.removePrefix("data:").trim()
-                            if (payload.isEmpty() || payload == "[DONE]") continue
-                            if (data.isNotEmpty()) data.append('\n')
-                            data.append(payload)
-                        }
-                        // event:/id:/retry:/comment lines carry no JSON payload.
-                    }
+                McpResponseReader.readEvents(source, persistent = true) { _, data ->
+                    if (data != "[DONE]") dispatchSseData(data)
+                    isActive
                 }
             } catch (e: CancellationException) {
                 throw e

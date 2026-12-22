@@ -120,8 +120,8 @@ android {
     applicationId = "com.localllm.android"
     minSdk = 24
     targetSdk = 36
-    versionCode = 31
-    versionName = "2.5.1"
+    versionCode = 32
+    versionName = "2.5.2"
     if (!enableAbiSplits) {
       ndk { abiFilters.addAll(listOf("arm64-v8a", "x86_64")) }
     }

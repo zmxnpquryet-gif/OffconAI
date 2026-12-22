@@ -2,7 +2,7 @@ package com.localllm.desktop.rag
 
 import java.io.File
 import java.nio.charset.StandardCharsets
-import java.util.zip.ZipFile
+import java.io.InputStream
 
 /**
  * Local offline document text extractors for Desktop Folder RAG:
@@ -16,51 +16,29 @@ object DesktopDocumentParsers {
     )
     private val supportedExtensions = plainExtensions + setOf("docx", "xlsx", "pptx", "hwpx", "pdf")
 
-    fun isSupported(file: File): Boolean =
-        file.isFile && file.extension.lowercase() in supportedExtensions && file.length() in 1L..(32L * 1024 * 1024)
+    internal const val MAX_FILE_BYTES = 32 * 1024 * 1024
 
-    fun extractText(file: File): String = when (file.extension.lowercase()) {
-        in plainExtensions -> file.readText(StandardCharsets.UTF_8)
-        "docx" -> extractXmlFromZip(file) { it == "word/document.xml" || it.startsWith("word/header") || it.startsWith("word/footer") }
-        "xlsx" -> extractXmlFromZip(file) { it == "xl/sharedStrings.xml" || it.startsWith("xl/worksheets/sheet") }
-        "pptx" -> extractXmlFromZip(file) { it.startsWith("ppt/slides/slide") && it.endsWith(".xml") }
-        "hwpx" -> extractXmlFromZip(file) { it.startsWith("Contents/section") && it.endsWith(".xml") }
-        "pdf" -> extractPdfText(file)
-        else -> ""
+    fun isSupported(file: File): Boolean =
+        file.extension.lowercase() in supportedExtensions && file.isFile && file.length() in 1L..MAX_FILE_BYTES.toLong()
+
+    fun extractText(file: File): String = try {
+        if (!isSupported(file)) "" else file.inputStream().use { extractText(file, it) }
+    } catch (_: Exception) {
+        ""
     }
 
-    private fun extractXmlFromZip(file: File, entryPredicate: (String) -> Boolean): String = runCatching {
-        ZipFile(file).use { zip ->
-            val entries = zip.entries().toList()
-                .filter { !it.isDirectory && entryPredicate(it.name) }
-                .sortedBy { it.name }
-            buildString {
-                for (entry in entries) {
-                    val xml = zip.getInputStream(entry).bufferedReader(StandardCharsets.UTF_8).readText()
-                    val cleaned = xml
-                        .replace(Regex("</(w:p|p|hp:p|a:p|row|si)>"), "\n")
-                        .replace(Regex("<[^>]+>"), " ")
-                        .replace("&amp;", "&")
-                        .replace("&lt;", "<")
-                        .replace("&gt;", ">")
-                        .replace("&quot;", "\"")
-                        .replace(Regex("[ \\t]+"), " ")
-                        .replace(Regex("\\n{3,}"), "\n\n")
-                        .trim()
-                    if (cleaned.isNotEmpty()) {
-                        if (isNotEmpty()) append("\n\n")
-                        append(cleaned)
-                    }
-                }
-            }
-        }
-    }.getOrDefault("")
+    internal fun extractText(file: File, input: InputStream): String = when (val ext = file.extension.lowercase()) {
+        in plainExtensions -> input.readNBytes(MAX_FILE_BYTES).toString(StandardCharsets.UTF_8)
+        "docx", "xlsx", "pptx", "hwpx" -> OfficeArchiveText.extract(input, ext)
+        "pdf" -> extractPdfText(input)
+        else -> ""
+    }
 
     /**
      * Lightweight offline PDF text stream extractor (handles uncompressed & standard text operators).
      */
-    private fun extractPdfText(file: File): String = runCatching {
-        val raw = file.readBytes().toString(StandardCharsets.ISO_8859_1)
+    private fun extractPdfText(input: InputStream): String = runCatching {
+        val raw = input.readNBytes(MAX_FILE_BYTES).toString(StandardCharsets.ISO_8859_1)
         val out = StringBuilder()
         val tjRegex = Regex("\\(([^()\\\\]*(?:\\\\.[^()\\\\]*)*)\\)\\s*Tj")
         tjRegex.findAll(raw).forEach { m ->

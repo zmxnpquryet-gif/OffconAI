@@ -1,5 +1,7 @@
 package com.localllm.desktop.p2p
 
+import com.localllm.shared.core.server.HttpAdmission
+import com.localllm.shared.core.server.HttpRequest
 import com.localllm.android.server.HttpWireWriter
 import com.localllm.shared.core.crypto.AesGcmCipher
 import kotlinx.coroutines.CoroutineScope
@@ -8,15 +10,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
-import java.net.Socket
-import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
@@ -46,6 +44,7 @@ class LanP2pBridge(
     private val onRagQuery: suspend (String) -> String = { "[]" },
     private val onSyncEnvelope: suspend (String) -> String = { """{"status":"synced"}""" }
 ) {
+    private val admission = HttpAdmission()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     @Volatile private var serverSocket: ServerSocket? = null
@@ -83,7 +82,7 @@ class LanP2pBridge(
                 } catch (_: Throwable) {
                     break
                 }
-                launch { handleClient(client, pin, key) }
+                admission.dispatch(this, client) { handleClient(it, pin, key) }
             }
         }
         return info
@@ -99,44 +98,29 @@ class LanP2pBridge(
         pairingInfo = null
     }
 
-    private suspend fun handleClient(socket: Socket, expectedPin: String, key: SecretKey) {
-        socket.use { sock ->
-            sock.soTimeout = 15_000
-            val input = sock.getInputStream()
-            val output = sock.getOutputStream()
-            val reqLine = readLine(input) ?: return
-            val parts = reqLine.split(' ')
-            if (parts.size < 2) return
-            val path = parts[1].substringBefore('?')
-            val headers = mutableMapOf<String, String>()
-            while (true) {
-                val line = readLine(input) ?: break
-                if (line.isEmpty()) break
-                val idx = line.indexOf(':')
-                if (idx > 0) headers[line.substring(0, idx).trim().lowercase()] = line.substring(idx + 1).trim()
-            }
-            val pinHeader = headers["x-offcon-pin"].orEmpty()
-            if (!MessageDigest.isEqual(pinHeader.toByteArray(), expectedPin.toByteArray())) {
-                HttpWireWriter.sendResponse(output, 401, "Unauthorized", "application/json", """{"error":"Invalid PIN"}""", null)
-                return
-            }
-            val len = headers["content-length"]?.toIntOrNull()?.coerceIn(0, 4 * 1024 * 1024) ?: 0
-            val rawBody = if (len > 0) readExact(input, len) else ""
-
+    private suspend fun handleClient(request: HttpRequest, expectedPin: String, key: SecretKey) {
+        val output = request.output
+        val path = request.path
+        val headers = request.headers
+        val pinHeader = headers["x-offcon-pin"].orEmpty()
+        if (!MessageDigest.isEqual(pinHeader.toByteArray(), expectedPin.toByteArray())) {
+            HttpWireWriter.sendResponse(output, 401, "Unauthorized", "application/json", """{"error":"Invalid PIN"}""", null)
+            return
+        }
+        request.withBody(4 * 1024 * 1024) { rawBody ->
+            val decrypted = AesGcmCipher.decryptEnvelope(rawBody.trim(), key)
             val responsePlain = when (path) {
                 "/p2p/ping" -> JSONObject().put("status", "paired").put("host", pairingInfo?.hostIp ?: "").toString()
                 "/p2p/rag" -> {
-                    val decrypted = AesGcmCipher.decrypt(rawBody.trim(), key)
                     val query = runCatching { JSONObject(decrypted).optString("query") }.getOrDefault(decrypted)
                     onRagQuery(query)
                 }
                 "/p2p/sync" -> {
-                    val decrypted = AesGcmCipher.decrypt(rawBody.trim(), key)
                     onSyncEnvelope(decrypted)
                 }
                 else -> {
                     HttpWireWriter.sendResponse(output, 404, "Not Found", "application/json", """{"error":"Unknown P2P route"}""", null)
-                    return
+                    return@withBody
                 }
             }
             val encryptedResp = AesGcmCipher.encrypt(responsePlain, key)
@@ -155,26 +139,4 @@ class LanP2pBridge(
             .firstOrNull { it.isSiteLocalAddress }
             ?.hostAddress
     }.getOrNull() ?: "127.0.0.1"
-
-    private fun readLine(input: InputStream): String? {
-        val out = ByteArrayOutputStream()
-        while (true) {
-            val b = input.read()
-            if (b == -1) return if (out.size() == 0) null else out.toString(StandardCharsets.UTF_8)
-            if (b == '\n'.code) break
-            if (b != '\r'.code) out.write(b)
-        }
-        return out.toString(StandardCharsets.UTF_8)
-    }
-
-    private fun readExact(input: InputStream, length: Int): String {
-        val buf = ByteArray(length)
-        var read = 0
-        while (read < length) {
-            val n = input.read(buf, read, length - read)
-            if (n <= 0) break
-            read += n
-        }
-        return String(buf, 0, read, StandardCharsets.UTF_8)
-    }
 }

@@ -6,12 +6,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.FileSystems
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardWatchEventKinds
 import java.nio.file.WatchService
@@ -51,6 +54,7 @@ class DesktopFolderRag(
     private val connection: SQLiteConnection
     private val watchService: WatchService = FileSystems.getDefault().newWatchService()
     private val watchedDirs = LinkedHashSet<String>()
+    private val pendingIndexes = mutableMapOf<String, Any>()
     private var watchJob: Job? = null
 
     init {
@@ -85,23 +89,18 @@ class DesktopFolderRag(
         watchJob = scope.launch {
             while (isActive) {
                 val key = runCatching { watchService.poll(500, TimeUnit.MILLISECONDS) }.getOrNull() ?: continue
-                val dir = key.watchable() as? Path
-                var changed = false
+                val dir = key.watchable() as? Path ?: continue
                 for (event in key.pollEvents()) {
                     val rel = event.context() as? Path ?: continue
-                    val full = dir?.resolve(rel)?.toFile() ?: continue
-                    if (event.kind() == StandardWatchEventKinds.ENTRY_DELETE) {
-                        removeFile(full.absolutePath)
-                        changed = true
-                    } else if (DesktopDocumentParsers.isSupported(full)) {
-                        indexFile(dir.toFile().absolutePath, full)
-                        changed = true
+                    if (rel.isAbsolute || rel.nameCount != 1 || rel != rel.normalize()) continue
+                    val full = dir.resolve(rel)
+                    if (event.kind() == StandardWatchEventKinds.ENTRY_DELETE || !RagFileAccess.allowed(dir, full)) {
+                        removeFile(full.toString())
+                    } else {
+                        indexFile(dir.toString(), full.toFile())
                     }
                 }
                 key.reset()
-                if (changed) {
-                    // Incremental state is persisted directly to SQLite.
-                }
             }
         }
     }
@@ -124,15 +123,31 @@ class DesktopFolderRag(
             }
         }
         startWatching()
-        canonical.walkTopDown()
-            .maxDepth(4)
-            .filter { DesktopDocumentParsers.isSupported(it) }
-            .forEach { file -> indexFile(canonical.absolutePath, file) }
+        // Files.walk does not follow symlinked directories by default.
+        Files.walk(canonical.toPath(), RagFileAccess.MAX_DEPTH).use { paths ->
+            for (path in paths.iterator()) indexFile(canonical.absolutePath, path.toFile())
+        }
         return folderStatus(canonical.absolutePath)
     }
 
     suspend fun indexFile(folderPath: String, file: File) {
-        if (!DesktopDocumentParsers.isSupported(file)) return
+        currentCoroutineContext().ensureActive()
+        if (!RagFileAccess.allowed(File(folderPath).toPath(), file.toPath())) return
+        // A watcher event can overtake the initial walk, even within one timestamp tick.
+        val attempt = Any()
+        synchronized(lock) { pendingIndexes[file.absolutePath] = attempt }
+        try {
+            indexCurrentFile(folderPath, file, attempt)
+        } finally {
+            synchronized(lock) { pendingIndexes.remove(file.absolutePath, attempt) }
+        }
+    }
+
+    private suspend fun indexCurrentFile(folderPath: String, file: File, attempt: Any) {
+        val context = currentCoroutineContext()
+        val root = File(folderPath).toPath()
+        val empty = file.length() == 0L
+        if (!empty && !DesktopDocumentParsers.isSupported(file)) return
         val mtime = file.lastModified()
         val existingMtime = synchronized(lock) {
             connection.prepare("SELECT mtime FROM rag_chunks WHERE file_path = ? LIMIT 1").use { stmt ->
@@ -140,18 +155,24 @@ class DesktopFolderRag(
                 if (stmt.step()) stmt.getLong(0) else -1L
             }
         }
-        if (existingMtime == mtime) return
+        if (!empty && existingMtime == mtime) return
 
-        val text = DesktopDocumentParsers.extractText(file).trim()
-        if (text.isEmpty()) return
+        val text = RagFileAccess.extract(root, file)?.trim() ?: return
+        // Empty documents must replace the previous index with zero chunks.
         val chunks = chunkWithLines(text, maxChars = 750, overlapLines = 2)
         val embedded = chunks.map { (startLine, endLine, content) ->
+            context.ensureActive()
             val neural = runCatching { neuralEmbedder(content) }.getOrNull()
+            context.ensureActive()
             val vec = neural ?: hashedEmbed(content)
             ChunkRecord(startLine, endLine, content, vec, neural != null)
         }
 
         synchronized(lock) {
+            context.ensureActive()
+            if (pendingIndexes[file.absolutePath] !== attempt) return
+            if (!RagFileAccess.allowed(root, file.toPath()) || file.lastModified() != mtime) return
+            if (empty && file.length() != 0L) return
             removeFileLocked(file.absolutePath)
             for (chunk in embedded) {
                 connection.prepare(
@@ -187,15 +208,13 @@ class DesktopFolderRag(
         if (clean.isEmpty()) return emptyList()
         val neuralQuery = runCatching { neuralEmbedder(clean) }.getOrNull()
         val queryVec = neuralQuery ?: hashedEmbed(clean)
-        val ftsIds = queryFtsIds(clean, limit = limit * 4)
-
-        val candidates = synchronized(lock) {
+        val (ftsIds, candidates) = synchronized(lock) {
+            val ids = connection.queryFtsIds(clean, limit)
             val rows = mutableListOf<StoredCandidate>()
-            connection.prepare(
-                "SELECT id, file_name, file_path, line_start, line_end, content, embedding, is_neural FROM rag_chunks LIMIT 500"
-            ).use { stmt ->
+            connection.prepareRagCandidates(ids).use { stmt ->
                 while (stmt.step()) {
                     rows += StoredCandidate(
+                        folderPath = stmt.getText(8),
                         id = stmt.getLong(0),
                         fileName = stmt.getText(1),
                         filePath = stmt.getText(2),
@@ -207,11 +226,15 @@ class DesktopFolderRag(
                     )
                 }
             }
-            rows
+            ids to rows
         }
 
         val queryTokens = clean.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
-        return candidates.map { c ->
+        // Older indexes can contain rows for symlinks. Never include these in model context.
+        val readable = candidates.associateBy { it.filePath }.filterValues {
+            RagFileAccess.allowed(File(it.folderPath).toPath(), File(it.filePath).toPath())
+        }
+        return candidates.filter { it.filePath in readable }.map { c ->
             val vecSim = if (c.vector.size == queryVec.size) cosineSimilarity(queryVec, c.vector) else 0f
             val ftsBoost = if (c.id in ftsIds) 0.35f else 0f
             val lower = c.content.lowercase()
@@ -224,7 +247,7 @@ class DesktopFolderRag(
                 filePath = c.filePath,
                 lineRange = "L${c.lineStart}–L${c.lineEnd}",
                 score = score,
-                snippet = c.content.take(360),
+                snippet = c.content.evidenceSnippet(queryTokens),
                 usedNeuralEmbedding = c.isNeural && neuralQuery != null
             )
         }
@@ -249,6 +272,7 @@ class DesktopFolderRag(
     fun removeFile(filePath: String) = synchronized(lock) { removeFileLocked(filePath) }
 
     private fun removeFileLocked(filePath: String) {
+        pendingIndexes.remove(filePath)
         val ids = mutableListOf<Long>()
         connection.prepare("SELECT id FROM rag_chunks WHERE file_path = ?").use { stmt ->
             stmt.bindText(1, filePath)
@@ -264,21 +288,6 @@ class DesktopFolderRag(
             stmt.bindText(1, filePath)
             stmt.step()
         }
-    }
-
-    private fun queryFtsIds(query: String, limit: Int): Set<Long> = synchronized(lock) {
-        val terms = query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
-        if (terms.isEmpty()) return emptySet()
-        val ftsQuery = terms.joinToString(" OR ") { "\"$it\"" }
-        val out = LinkedHashSet<Long>()
-        runCatching {
-            connection.prepare("SELECT chunk_id FROM rag_chunks_fts WHERE rag_chunks_fts MATCH ? LIMIT ?").use { stmt ->
-                stmt.bindText(1, ftsQuery)
-                stmt.bindLong(2, limit.toLong())
-                while (stmt.step()) out += stmt.getLong(0)
-            }
-        }
-        out
     }
 
     private fun chunkWithLines(text: String, maxChars: Int, overlapLines: Int): List<Triple<Int, Int, String>> {
@@ -372,6 +381,7 @@ class DesktopFolderRag(
     )
 
     private data class StoredCandidate(
+        val folderPath: String,
         val id: Long,
         val fileName: String,
         val filePath: String,

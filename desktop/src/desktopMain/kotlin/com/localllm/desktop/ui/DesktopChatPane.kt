@@ -75,17 +75,18 @@ fun DesktopChatPane(
     onRemoveAttachment: (String) -> Unit,
     onRegenerate: () -> Unit,
     onForkFrom: (String) -> Unit,
-    onEditMessage: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onOpenModels: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var draft by remember { mutableStateOf("") }
+    val draft = state.composerDraft
     val listState = rememberLazyListState()
     val allMessages = remember(state.messages, state.streamingMessage) {
         if (state.streamingMessage != null) state.messages + state.streamingMessage else state.messages
     }
 
     LaunchedEffect(
+        state.activeConversationId,
         allMessages.size,
         state.streamingMessage?.content?.length,
         state.streamingMessage?.reasoning?.length
@@ -134,12 +135,11 @@ fun DesktopChatPane(
                             effortLabel = ReasoningEffortTier.of(state.prefs.settings.reasoningEffort).localizedLabel(),
                             isMtpOn = activeMtp,
                             strings = strings,
-                            onRegenerate = onRegenerate,
-                            onFork = { onForkFrom(msg.id) },
-                            onEdit = {
-                                draft = msg.content
-                                onEditMessage(msg.content)
+                            onRegenerate = onRegenerate.takeIf {
+                                !state.isGenerating && msg.id == state.messages.lastOrNull()?.id
                             },
+                            onFork = { onForkFrom(msg.id) },
+                            onEdit = { onDraftChange(msg.content) },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(160),
                                 placementSpec = tween(180)
@@ -152,7 +152,7 @@ fun DesktopChatPane(
 
         DesktopComposer(
             draft = draft,
-            onDraftChange = { draft = it },
+            onDraftChange = onDraftChange,
             isGenerating = state.isGenerating,
             attachments = state.pendingAttachments,
             strings = strings,
@@ -160,7 +160,6 @@ fun DesktopChatPane(
                 val text = draft.trim()
                 if (text.isNotEmpty() || state.pendingAttachments.isNotEmpty()) {
                     onSend(text)
-                    draft = ""
                 }
             },
             onStop = onStop,
@@ -180,7 +179,7 @@ private fun DesktopMessageRow(
     effortLabel: String,
     isMtpOn: Boolean,
     strings: DesktopStrings.Strings,
-    onRegenerate: () -> Unit,
+    onRegenerate: (() -> Unit)?,
     onFork: () -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier
@@ -216,7 +215,7 @@ private fun DesktopMessageRow(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                message.attachment?.let { att ->
+                message.attachments.forEach { att ->
                     if (att.isImage) {
                         LocalFileImage(
                             pathOrUri = att.uriString,
@@ -288,7 +287,9 @@ private fun DesktopMessageRow(
                                 copied = true
                             }
                         )
-                        MessageActionPill(label = strings.regenerate, emphasized = hovered, onClick = onRegenerate)
+                        if (onRegenerate != null) {
+                            MessageActionPill(label = strings.regenerate, emphasized = hovered, onClick = onRegenerate)
+                        }
                         MessageActionPill(label = strings.forkChat, emphasized = hovered, onClick = onFork)
                         MessageActionPill(label = strings.edit, emphasized = hovered, onClick = onEdit)
                     }
