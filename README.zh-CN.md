@@ -103,6 +103,8 @@ LFM3 Omni 2B 已接入应用的原生音频路径：
 | CPU 回退与能力检测 | 实时文件夹监控 RAG（FTS5 + 神经嵌入）与本地 `stdio` MCP 内联 Diff 审批 |
 | 带明确状态码的 JNI 桥接 | 5 分钟硬件向导、AES-256-GCM 加密 SQLite、可选 QR 局域网 P2P |
 
+桌面端文件夹搜索会优先从整个索引中选取与搜索词匹配的段落，最多比较 500 个段落。如果搜索词出现在段落后部，摘录会调整起始位置以显示该词。
+
 <p align="center">
   <img src="docs/screenshots/desktop-chat.png" alt="OffconAI CMP 桌面端" width="49%" />
   <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI 桌面端检查器与内联 Diff" width="49%" />

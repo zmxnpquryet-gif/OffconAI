@@ -103,6 +103,8 @@ LFM3 Omni 2B는 앱의 네이티브 오디오 경로에 연결되어 있습니�
 | CPU 폴백과 기능 감지 | 실시간 `WatchService` 폴더 RAG (FTS5 + 신경망 임베딩) 및 `stdio` MCP 인라인 Diff |
 | 명시적인 상태 코드를 쓰는 JNI 브리지 | 5분 제로설정 마법사, 암호화 SQLite 대화, 옵트인 QR LAN P2P |
 
+데스크톱 폴더 검색은 전체 색인에서 검색어와 일치하는 부분을 우선해 최대 500개 구간을 비교합니다. 검색어가 구간 뒷부분에 있으면 발췌 위치를 옮겨 해당 단어를 보여 줍니다.
+
 <p align="center">
   <img src="docs/screenshots/desktop-chat.png" alt="OffconAI CMP 데스크톱" width="49%" />
   <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI 데스크톱 인스펙터와 인라인 Diff" width="49%" />

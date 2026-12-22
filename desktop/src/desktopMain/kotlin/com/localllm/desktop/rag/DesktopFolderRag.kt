@@ -208,13 +208,10 @@ class DesktopFolderRag(
         if (clean.isEmpty()) return emptyList()
         val neuralQuery = runCatching { neuralEmbedder(clean) }.getOrNull()
         val queryVec = neuralQuery ?: hashedEmbed(clean)
-        val ftsIds = queryFtsIds(clean, limit = limit * 4)
-
-        val candidates = synchronized(lock) {
+        val (ftsIds, candidates) = synchronized(lock) {
+            val ids = connection.queryFtsIds(clean, limit)
             val rows = mutableListOf<StoredCandidate>()
-            connection.prepare(
-                "SELECT id, file_name, file_path, line_start, line_end, content, embedding, is_neural, folder_path FROM rag_chunks LIMIT 500"
-            ).use { stmt ->
+            connection.prepareRagCandidates(ids).use { stmt ->
                 while (stmt.step()) {
                     rows += StoredCandidate(
                         folderPath = stmt.getText(8),
@@ -229,7 +226,7 @@ class DesktopFolderRag(
                     )
                 }
             }
-            rows
+            ids to rows
         }
 
         val queryTokens = clean.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
@@ -250,7 +247,7 @@ class DesktopFolderRag(
                 filePath = c.filePath,
                 lineRange = "L${c.lineStart}–L${c.lineEnd}",
                 score = score,
-                snippet = c.content.take(360),
+                snippet = c.content.evidenceSnippet(queryTokens),
                 usedNeuralEmbedding = c.isNeural && neuralQuery != null
             )
         }
@@ -291,21 +288,6 @@ class DesktopFolderRag(
             stmt.bindText(1, filePath)
             stmt.step()
         }
-    }
-
-    private fun queryFtsIds(query: String, limit: Int): Set<Long> = synchronized(lock) {
-        val terms = query.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
-        if (terms.isEmpty()) return emptySet()
-        val ftsQuery = terms.joinToString(" OR ") { "\"$it\"" }
-        val out = LinkedHashSet<Long>()
-        runCatching {
-            connection.prepare("SELECT chunk_id FROM rag_chunks_fts WHERE rag_chunks_fts MATCH ? LIMIT ?").use { stmt ->
-                stmt.bindText(1, ftsQuery)
-                stmt.bindLong(2, limit.toLong())
-                while (stmt.step()) out += stmt.getLong(0)
-            }
-        }
-        out
     }
 
     private fun chunkWithLines(text: String, maxChars: Int, overlapLines: Int): List<Triple<Int, Int, String>> {

@@ -105,6 +105,8 @@ The current native mode records one buffered turn after a tap and submits it on 
 | CPU fallback and capability detection | Live `WatchService` Folder RAG (FTS5 + neural embeddings) & `stdio` MCP inline Diff |
 | JNI bridge with explicit status codes | First-run hardware wizard, encrypted SQLite history, opt-in QR LAN P2P |
 
+Desktop folder search prioritizes full-text matches across the entire index when choosing up to 500 passages. If a search term appears late in a passage, the excerpt shifts to show it.
+
 <p align="center">
   <img src="docs/screenshots/desktop-chat.png" alt="OffconAI Compose Multiplatform Desktop" width="49%" />
   <img src="docs/screenshots/desktop-inspector.png" alt="OffconAI Desktop Inspector and Inline Diff" width="49%" />
