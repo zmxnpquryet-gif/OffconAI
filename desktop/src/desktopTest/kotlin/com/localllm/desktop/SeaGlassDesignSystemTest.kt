@@ -17,6 +17,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.localllm.shared.core.crypto.AesGcmCipher
 import java.io.File
 import java.nio.file.Files
 import kotlin.math.max
@@ -41,7 +42,7 @@ class SeaGlassDesignSystemTest {
         assertEquals("seaglass", GenerationSettings().themeColorName)
         val dir = Files.createTempDirectory("offcon-seaglass-default").toFile()
         try {
-            assertEquals("seaglass", DesktopSettingsStore(dir).load().settings.themeColorName)
+            assertEquals("seaglass", DesktopSettingsStore(dir, AesGcmCipher.generateKey()).load().settings.themeColorName)
         } finally {
             dir.deleteRecursively()
         }

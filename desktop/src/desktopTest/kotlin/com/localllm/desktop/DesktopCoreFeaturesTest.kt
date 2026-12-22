@@ -53,7 +53,7 @@ class DesktopCoreFeaturesTest {
 
     @Test
     fun `settings store persists theme language and encrypts secrets at rest`() {
-        val store = DesktopSettingsStore(temp.root)
+        val store = DesktopSettingsStore(temp.root, AesGcmCipher.generateKey())
         val initial = DesktopPreferences(
             settings = GenerationSettings(
                 darkModePreference = "light",
@@ -156,7 +156,7 @@ class DesktopCoreFeaturesTest {
         )
 
         // Verify settings persistence for multi-engine & encrypted external API key
-        val store = DesktopSettingsStore(temp.newFolder("engine_prefs"))
+        val store = DesktopSettingsStore(temp.newFolder("engine_prefs"), AesGcmCipher.generateKey())
         store.save(
             prefs.copy(
                 connectionMode = EngineConnectionMode.EXTERNAL_ENDPOINT,
@@ -471,6 +471,7 @@ class DesktopCoreFeaturesTest {
         // 5) Workspace controller handles sendMessage cleanly when no model is active
         DesktopWorkspaceController(
             dataDir = temp.newFolder("ws_guard"),
+            key = AesGcmCipher.generateKey(),
             initialHardware = amdHw,
             userHome = temp.newFolder("empty_ws_home")
         ).use { ws ->
@@ -487,7 +488,7 @@ class DesktopCoreFeaturesTest {
         // 7) Cancelling mid-stream preserves partial reasoning/content instead of overwriting with Socket closed
         runBlocking {
             val dir = temp.newFolder("turn_cancel")
-            val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+            val key = AesGcmCipher.generateKey()
             EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
                 DesktopFolderRag(File(dir, "rag.db")).use { rag ->
                     val conv = com.localllm.android.model.Conversation(id = "c-cancel", title = "Cancel", modelId = "m")
