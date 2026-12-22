@@ -17,8 +17,8 @@ import com.localllm.shared.core.data.EncryptedConversationStore
 import com.localllm.shared.core.engine.EngineChatMessage
 import com.localllm.shared.core.engine.SharedLlmEngine
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import java.util.UUID
 
 /**
@@ -46,9 +46,12 @@ internal object DesktopTurnRunner {
         mcpTools: List<McpTool> = emptyList(),
         toolTemplate: ToolCallTemplate = ToolCallTemplate.HERMES,
         onInvokeTool: suspend (McpToolCall) -> McpToolCallResult? = { null },
-        messageId: String = UUID.randomUUID().toString()
+        messageId: String = UUID.randomUUID().toString(),
+        onPartial: (ChatMessage) -> Unit = {},
+        commitIfCurrent: (() -> Unit) -> Unit = { commit -> commit() }
     ) {
         val evidence = folderRag.hybridSearch(promptText, limit = 4)
+        currentCoroutineContext().ensureActive()
         onEvidence(evidence)
         val toolsPrompt = if (mcpTools.isNotEmpty()) {
             McpToolProtocol.buildToolsPrompt("OffconAI-MCP", mcpTools, toolTemplate)
@@ -78,7 +81,7 @@ internal object DesktopTurnRunner {
                 }
                 add(EngineChatMessage(if (m.role == MessageRole.USER) "user" else "assistant", text))
             }
-            if (attachments.isNotEmpty() && recent.none { it.role == MessageRole.USER }) {
+            if (recent.lastOrNull()?.role != MessageRole.USER) {
                 add(EngineChatMessage("user", DesktopAttachmentReader.buildUserMessageWithAttachments(promptText, attachments)))
             }
         }.toMutableList()
@@ -103,8 +106,21 @@ internal object DesktopTurnRunner {
             }
         }.takeIf { it.isNotBlank() }
 
+        fun reply(content: String, reasoning: String? = mergedReasoning()) = ChatMessage(
+            id = messageId,
+            conversationId = convId,
+            role = MessageRole.ASSISTANT,
+            content = content,
+            reasoning = reasoning,
+            tps = lastTps,
+            promptSpeed = lastPp,
+            contextTokens = lastTok
+        )
+
+        var result: ChatMessage? = null
         try {
             for (round in 1..maxRounds) {
+                currentCoroutineContext().ensureActive()
                 var roundContent = ""
                 var roundReasoning: String? = null
                 val roundImages = if (round == 1) imagePaths else emptyList()
@@ -117,25 +133,14 @@ internal object DesktopTurnRunner {
                     if (chunk.promptSpeed > 0f) lastPp = chunk.promptSpeed
                     if (chunk.totalTokens > 0) lastTok = chunk.totalTokens
 
+                    val snapshot = reply(roundContent).copy(isReasoningStreaming = chunk.isReasoning, isStreaming = true)
+                    onPartial(snapshot)
                     val now = System.currentTimeMillis()
                     val phaseChanged = chunk.isReasoning != lastWasReasoning
                     if (chunk.isComplete || lastPublishMs == 0L || phaseChanged || now - lastPublishMs >= UI_PUBLISH_INTERVAL_MS) {
                         lastPublishMs = now
                         lastWasReasoning = chunk.isReasoning
-                        onStreaming(
-                            ChatMessage(
-                                id = messageId,
-                                conversationId = convId,
-                                role = MessageRole.ASSISTANT,
-                                content = roundContent,
-                                reasoning = mergedReasoning(),
-                                isReasoningStreaming = chunk.isReasoning,
-                                tps = lastTps,
-                                promptSpeed = lastPp,
-                                contextTokens = lastTok,
-                                isStreaming = true
-                            )
-                        )
+                        onStreaming(snapshot)
                     }
                 }
 
@@ -173,20 +178,9 @@ internal object DesktopTurnRunner {
                 }
                 loopMessages += EngineChatMessage("assistant", roundContent)
                 loopMessages += EngineChatMessage("user", toolResultsText)
-                onStreaming(
-                    ChatMessage(
-                        id = messageId,
-                        conversationId = convId,
-                        role = MessageRole.ASSISTANT,
-                        content = "",
-                        reasoning = mergedReasoning(),
-                        isReasoningStreaming = false,
-                        tps = lastTps,
-                        promptSpeed = lastPp,
-                        contextTokens = lastTok,
-                        isStreaming = true
-                    )
-                )
+                val snapshot = reply("").copy(isStreaming = true)
+                onPartial(snapshot)
+                onStreaming(snapshot)
             }
 
             val cleanedContent = if (mcpTools.isNotEmpty()) {
@@ -195,57 +189,23 @@ internal object DesktopTurnRunner {
                 finalContent
             }
             val savedReasoning = mergedReasoning()
-            store.upsertMessage(
-                ChatMessage(
-                    id = messageId,
-                    conversationId = convId,
-                    role = MessageRole.ASSISTANT,
-                    content = cleanedContent.ifBlank { if (!savedReasoning.isNullOrBlank()) "" else "(empty response)" },
-                    reasoning = savedReasoning,
-                    tps = lastTps,
-                    promptSpeed = lastPp,
-                    contextTokens = lastTok
-                )
+            result = reply(
+                cleanedContent.ifBlank { if (!savedReasoning.isNullOrBlank()) "" else "(empty response)" },
+                savedReasoning
             )
         } catch (ce: CancellationException) {
-            withContext(NonCancellable) {
-                val savedReasoning = mergedReasoning()
-                if (finalContent.isNotBlank() || !savedReasoning.isNullOrBlank()) {
-                    store.upsertMessage(
-                        ChatMessage(
-                            id = messageId,
-                            conversationId = convId,
-                            role = MessageRole.ASSISTANT,
-                            content = finalContent,
-                            reasoning = savedReasoning,
-                            tps = lastTps,
-                            promptSpeed = lastPp,
-                            contextTokens = lastTok
-                        )
-                    )
-                }
-                onStreaming(null)
-                onFinished(store.listMessages(convId))
+            val savedReasoning = mergedReasoning()
+            if (finalContent.isNotBlank() || !savedReasoning.isNullOrBlank()) {
+                result = reply(finalContent, savedReasoning)
             }
             throw ce
         } catch (t: Throwable) {
-            val savedReasoning = mergedReasoning()
             val errorNote = "Local engine unavailable: ${t.message ?: "Select or load a model in Model Manager (Ctrl+M)."}"
-            val combinedContent = if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else errorNote
-            store.upsertMessage(
-                ChatMessage(
-                    id = messageId,
-                    conversationId = convId,
-                    role = MessageRole.ASSISTANT,
-                    content = combinedContent,
-                    reasoning = savedReasoning,
-                    tps = lastTps,
-                    promptSpeed = lastPp,
-                    contextTokens = lastTok
-                )
-            )
+            result = reply(if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else errorNote)
         } finally {
-            withContext(NonCancellable) {
+            // Synchronous persistence and callbacks share a single completion path.
+            commitIfCurrent {
+                result?.let(store::upsertMessage)
                 onStreaming(null)
                 onFinished(store.listMessages(convId))
             }

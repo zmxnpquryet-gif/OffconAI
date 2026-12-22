@@ -79,13 +79,14 @@ fun DesktopChatPane(
     onOpenModels: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var draft by remember { mutableStateOf("") }
+    var draft by remember(state.activeConversationId) { mutableStateOf("") }
     val listState = rememberLazyListState()
     val allMessages = remember(state.messages, state.streamingMessage) {
         if (state.streamingMessage != null) state.messages + state.streamingMessage else state.messages
     }
 
     LaunchedEffect(
+        state.activeConversationId,
         allMessages.size,
         state.streamingMessage?.content?.length,
         state.streamingMessage?.reasoning?.length
@@ -134,7 +135,9 @@ fun DesktopChatPane(
                             effortLabel = ReasoningEffortTier.of(state.prefs.settings.reasoningEffort).localizedLabel(),
                             isMtpOn = activeMtp,
                             strings = strings,
-                            onRegenerate = onRegenerate,
+                            onRegenerate = onRegenerate.takeIf {
+                                !state.isGenerating && msg.id == state.messages.lastOrNull()?.id
+                            },
                             onFork = { onForkFrom(msg.id) },
                             onEdit = {
                                 draft = msg.content
@@ -180,7 +183,7 @@ private fun DesktopMessageRow(
     effortLabel: String,
     isMtpOn: Boolean,
     strings: DesktopStrings.Strings,
-    onRegenerate: () -> Unit,
+    onRegenerate: (() -> Unit)?,
     onFork: () -> Unit,
     onEdit: () -> Unit,
     modifier: Modifier = Modifier
@@ -288,7 +291,9 @@ private fun DesktopMessageRow(
                                 copied = true
                             }
                         )
-                        MessageActionPill(label = strings.regenerate, emphasized = hovered, onClick = onRegenerate)
+                        if (onRegenerate != null) {
+                            MessageActionPill(label = strings.regenerate, emphasized = hovered, onClick = onRegenerate)
+                        }
                         MessageActionPill(label = strings.forkChat, emphasized = hovered, onClick = onFork)
                         MessageActionPill(label = strings.edit, emphasized = hovered, onClick = onEdit)
                     }

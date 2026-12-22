@@ -2,11 +2,7 @@ package com.localllm.desktop.state
 
 import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.model.ChatAttachment
-import com.localllm.android.model.ChatMessage
-import com.localllm.android.model.Conversation
 import com.localllm.android.model.LlmModel
-import com.localllm.android.model.MessageRole
-import com.localllm.android.model.ToolCallTemplate
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -30,7 +26,6 @@ import com.localllm.shared.core.engine.SharedModelDownloader
 import com.localllm.shared.core.server.SharedOllamaApiServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -40,7 +35,6 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
-import java.util.UUID
 
 /**
  * Thin desktop application state coordinator delegating multi-engine/model management
@@ -89,7 +83,9 @@ class DesktopWorkspaceController(
         onSyncEnvelope = { """{"status":"ok","conversations":${conversationStore.listConversations().size}}""" }
     )
 
-    private var generationJob: Job? = null
+    private val chat = DesktopChatHistory(
+        scope, _state, conversationStore, engine, folderRag, mcpManager, engineCoordinator::ensureModelLoadedForTurn
+    )
 
     init {
         val loaded = settingsStore.load()
@@ -167,58 +163,14 @@ class DesktopWorkspaceController(
     // ---- Navigation & Conversations ----
     fun navigateTo(dest: DesktopDestination) = _state.update { it.copy(destination = dest) }
 
-    fun newConversation() {
-        val conv = Conversation(title = "New chat", modelId = _state.value.activeModel?.id ?: "local", systemPrompt = _state.value.prefs.systemPrompt)
-        conversationStore.upsertConversation(conv)
-        _state.update {
-            it.copy(
-                destination = DesktopDestination.CHAT,
-                conversations = conversationStore.listConversations(),
-                activeConversationId = conv.id,
-                messages = emptyList(),
-                streamingMessage = null,
-                pendingAttachments = emptyList()
-            )
-        }
-    }
-
-    fun selectConversation(id: String) {
-        val msgs = conversationStore.listMessages(id)
-        _state.update { it.copy(destination = DesktopDestination.CHAT, activeConversationId = id, messages = msgs, streamingMessage = null) }
-    }
-
-    fun renameConversation(id: String, newTitle: String) {
-        val clean = newTitle.trim().ifBlank { return }
-        conversationStore.renameConversation(id, clean)
-        _state.update { it.copy(conversations = conversationStore.listConversations()) }
-    }
-
-    fun deleteConversation(id: String) {
-        conversationStore.deleteConversation(id)
-        val remaining = conversationStore.listConversations()
-        val nextId = if (_state.value.activeConversationId == id) remaining.firstOrNull()?.id else _state.value.activeConversationId
-        val nextMsgs = if (nextId != null) conversationStore.listMessages(nextId) else emptyList()
-        _state.update { it.copy(conversations = remaining, activeConversationId = nextId, messages = nextMsgs) }
-    }
-
-    fun forkConversationFrom(messageId: String) {
-        val current = _state.value.messages
-        val idx = current.indexOfFirst { it.id == messageId }
-        if (idx < 0) return
-        val parentTitle = _state.value.conversations.firstOrNull { it.id == _state.value.activeConversationId }?.title ?: "Chat"
-        val forked = Conversation(title = "$parentTitle (branch)", modelId = _state.value.activeModel?.id ?: "local")
-        conversationStore.upsertConversation(forked)
-        current.take(idx + 1).forEach { msg ->
-            conversationStore.upsertMessage(msg.copy(id = UUID.randomUUID().toString(), conversationId = forked.id))
-        }
-        _state.update {
-            it.copy(
-                conversations = conversationStore.listConversations(),
-                activeConversationId = forked.id,
-                messages = conversationStore.listMessages(forked.id)
-            )
-        }
-    }
+    fun newConversation() = chat.newConversation()
+    fun selectConversation(id: String) = chat.selectConversation(id)
+    fun renameConversation(id: String, newTitle: String) = chat.renameConversation(id, newTitle)
+    fun deleteConversation(id: String) = chat.deleteConversation(id)
+    fun forkConversationFrom(messageId: String) = chat.forkConversationFrom(messageId)
+    fun sendMessage(rawInput: String) = chat.sendMessage(rawInput)
+    fun stopGeneration() = chat.stopGeneration()
+    fun regenerateLastAssistant() = chat.regenerateLastAssistant()
 
     fun addWatchedFolder(folder: File) {
         scope.launch {
@@ -227,89 +179,6 @@ class DesktopWorkspaceController(
             updatePrefs { it.copy(watchedFolders = dirs) }
             _state.update { st -> st.copy(watchedFolders = dirs.map { folderRag.folderStatus(it) }) }
         }
-    }
-
-    fun sendMessage(rawInput: String) {
-        val text = rawInput.trim()
-        val attachments = _state.value.pendingAttachments
-        if ((text.isEmpty() && attachments.isEmpty()) || _state.value.isGenerating) return
-        val displayTitle = text.ifBlank { attachments.firstOrNull()?.fileName ?: "File" }
-        val convId = _state.value.activeConversationId ?: run {
-            val created = Conversation(title = displayTitle.take(42), modelId = _state.value.activeModel?.id ?: "local")
-            conversationStore.upsertConversation(created)
-            created.id
-        }
-        val storedText = text.ifEmpty { attachments.joinToString(", ") { it.fileName } }
-        conversationStore.upsertMessage(
-            ChatMessage(conversationId = convId, role = MessageRole.USER, content = storedText, attachment = attachments.firstOrNull())
-        )
-        val existingConv = _state.value.conversations.firstOrNull { it.id == convId }
-        if (existingConv != null && (existingConv.title == "New chat" || existingConv.title.isBlank())) {
-            conversationStore.renameConversation(convId, displayTitle.take(42))
-        }
-        val updatedMessages = conversationStore.listMessages(convId)
-        val turnMessageId = UUID.randomUUID().toString()
-        _state.update {
-            it.copy(
-                conversations = conversationStore.listConversations(),
-                activeConversationId = convId,
-                messages = updatedMessages,
-                pendingAttachments = emptyList(),
-                isGenerating = true,
-                streamingMessage = ChatMessage(id = turnMessageId, conversationId = convId, role = MessageRole.ASSISTANT, content = "", isStreaming = true)
-            )
-        }
-        generationJob = scope.launch {
-            val loadError = engineCoordinator.ensureModelLoadedForTurn()
-            if (loadError != null) {
-                conversationStore.upsertMessage(
-                    ChatMessage(id = turnMessageId, conversationId = convId, role = MessageRole.ASSISTANT, content = loadError)
-                )
-                _state.update {
-                    it.copy(
-                        messages = conversationStore.listMessages(convId),
-                        streamingMessage = null,
-                        isGenerating = false
-                    )
-                }
-                return@launch
-            }
-            DesktopTurnRunner.runTurn(
-                convId = convId,
-                promptText = storedText,
-                history = updatedMessages,
-                attachments = attachments,
-                baseSystemPrompt = _state.value.prefs.systemPrompt,
-                settings = _state.value.prefs.settings,
-                engine = engine,
-                folderRag = folderRag,
-                store = conversationStore,
-                onEvidence = { ev -> _state.update { it.copy(ragEvidence = ev) } },
-                onStreaming = { msg -> _state.update { it.copy(streamingMessage = msg) } },
-                onFinished = { msgs -> _state.update { it.copy(messages = msgs, streamingMessage = null, isGenerating = false) } },
-                mcpTools = mcpManager.activeTools(),
-                toolTemplate = _state.value.activeModel?.toolCallTemplate ?: ToolCallTemplate.HERMES,
-                onInvokeTool = { call ->
-                    if (_state.value.activeConversationId == convId) mcpManager.callTool(call) else null
-                },
-                messageId = turnMessageId
-            )
-        }
-    }
-
-    fun stopGeneration() {
-        mcpManager.cancelApproval()
-        engine.stopGeneration()
-        generationJob?.cancel()
-        _state.update { it.copy(isGenerating = false) }
-    }
-
-    fun regenerateLastAssistant() {
-        val convId = _state.value.activeConversationId ?: return
-        val lastUser = _state.value.messages.lastOrNull { it.role == MessageRole.USER } ?: return
-        conversationStore.deleteMessagesFrom(convId, lastUser.timestamp)
-        _state.update { it.copy(messages = conversationStore.listMessages(convId)) }
-        sendMessage(lastUser.content)
     }
 
     fun resolveDiffApproval(id: String, scopeChoice: ToolApprovalScope) {
