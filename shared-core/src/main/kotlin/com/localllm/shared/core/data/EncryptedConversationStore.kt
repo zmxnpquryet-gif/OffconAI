@@ -7,6 +7,7 @@ import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.MessageRole
 import com.localllm.shared.core.crypto.AesGcmCipher
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import javax.crypto.SecretKey
@@ -149,7 +150,7 @@ class EncryptedConversationStore(
             stmt.bindDouble(7, message.tps.toDouble())
             stmt.bindDouble(8, message.promptSpeed.toDouble())
             stmt.bindLong(9, message.contextTokens.toLong())
-            val encodedAtt = message.attachment?.let(::encodeAttachment)
+            val encodedAtt = encodeAttachments(message.attachments)
             if (encodedAtt != null) stmt.bindText(10, AesGcmCipher.encrypt(encodedAtt, key)) else stmt.bindNull(10)
             stmt.step()
         }
@@ -165,9 +166,9 @@ class EncryptedConversationStore(
         ).use { stmt ->
             stmt.bindText(1, conversationId)
             while (stmt.step()) {
-                val att = if (stmt.isNull(9)) null else runCatching {
-                    decodeAttachment(AesGcmCipher.decrypt(stmt.getText(9), key))
-                }.getOrNull()
+                val attachments = if (stmt.isNull(9)) emptyList() else runCatching {
+                    decodeAttachments(AesGcmCipher.decrypt(stmt.getText(9), key))
+                }.getOrDefault(emptyList())
                 out += ChatMessage(
                     id = stmt.getText(0),
                     conversationId = stmt.getText(1),
@@ -178,22 +179,39 @@ class EncryptedConversationStore(
                     tps = stmt.getDouble(6).toFloat(),
                     promptSpeed = stmt.getDouble(7).toFloat(),
                     contextTokens = stmt.getLong(8).toInt(),
-                    attachment = att
+                    attachment = attachments.firstOrNull(),
+                    additionalAttachments = attachments.drop(1)
                 )
             }
         }
         out
     }
 
-    private fun encodeAttachment(att: ChatAttachment): String = JSONObject()
+    // Keep the original object at the root so older releases can still read the first file.
+    private fun encodeAttachments(files: List<ChatAttachment>): String? {
+        val root = encodeAttachment(files.firstOrNull() ?: return null)
+        if (files.size > 1) {
+            val extra = JSONArray()
+            files.drop(1).forEach { extra.put(encodeAttachment(it)) }
+            root.put("additional", extra)
+        }
+        return root.toString()
+    }
+
+    private fun encodeAttachment(att: ChatAttachment): JSONObject = JSONObject()
         .put("uri", att.uriString)
         .put("mime", att.mimeType)
         .put("name", att.fileName)
         .put("img", att.isImage)
-        .toString()
 
-    private fun decodeAttachment(raw: String): ChatAttachment {
-        val obj = JSONObject(raw)
+    private fun decodeAttachments(raw: String): List<ChatAttachment> = buildList {
+        val root = JSONObject(raw)
+        add(decodeAttachment(root))
+        val extra = root.optJSONArray("additional") ?: return@buildList
+        for (i in 0 until extra.length()) extra.optJSONObject(i)?.let { add(decodeAttachment(it)) }
+    }
+
+    private fun decodeAttachment(obj: JSONObject): ChatAttachment {
         return ChatAttachment(
             uriString = obj.optString("uri"),
             mimeType = obj.optString("mime", "application/octet-stream"),

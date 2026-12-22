@@ -125,7 +125,8 @@ internal class DesktopChatHistory(
                 conversationId = conversation.id,
                 role = MessageRole.USER,
                 content = prompt,
-                attachment = attachments.firstOrNull()
+                attachment = attachments.firstOrNull(),
+                additionalAttachments = attachments.drop(1)
             )
         )
         // Sending a new turn must also advance an existing chat in the sidebar.
@@ -143,7 +144,7 @@ internal class DesktopChatHistory(
         val user = messages.getOrNull(messages.lastIndex - 1)?.takeIf { it.role == MessageRole.USER } ?: return
         // Replace only this answer, preserving the original input, even when
         // timestamps coincide. A failed model load leaves the old answer intact.
-        begin(messages.dropLast(1), listOfNotNull(user.attachment), replacing = answer)
+        begin(messages.dropLast(1), user.attachments, replacing = answer)
     }
 
     private fun begin(history: List<ChatMessage>, attachments: List<ChatAttachment>, replacing: ChatMessage?) {
@@ -200,7 +201,10 @@ internal class DesktopChatHistory(
                     toolTemplate = state.value.activeModel?.toolCallTemplate ?: ToolCallTemplate.HERMES,
                     onInvokeTool = { call -> ensureActive(); mcp.callTool(call) },
                     messageId = turn.messageId,
-                    onPartial = { turn.partial = it },
+                    // Never commit an interrupted replacement over an existing answer.
+                    onPartial = { if (replacing == null) turn.partial = it },
+                    replacingAnswer = replacing != null,
+                    onReplacementError = { error -> state.update { it.copy(engineStatus = error) } },
                     commitIfCurrent = { commit -> ifCurrent(turn, commit) }
                 )
             } finally {

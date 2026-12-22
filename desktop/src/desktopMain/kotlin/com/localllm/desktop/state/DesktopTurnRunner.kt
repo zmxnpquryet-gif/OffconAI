@@ -48,6 +48,8 @@ internal object DesktopTurnRunner {
         onInvokeTool: suspend (McpToolCall) -> McpToolCallResult? = { null },
         messageId: String = UUID.randomUUID().toString(),
         onPartial: (ChatMessage) -> Unit = {},
+        replacingAnswer: Boolean = false,
+        onReplacementError: (String) -> Unit = {},
         commitIfCurrent: (() -> Unit) -> Unit = { commit -> commit() }
     ) {
         val evidence = folderRag.hybridSearch(promptText, limit = 4)
@@ -118,6 +120,7 @@ internal object DesktopTurnRunner {
         )
 
         var result: ChatMessage? = null
+        var replacementError: String? = null
         try {
             for (round in 1..maxRounds) {
                 currentCoroutineContext().ensureActive()
@@ -189,22 +192,31 @@ internal object DesktopTurnRunner {
                 finalContent
             }
             val savedReasoning = mergedReasoning()
-            result = reply(
-                cleanedContent.ifBlank { if (!savedReasoning.isNullOrBlank()) "" else "(empty response)" },
-                savedReasoning
-            )
+            currentCoroutineContext().ensureActive()
+            if (replacingAnswer && cleanedContent.isBlank()) {
+                replacementError = SharedI18n.get(SharedTextKey.EMPTY_REPLY)
+            } else {
+                result = reply(
+                    cleanedContent.ifBlank { if (!savedReasoning.isNullOrBlank()) "" else SharedI18n.get(SharedTextKey.EMPTY_REPLY) },
+                    savedReasoning
+                )
+            }
         } catch (ce: CancellationException) {
             val savedReasoning = mergedReasoning()
-            if (finalContent.isNotBlank() || !savedReasoning.isNullOrBlank()) {
+            if (!replacingAnswer && (finalContent.isNotBlank() || !savedReasoning.isNullOrBlank())) {
                 result = reply(finalContent, savedReasoning)
             }
             throw ce
         } catch (t: Throwable) {
-            val errorNote = "Local engine unavailable: ${t.message ?: "Select or load a model in Model Manager (Ctrl+M)."}"
-            result = reply(if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else errorNote)
+            val errorNote = SharedI18n.get(
+                SharedTextKey.ENGINE_UNAVAILABLE, t.message ?: SharedI18n.get(SharedTextKey.SELECT_MODEL_HINT)
+            )
+            if (replacingAnswer) replacementError = errorNote
+            else result = reply(if (finalContent.isNotBlank()) "$finalContent\n\n> $errorNote" else errorNote)
         } finally {
             // Synchronous persistence and callbacks share a single completion path.
             commitIfCurrent {
+                replacementError?.let(onReplacementError)
                 result?.let(store::upsertMessage)
                 onStreaming(null)
                 onFinished(store.listMessages(convId))
