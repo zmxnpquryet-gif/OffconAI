@@ -48,7 +48,6 @@ fun SettingsScreen(
     val tokenSaved by viewModel.mcpTokenSaved.collectAsStateWithLifecycle()
     val isApiModeEnabled by viewModel.isApiModeEnabled.collectAsStateWithLifecycle()
     val apiPort by viewModel.apiServerPort.collectAsStateWithLifecycle()
-    val localIpAddress by viewModel.localIpAddress.collectAsStateWithLifecycle()
     val memoryGuardState by viewModel.memoryGuardState.collectAsStateWithLifecycle()
     val llamaGpuOffloadAvailable = remember { viewModel.isLlamaGpuOffloadAvailable() }
     val activeModel by viewModel.activeModel.collectAsStateWithLifecycle()
@@ -154,7 +153,6 @@ fun SettingsScreen(
                 )
 
                 DocumentsAndApiSections(
-                    settings = settings,
                     documentStats = documentStats,
                     documentLibrary = documentLibrary,
                     documentChunksByDocId = documentChunksByDocId,
@@ -162,10 +160,8 @@ fun SettingsScreen(
                     onDeleteDocument = viewModel::deleteIndexedDocument,
                     isApiModeEnabled = isApiModeEnabled,
                     apiPort = apiPort,
-                    localIpAddress = localIpAddress,
                     onClearDocuments = viewModel::clearDocumentIndex,
                     onSetApiEnabled = viewModel::setApiModeEnabled,
-                    onSetApiExternalAccess = viewModel::setApiServerExternalAccess,
                     onOpenApiScreen = { viewModel.navigateTo(AppScreen.API_MODE) },
                     onShowClearChatsDialog = { showClearDialog = true }
                 )

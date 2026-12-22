@@ -19,7 +19,6 @@ data class GenerationSettings(
      * reduction, no reduced-context fallback candidates, no watchdog stop.
      */
     val ignoreMemoryLimits: Boolean = false,
-    val apiServerBindAddress: String = "127.0.0.1", // "127.0.0.1" (secure local) or "0.0.0.0" (LAN)
     val apiServerRequireAuth: Boolean = true, // Require Bearer API key for OllamaApiServer
     val mcpServerUrl: String = "",
     val isMcpEnabled: Boolean = false,
@@ -40,8 +39,7 @@ data class GenerationSettings(
     val hfToken: String = "", // Optional Hugging Face Access Token for gated/private models
     val autoCheckUpdates: Boolean = false // Opt-in GitHub release check on startup (default OFF)
 ) {
-    val isApiExternalAccessEnabled: Boolean
-        get() = apiServerBindAddress == "0.0.0.0"
+    val apiServerBindAddress: String get() = "127.0.0.1"
 
     /** Localized tier label; thresholds live in [ReasoningEffortTier] so the composer agrees. */
     val reasoningEffortLabel: String

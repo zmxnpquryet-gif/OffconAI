@@ -58,7 +58,7 @@ class AndroidLanP2pClient(
                 client.newCall(req).execute().use { resp ->
                     if (!resp.isSuccessful) error("LAN P2P HTTP ${resp.code}")
                     val body = resp.body?.string().orEmpty().trim()
-                    AesGcmCipher.decrypt(body, key)
+                    AesGcmCipher.decryptEnvelope(body, key)
                 }
             }
         }

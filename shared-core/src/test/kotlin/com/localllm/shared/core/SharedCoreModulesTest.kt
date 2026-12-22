@@ -41,6 +41,10 @@ class SharedCoreModulesTest {
         val enc = AesGcmCipher.encrypt(secret, key1)
         assertFalse(enc.contains("secret token"))
         assertEquals(secret, AesGcmCipher.decrypt(enc, key2))
+        assertEquals(secret, AesGcmCipher.decryptEnvelope(enc, key2))
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            AesGcmCipher.decryptEnvelope(secret, key2)
+        }
     }
 
     @Test
@@ -155,6 +159,10 @@ class SharedCoreModulesTest {
             getSettings = { GenerationSettings() },
             apiKey = "test_secret_key"
         )
+        org.junit.Assert.assertThrows(IllegalArgumentException::class.java) {
+            server.start(host = "0.0.0.0", port = 0)
+        }
+        assertFalse(server.isRunning)
         server.start(host = "127.0.0.1", port = 0)
         try {
             val client = OkHttpClient()
