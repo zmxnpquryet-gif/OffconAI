@@ -1,10 +1,10 @@
 package com.localllm.desktop.state
 
 import com.localllm.android.model.ChatAttachment
+import com.localllm.desktop.rag.DesktopDocumentParsers
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 
 /**
  * Safely reads attached non-image files (source code, markdown, logs, JSON/CSV, DOCX, PDF)
@@ -60,7 +60,7 @@ internal object DesktopAttachmentReader {
         if (!file.isFile) return "(File not found: ${file.name})"
         val ext = file.extension.lowercase()
         val rawText = when (ext) {
-            "docx" -> extractDocxText(file)
+            "docx", "xlsx", "pptx", "hwpx" -> DesktopDocumentParsers.extractText(file)
             "pdf" -> extractPdfText(file)
             in BINARY_EXTENSIONS -> "(Binary file ${file.name}, ${file.length()} bytes)"
             else -> readBoundedText(file)
@@ -83,19 +83,6 @@ internal object DesktopAttachmentReader {
             String(bytes, StandardCharsets.UTF_8)
         }
     }.getOrElse { "(Failed to read ${file.name}: ${it.message})" }
-
-    private fun extractDocxText(file: File): String = runCatching {
-        ZipFile(file).use { zip ->
-            val entry = zip.getEntry("word/document.xml") ?: return "(Empty .docx archive)"
-            val xml = zip.getInputStream(entry).readBytes().toString(StandardCharsets.UTF_8)
-            xml.replace(Regex("<w:p[^>]*>"), "\n")
-                .replace(Regex("<[^>]+>"), "")
-                .replace("&amp;", "&")
-                .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .trim()
-        }
-    }.getOrElse { "(Failed to extract ${file.name}: ${it.message})" }
 
     private fun extractPdfText(file: File): String = runCatching {
         val proc = ProcessBuilder("pdftotext", "-layout", file.absolutePath, "-")

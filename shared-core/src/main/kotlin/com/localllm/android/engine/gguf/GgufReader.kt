@@ -145,7 +145,22 @@ class GgufReader private constructor(
     }
 
     private inner class Cursor(var pos: Long) {
+        private val limit = minOf(fileSize, 64L * 1024 * 1024)
+        private var remainingMemory = 48L * 1024 * 1024
+        private var remainingElements = 2_097_152L
+        private var remainingArrays = 4096
+
+        fun reserve(n: Long) {
+            if (n !in 0..remainingMemory) throw GgufException("Metadata memory budget exceeded")
+            remainingMemory -= n
+        }
+
+        private fun checkAvailable(n: Long) {
+            if (n < 0 || n > limit - pos) throw GgufException("Metadata exceeds file or byte budget")
+        }
+
         fun bytes(n: Int): ByteArray {
+            checkAvailable(n.toLong())
             val out = ByteArray(n)
             readFully(out, 0, n, pos)
             pos += n
@@ -191,13 +206,60 @@ class GgufReader private constructor(
 
         fun bool(): Boolean = u8() != 0
 
-        fun strBytes(): ByteArray {
+        private fun stringLength(): Long {
             val len = u64()
-            if (len > 16 * 1024 * 1024) throw GgufException("Absurd string length $len")
+            if (len !in 0L..(16L * 1024 * 1024)) throw GgufException("Invalid string length $len")
+            checkAvailable(len)
+            return len
+        }
+
+        fun strBytes(): ByteArray {
+            val len = stringLength()
+            reserve(3 * len) // raw bytes and decoded UTF-16
             return bytes(len.toInt())
         }
 
         fun str(): String = String(strBytes(), Charsets.UTF_8)
+
+        private fun array(depth: Int): GgufValue.Arr {
+            if (depth >= 4 || --remainingArrays < 0) throw GgufException("Too many nested metadata arrays")
+            val type = u32().toInt()
+            val count = u64()
+            if (count !in 0L..524_288L || count > remainingElements) {
+                throw GgufException("Invalid metadata array length $count")
+            }
+            remainingElements -= count
+            val minimumBytes = count * minimumWidth(type)
+            checkAvailable(minimumBytes)
+            reserve(128)
+            val n = count.toInt()
+            val items = when (type) {
+                GgufFormat.V_ARRAY -> {
+                    if (count > remainingArrays) throw GgufException("Too many nested metadata arrays")
+                    reserve(8 * count)
+                    List(n) { array(depth + 1) }
+                }
+                GgufFormat.V_STRING -> {
+                    reserve((count + 1) * 4)
+                    val start = pos
+                    val offsets = IntArray(n + 1)
+                    repeat(n) { i ->
+                        val len = stringLength()
+                        pos += len
+                        offsets[i + 1] = (pos - start).toInt()
+                    }
+                    reserve(pos - start)
+                    val encoded = ByteArray(offsets[n])
+                    readFully(encoded, 0, encoded.size, start)
+                    PackedGgufArray(type, n, encoded, offsets)
+                }
+                else -> {
+                    reserve(minimumBytes)
+                    PackedGgufArray(type, n, bytes(minimumBytes.toInt()))
+                }
+            }
+            return GgufValue.Arr(type, items)
+        }
 
         fun value(type: Int): GgufValue = when (type) {
             GgufFormat.V_UINT8 -> GgufValue.U8(u8())
@@ -209,12 +271,7 @@ class GgufReader private constructor(
             GgufFormat.V_FLOAT32 -> GgufValue.F32(f32())
             GgufFormat.V_BOOL -> GgufValue.Bool(bool())
             GgufFormat.V_STRING -> GgufValue.Str(strBytes())
-            GgufFormat.V_ARRAY -> {
-                val elemType = u32().toInt()
-                val n = u64()
-                if (n > 16 * 1024 * 1024) throw GgufException("Absurd array length $n")
-                GgufValue.Arr(elemType, List(n.toInt()) { value(elemType) })
-            }
+            GgufFormat.V_ARRAY -> array(0)
             GgufFormat.V_UINT64 -> GgufValue.U64(u64())
             GgufFormat.V_INT64 -> GgufValue.I64(i64())
             GgufFormat.V_FLOAT64 -> GgufValue.F64(f64())
@@ -230,7 +287,8 @@ class GgufReader private constructor(
         if (version != GgufFormat.VERSION) throw GgufException("Unsupported GGUF version $version")
         val nTensors = c.u64()
         val nMeta = c.u64()
-        if (nTensors > 100_000 || nMeta > 100_000) throw GgufException("Absurd counts: tensors=$nTensors meta=$nMeta")
+        if (nTensors !in 0L..100_000L || nMeta !in 0L..100_000L) throw GgufException("Absurd counts: tensors=$nTensors meta=$nMeta")
+        c.reserve(nTensors * 256 + nMeta * 192)
         header = GgufHeader(version, nTensors, nMeta)
 
         val meta = LinkedHashMap<String, GgufValue>(nMeta.toInt().coerceAtLeast(16))
@@ -245,7 +303,7 @@ class GgufReader private constructor(
         repeat(nTensors.toInt()) {
             val name = c.str()
             val nDims = c.u32().toInt()
-            if (nDims > 8) throw GgufException("Tensor $name has absurd rank $nDims")
+            if (nDims !in 0..8) throw GgufException("Tensor $name has absurd rank $nDims")
             val dims = LongArray(nDims) { c.u64() }
             val dtype = c.u32().toInt()
             val offset = c.u64()
