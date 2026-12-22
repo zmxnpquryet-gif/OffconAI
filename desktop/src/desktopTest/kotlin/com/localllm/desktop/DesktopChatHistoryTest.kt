@@ -44,23 +44,37 @@ class DesktopChatHistoryTest {
     private suspend fun DesktopWorkspaceController.waitForReply() =
         withTimeout(5_000) { state.first { !it.isGenerating } }
 
-    @Test fun conversationChangesClearOnlyThePreviousDraftAttachments() = runBlocking {
+    @Test fun conversationChangesRestoreOnlyTheSelectedDraft() = runBlocking {
         workspace().use { ws ->
             ws.newConversation()
             val first = requireNotNull(ws.state.value.activeConversationId)
             ws.newConversation()
             val second = requireNotNull(ws.state.value.activeConversationId)
+            ws.setComposerDraft("second draft")
             ws.addAttachment(original)
             ws.selectConversation(second)
             assertEquals(listOf(original), ws.state.value.pendingAttachments)
             ws.selectConversation(first)
+            assertEquals("", ws.state.value.composerDraft)
             assertTrue(ws.state.value.pendingAttachments.isEmpty())
+            ws.setComposerDraft("first draft")
             ws.addAttachment(next)
+            ws.selectConversation(second)
+            assertEquals("second draft", ws.state.value.composerDraft)
+            assertEquals(listOf(original), ws.state.value.pendingAttachments)
+            ws.selectConversation(first)
+            assertEquals("first draft", ws.state.value.composerDraft)
+            assertEquals(listOf(next), ws.state.value.pendingAttachments)
             ws.deleteConversation(first)
             assertEquals(second, ws.state.value.activeConversationId)
-            assertTrue(ws.state.value.pendingAttachments.isEmpty())
+            assertEquals(listOf(original), ws.state.value.pendingAttachments)
             ws.selectConversation(first)
             assertEquals(second, ws.state.value.activeConversationId)
+            ws.sendMessage(ws.state.value.composerDraft)
+            val after = ws.waitForReply()
+            assertEquals("second draft", after.messages.first().content)
+            assertEquals("", after.composerDraft)
+            assertTrue(after.pendingAttachments.isEmpty())
         }
     }
 

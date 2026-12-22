@@ -168,6 +168,7 @@ fun main() = application {
             onDeleteConversation = controller::deleteConversation,
             onSearchChange = controller::setSearchQuery,
             onSendMessage = controller::sendMessage,
+            onDraftChange = controller::setComposerDraft,
             onStopGeneration = controller::stopGeneration,
             onAttachFile = attach,
             onRemoveAttachment = controller::removeAttachment,

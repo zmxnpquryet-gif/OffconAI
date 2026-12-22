@@ -124,6 +124,7 @@ class DesktopVisualSnapshotTest {
                 onDeleteConversation = {},
                 onSearchChange = {},
                 onSendMessage = {},
+                onDraftChange = {},
                 onStopGeneration = {},
                 onAttachFile = {},
                 onRemoveAttachment = {},

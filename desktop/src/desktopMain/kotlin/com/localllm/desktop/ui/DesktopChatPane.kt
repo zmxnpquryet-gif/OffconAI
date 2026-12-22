@@ -75,11 +75,11 @@ fun DesktopChatPane(
     onRemoveAttachment: (String) -> Unit,
     onRegenerate: () -> Unit,
     onForkFrom: (String) -> Unit,
-    onEditMessage: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onOpenModels: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    var draft by remember(state.activeConversationId) { mutableStateOf("") }
+    val draft = state.composerDraft
     val listState = rememberLazyListState()
     val allMessages = remember(state.messages, state.streamingMessage) {
         if (state.streamingMessage != null) state.messages + state.streamingMessage else state.messages
@@ -139,10 +139,7 @@ fun DesktopChatPane(
                                 !state.isGenerating && msg.id == state.messages.lastOrNull()?.id
                             },
                             onFork = { onForkFrom(msg.id) },
-                            onEdit = {
-                                draft = msg.content
-                                onEditMessage(msg.content)
-                            },
+                            onEdit = { onDraftChange(msg.content) },
                             modifier = Modifier.animateItem(
                                 fadeInSpec = tween(160),
                                 placementSpec = tween(180)
@@ -155,7 +152,7 @@ fun DesktopChatPane(
 
         DesktopComposer(
             draft = draft,
-            onDraftChange = { draft = it },
+            onDraftChange = onDraftChange,
             isGenerating = state.isGenerating,
             attachments = state.pendingAttachments,
             strings = strings,
@@ -163,7 +160,6 @@ fun DesktopChatPane(
                 val text = draft.trim()
                 if (text.isNotEmpty() || state.pendingAttachments.isNotEmpty()) {
                     onSend(text)
-                    draft = ""
                 }
             },
             onStop = onStop,

@@ -168,6 +168,7 @@ class DesktopWorkspaceController(
     fun renameConversation(id: String, newTitle: String) = chat.renameConversation(id, newTitle)
     fun deleteConversation(id: String) = chat.deleteConversation(id)
     fun forkConversationFrom(messageId: String) = chat.forkConversationFrom(messageId)
+    fun setComposerDraft(text: String) = _state.update { it.copy(composerDraft = text) }
     fun sendMessage(rawInput: String) = chat.sendMessage(rawInput)
     fun stopGeneration() = chat.stopGeneration()
     fun regenerateLastAssistant() = chat.regenerateLastAssistant()
