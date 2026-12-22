@@ -34,12 +34,13 @@ data class SharedDownloadProgress(
  * cleanup/delete, and optional SHA-256 integrity verification.
  */
 class SharedModelDownloader(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
 ) {
+    private val client = HfSource.guardedClient(client)
     private val cancelFlags = ConcurrentHashMap<String, AtomicBoolean>()
 
     fun cancel(downloadId: String) {
@@ -74,10 +75,7 @@ class SharedModelDownloader(
                 .url(resolvedUrl)
                 .header("User-Agent", "OffconAI-Desktop")
             if (existing > 0L) reqBuilder.header("Range", "bytes=$existing-")
-            val token = hfToken?.trim()?.takeIf { it.isNotEmpty() }
-            if (token != null && resolvedUrl.startsWith(HfSource.OFFICIAL)) {
-                reqBuilder.header("Authorization", "Bearer $token")
-            }
+            HfSource.withAuth(reqBuilder, hfToken)
 
             client.newCall(reqBuilder.build()).execute().use { resp ->
                 if (!resp.isSuccessful && resp.code != 206) {

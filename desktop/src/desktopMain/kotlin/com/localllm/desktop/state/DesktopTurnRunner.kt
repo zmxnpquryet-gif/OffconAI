@@ -1,5 +1,7 @@
 package com.localllm.desktop.state
 
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
 import com.localllm.android.engine.McpTool
 import com.localllm.android.engine.McpToolCall
 import com.localllm.android.engine.McpToolCallResult
@@ -43,9 +45,7 @@ internal object DesktopTurnRunner {
         onFinished: (List<ChatMessage>) -> Unit,
         mcpTools: List<McpTool> = emptyList(),
         toolTemplate: ToolCallTemplate = ToolCallTemplate.HERMES,
-        onInvokeTool: suspend (McpToolCall) -> McpToolCallResult = {
-            McpToolCallResult(false, "", "No MCP tool invoker configured")
-        },
+        onInvokeTool: suspend (McpToolCall) -> McpToolCallResult? = { null },
         messageId: String = UUID.randomUUID().toString()
     ) {
         val evidence = folderRag.hybridSearch(promptText, limit = 4)
@@ -141,7 +141,7 @@ internal object DesktopTurnRunner {
 
                 if (mcpTools.isEmpty()) break
                 val batch = McpToolProtocol.parseBatch(roundContent, mcpTools, template = toolTemplate)
-                if (batch.calls.isEmpty()) break
+                if (batch.calls.isEmpty() || batch.incomplete || batch.errors.isNotEmpty()) break
 
                 if (round >= maxRounds) {
                     val visible = McpToolProtocol.visibleText(roundContent, toolTemplate)
@@ -149,10 +149,16 @@ internal object DesktopTurnRunner {
                     break
                 }
 
+                var declined = false
                 val toolResultsText = buildString {
                     for (call in batch.calls) {
                         val res = runCatching { onInvokeTool(call) }.getOrElse { err ->
+                            if (err is CancellationException) throw err
                             McpToolCallResult(false, "", err.message ?: "MCP tool call failed")
+                        }
+                        if (res == null) {
+                            declined = true
+                            break
                         }
                         val outText = if (res.isSuccess) res.text else res.message
                         toolLog.append("[MCP ${call.name}] -> ").append(outText.take(240)).append('\n')
@@ -160,6 +166,11 @@ internal object DesktopTurnRunner {
                     }
                 }.trim()
 
+                if (declined) {
+                    finalContent = McpToolProtocol.visibleText(roundContent, toolTemplate)
+                        .ifBlank { SharedI18n.get(SharedTextKey.MCP_NOT_APPROVED) }
+                    break
+                }
                 loopMessages += EngineChatMessage("assistant", roundContent)
                 loopMessages += EngineChatMessage("user", toolResultsText)
                 onStreaming(

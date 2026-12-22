@@ -19,7 +19,7 @@ import com.localllm.android.engine.DownloadStatus
 import com.localllm.android.engine.HfSource
 import com.localllm.android.engine.LlmEngine
 import com.localllm.android.engine.McpTool
-import com.localllm.android.engine.McpToolCall
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.i18n.AppStrings
 import com.localllm.android.i18n.LocalizedStringProvider
 import com.localllm.android.memory.MemoryGuard
@@ -239,7 +239,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val mcpStatusText: StateFlow<String> get() = mcpController.mcpStatusText
     val mcpTools: StateFlow<List<McpTool>> get() = mcpController.mcpTools
     val mcpTokenSaved: StateFlow<Boolean> get() = mcpController.mcpTokenSaved
-    val pendingToolApproval: StateFlow<McpToolCall?> get() = mcpController.pendingToolApproval
+    val pendingToolApproval: StateFlow<McpApprovalRequest?> get() = mcpController.pendingToolApproval
 
     internal var approvalTimeoutMs: Long
         get() = mcpController.approvalTimeoutMs
@@ -387,7 +387,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // ---- MCP & Chat Inference actions ----
     fun connectMcp(url: String, bearerToken: String? = null) = mcpController.connectMcp(url, bearerToken)
     fun clearMcpToken() = mcpController.clearToken()
-    fun resolveToolApproval(approved: Boolean) = mcpController.resolveApproval(approved)
+    fun resolveToolApproval(request: McpApprovalRequest, approved: Boolean) = mcpController.resolveApproval(request, approved)
     fun sendMessage(userPrompt: String) = chatRunner.sendMessage(userPrompt)
 
     fun stopGeneration() {

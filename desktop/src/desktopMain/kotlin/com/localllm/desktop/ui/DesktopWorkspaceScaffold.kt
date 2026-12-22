@@ -1,5 +1,7 @@
 package com.localllm.desktop.ui
 
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -51,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.Conversation
 import com.localllm.android.model.LlmModel
@@ -60,6 +63,7 @@ import com.localllm.android.ui.glass.GIcons
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.McpApprovalDialog
 import com.localllm.desktop.engine.ApiEndpointFormat
 import com.localllm.desktop.engine.DesktopEngineKind
 import com.localllm.desktop.engine.EngineConnectionMode
@@ -125,7 +129,9 @@ fun DesktopWorkspaceScaffold(
     onSetLocalApi: (Boolean) -> Unit,
     onSetLanP2p: (Boolean) -> Unit,
     initialSettingsTab: SettingsTab = SettingsTab.APPEARANCE,
-    initialModelTab: ModelManagerTab = ModelManagerTab.INSTALLED
+    initialModelTab: ModelManagerTab = ModelManagerTab.INSTALLED,
+    pendingMcpApproval: McpApprovalRequest? = null,
+    onResolveMcp: (McpApprovalRequest, Boolean) -> Unit = { _, _ -> }
 ) {
     val strings = remember(state.language) { DesktopStrings.of(state.language) }
     var deleteCandidate by remember { mutableStateOf<Conversation?>(null) }
@@ -322,6 +328,17 @@ fun DesktopWorkspaceScaffold(
                     onSetLanP2p = onSetLanP2p,
                     initialTab = initialSettingsTab,
                     onOpenDesignSheet = { onNavigate(DesktopDestination.DESIGN_SHEET) }
+                )
+            }
+
+            pendingMcpApproval?.let { request ->
+                McpApprovalDialog(
+                    request = request,
+                    title = SharedI18n.getFor(state.language, SharedTextKey.MCP_APPROVAL_TITLE),
+                    toolDescription = request.call.name,
+                    allowOnce = SharedI18n.getFor(state.language, SharedTextKey.MCP_RUN_ONCE),
+                    decline = strings.rejectDiff,
+                    onResolve = onResolveMcp
                 )
             }
 
