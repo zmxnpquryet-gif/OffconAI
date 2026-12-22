@@ -3,6 +3,8 @@ package com.localllm.android.ui.controllers
 import com.localllm.android.R
 import com.localllm.android.data.crypto.SecretPrefs
 import com.localllm.android.data.preferences.AppSettingsStore
+import com.localllm.android.engine.McpApprovalGate
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.engine.McpClient
 import com.localllm.android.engine.McpTool
 import com.localllm.android.engine.McpToolCall
@@ -10,13 +12,11 @@ import com.localllm.android.engine.McpToolProtocol
 import com.localllm.android.i18n.LocalizedStringProvider
 import com.localllm.android.model.GenerationSettings
 import com.localllm.android.model.ToolCallTemplate
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /**
@@ -46,10 +46,8 @@ internal class McpSessionController(
     private val _mcpTokenSaved = MutableStateFlow(!settingsStore.secrets.get(SecretPrefs.MCP_TOKEN).isNullOrBlank())
     val mcpTokenSaved: StateFlow<Boolean> = _mcpTokenSaved.asStateFlow()
 
-    private val _pendingToolApproval = MutableStateFlow<McpToolCall?>(null)
-    val pendingToolApproval: StateFlow<McpToolCall?> = _pendingToolApproval.asStateFlow()
-
-    private var toolApprovalDecision: CompletableDeferred<Boolean>? = null
+    private val approval = McpApprovalGate()
+    val pendingToolApproval = approval.pending
     var approvalTimeoutMs: Long = 60_000L
 
     fun restoreSessionIfEnabled() {
@@ -84,6 +82,7 @@ internal class McpSessionController(
     }
 
     fun connectMcp(url: String, bearerToken: String? = null) {
+        approval.cancel()
         scope.launch {
             _mcpStatusText.value = strings.get(R.string.vm_mcp_checking)
             val host = hostOf(url)
@@ -124,24 +123,13 @@ internal class McpSessionController(
     }
 
     suspend fun requestApproval(call: McpToolCall): Boolean {
-        val decision = CompletableDeferred<Boolean>()
-        toolApprovalDecision = decision
-        _pendingToolApproval.value = call
-        return try {
-            withTimeoutOrNull(approvalTimeoutMs) { decision.await() } ?: false
-        } finally {
-            if (toolApprovalDecision === decision) toolApprovalDecision = null
-            _pendingToolApproval.value = null
-        }
+        val provider = mcpClient.connectedOrigin() ?: return false
+        return approval.request(call, provider, approvalTimeoutMs) && mcpClient.connectedOrigin() == provider
     }
 
-    fun resolveApproval(approved: Boolean) {
-        toolApprovalDecision?.complete(approved)
-    }
+    fun resolveApproval(request: McpApprovalRequest, approved: Boolean) = approval.resolve(request, approved)
 
-    fun cancelPendingApproval() {
-        toolApprovalDecision?.complete(false)
-    }
+    fun cancelPendingApproval() = approval.cancel()
 
     private fun hostOf(url: String): String = try {
         url.trim().toHttpUrl().host.lowercase()

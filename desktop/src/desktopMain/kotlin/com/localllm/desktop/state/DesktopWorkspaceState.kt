@@ -1,5 +1,6 @@
 package com.localllm.desktop.state
 
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.model.ChatAttachment
 import com.localllm.android.model.ChatMessage
 import com.localllm.android.model.Conversation
@@ -55,6 +56,8 @@ class DesktopWorkspaceController(
     private val settingsStore = DesktopSettingsStore(dataDir, key)
     private val conversationStore = EncryptedConversationStore(File(dataDir, "conversations.db"), key)
     private val mcpManager = DesktopMcpManager()
+    val pendingMcpApproval = mcpManager.pendingApproval
+    fun resolveMcpApproval(request: McpApprovalRequest, approved: Boolean) = mcpManager.resolveApproval(request, approved)
 
     private val _state = MutableStateFlow(DesktopUiState())
     val state: StateFlow<DesktopUiState> = _state.asStateFlow()
@@ -286,13 +289,16 @@ class DesktopWorkspaceController(
                 onFinished = { msgs -> _state.update { it.copy(messages = msgs, streamingMessage = null, isGenerating = false) } },
                 mcpTools = mcpManager.activeTools(),
                 toolTemplate = _state.value.activeModel?.toolCallTemplate ?: ToolCallTemplate.HERMES,
-                onInvokeTool = { call -> mcpManager.callTool(call.name, call.argumentsJson) },
+                onInvokeTool = { call ->
+                    if (_state.value.activeConversationId == convId) mcpManager.callTool(call) else null
+                },
                 messageId = turnMessageId
             )
         }
     }
 
     fun stopGeneration() {
+        mcpManager.cancelApproval()
         engine.stopGeneration()
         generationJob?.cancel()
         _state.update { it.copy(isGenerating = false) }
@@ -324,11 +330,11 @@ class DesktopWorkspaceController(
     }
 
     fun toggleStdioMcp() {
-        if (_state.value.stdioMcpRunning) {
-            mcpManager.stopStdio()
-            _state.update { it.copy(stdioMcpRunning = false, stdioMcpToolsCount = 0) }
-        } else {
-            scope.launch {
+        scope.launch {
+            if (_state.value.stdioMcpRunning) {
+                mcpManager.stopStdio()
+                _state.update { it.copy(stdioMcpRunning = false, stdioMcpToolsCount = 0) }
+            } else {
                 val res = mcpManager.startStdio(_state.value.prefs.stdioMcpCommand)
                 _state.update { it.copy(stdioMcpRunning = res.isSuccess, stdioMcpToolsCount = res.getOrNull()?.size ?: 0) }
             }
@@ -336,11 +342,11 @@ class DesktopWorkspaceController(
     }
 
     fun toggleRemoteMcp() {
-        if (_state.value.remoteMcpConnected) {
-            mcpManager.disconnectRemote()
-            _state.update { it.copy(remoteMcpConnected = false, remoteMcpToolsCount = 0, remoteMcpStatus = "") }
-        } else {
-            scope.launch {
+        scope.launch {
+            if (_state.value.remoteMcpConnected) {
+                mcpManager.disconnectRemote()
+                _state.update { it.copy(remoteMcpConnected = false, remoteMcpToolsCount = 0, remoteMcpStatus = "") }
+            } else {
                 val res = mcpManager.connectRemote(_state.value.prefs.remoteMcpUrl, _state.value.prefs.mcpBearerToken)
                 _state.update {
                     it.copy(

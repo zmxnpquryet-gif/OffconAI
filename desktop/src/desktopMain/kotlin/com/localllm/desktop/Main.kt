@@ -83,6 +83,7 @@ fun main() = application {
             controller.addAttachment(attachment)
         }
     }
+    val pendingApproval by controller.pendingMcpApproval.collectAsState()
     var windowVisible by remember { mutableStateOf(true) }
     val tray = remember {
         DesktopSystemTray(
@@ -199,6 +200,8 @@ fun main() = application {
             onSetCommandPalette = controller::setCommandPalette,
             onDismissWizard = controller::dismissFirstRunWizard,
             onResolveDiff = controller::resolveDiffApproval,
+            pendingMcpApproval = pendingApproval,
+            onResolveMcp = controller::resolveMcpApproval,
             onToggleStdioMcp = controller::toggleStdioMcp,
             onToggleRemoteMcp = controller::toggleRemoteMcp,
             onSetLocalApi = controller::setLocalApiEnabled,

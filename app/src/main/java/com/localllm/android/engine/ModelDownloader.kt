@@ -114,30 +114,12 @@ class ModelDownloader(client: OkHttpClient? = null) {
         }
 
         fun withHfAuth(builder: Request.Builder, requestUrl: String, token: String?): Request.Builder {
-            val trimmed = token?.trim()
-            if (trimmed.isNullOrBlank()) return builder
-            if (!isHuggingFaceApiHost(requestUrl)) return builder
-            builder.header("Authorization", "Bearer $trimmed")
-            return builder
+            // Check the original URL as well as the actual, possibly rewritten, target.
+            return HfSource.withAuth(builder, token.takeIf { isHuggingFaceApiHost(requestUrl) })
         }
 
-        internal fun isHuggingFaceApiHost(requestUrl: String): Boolean {
-            val httpUrl = try {
-                requestUrl.toHttpUrlOrNull()
-            } catch (_: Throwable) {
-                null
-            } ?: return false
-            if (!httpUrl.isHttps) return false
-            val host = httpUrl.host.lowercase()
-            val isHfInfra = host == "huggingface.co" ||
-                host.endsWith(".huggingface.co") ||
-                host == "hf.co" ||
-                host.endsWith(".hf.co")
-            if (!isHfInfra) return false
-            if (host.startsWith("cdn-") || ".cdn." in host) return false
-            if (host.endsWith(".cloudfront.net") || host.endsWith(".amazonaws.com")) return false
-            return true
-        }
+        internal fun isHuggingFaceApiHost(requestUrl: String): Boolean =
+            requestUrl.toHttpUrlOrNull()?.let(HfSource::acceptsToken) == true
     }
 
     private val dispatcher = Dispatcher().apply {
@@ -146,15 +128,14 @@ class ModelDownloader(client: OkHttpClient? = null) {
     }
     private val connectionPool = ConnectionPool(8, 3, TimeUnit.MINUTES)
 
-    private val httpClient: OkHttpClient = client ?: OkHttpClient.Builder()
+    private val httpClient: OkHttpClient = HfSource.guardedClient(client ?: OkHttpClient.Builder()
         .dispatcher(dispatcher)
         .connectionPool(connectionPool)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
         .retryOnConnectionFailure(true)
-        .build()
+        .build())
 
     private val transferWorker = SegmentedTransferWorker(
         httpClient = httpClient,

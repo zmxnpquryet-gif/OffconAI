@@ -331,9 +331,9 @@ fun ChatScreen(
                         onShowDetails = { showStatusDetailDialog = true }
                     )
 
-                    pendingTool?.let { call ->
+                    pendingTool?.let { request ->
                         McpToolApprovalDialog(
-                            call = call,
+                            request = request,
                             onResolve = viewModel::resolveToolApproval
                         )
                     }

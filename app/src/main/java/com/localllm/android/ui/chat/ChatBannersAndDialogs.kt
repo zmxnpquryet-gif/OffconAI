@@ -14,13 +14,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.localllm.android.R
-import com.localllm.android.engine.McpToolCall
+import com.localllm.android.engine.McpApprovalRequest
 import com.localllm.android.ui.glass.GCard
 import com.localllm.android.ui.glass.GCompactIconButton
 import com.localllm.android.ui.glass.GDialog
@@ -42,6 +39,7 @@ import com.localllm.android.ui.glass.GLinearProgress
 import com.localllm.android.ui.glass.GText
 import com.localllm.android.ui.glass.GTextButton
 import com.localllm.android.ui.glass.GlassTheme
+import com.localllm.android.ui.glass.McpApprovalDialog
 import com.localllm.android.update.AppUpdateInfo
 import com.localllm.android.update.EngineVersions
 import java.util.Locale
@@ -252,45 +250,16 @@ internal fun EngineStatusStrip(
 
 @Composable
 internal fun McpToolApprovalDialog(
-    call: McpToolCall,
-    onResolve: (Boolean) -> Unit
+    request: McpApprovalRequest,
+    onResolve: (McpApprovalRequest, Boolean) -> Unit
 ) {
-    GDialog(
-        onDismissRequest = { onResolve(false) },
-        title = {
-            GText(
-                text = stringResource(R.string.mcp_approval_title),
-                style = GlassTheme.type.titleMedium
-            )
-        },
-        text = {
-            Column {
-                GText(
-                    text = stringResource(R.string.mcp_approval_body, call.name),
-                    style = GlassTheme.type.bodyMedium
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                GText(
-                    text = call.argumentsJson.take(1500) +
-                        if (call.argumentsJson.length > 1500) "\n…(truncated)" else "",
-                    style = GlassTheme.type.bodySmall,
-                    color = GlassTheme.colors.onSurfaceVariant,
-                    modifier = Modifier
-                        .heightIn(max = 240.dp)
-                        .verticalScroll(rememberScrollState())
-                )
-            }
-        },
-        confirmButton = {
-            GTextButton(onClick = { onResolve(true) }) {
-                GText(stringResource(R.string.mcp_approval_run))
-            }
-        },
-        dismissButton = {
-            GTextButton(onClick = { onResolve(false) }) {
-                GText(stringResource(R.string.mcp_approval_decline))
-            }
-        }
+    McpApprovalDialog(
+        request = request,
+        title = stringResource(R.string.mcp_approval_title),
+        toolDescription = stringResource(R.string.mcp_approval_body, request.call.name),
+        allowOnce = stringResource(R.string.mcp_approval_run),
+        decline = stringResource(R.string.mcp_approval_decline),
+        onResolve = onResolve
     )
 }
 

@@ -53,6 +53,7 @@ class StdioMcpHost : AutoCloseable {
     @Volatile private var stdin: BufferedWriter? = null
     @Volatile private var cachedTools: List<McpTool> = emptyList()
 
+    internal val processId: Long? get() = process?.pid()
     val isRunning: Boolean get() = process?.isAlive == true
     val tools: List<McpTool> get() = cachedTools
 
