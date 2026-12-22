@@ -22,6 +22,7 @@ import com.localllm.android.model.ToolCallTemplates
 import com.localllm.android.service.ModelDownloadService
 import com.localllm.android.voice.AudioInputRouter
 import com.localllm.android.voice.VoiceAudioDecision
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -106,8 +107,18 @@ internal class ModelPortfolioController(
 
         scope.launch {
             ModelDownloadService.currentDownloadStatus.collect { status ->
+                if (inProcessDownloadJob?.isActive == true) return@collect
+                if (status != null && _models.value.any { it.isDownloading && it.id != status.modelId }) {
+                    return@collect
+                }
+                val previous = _activeDownloadStatus.value
                 _activeDownloadStatus.value = status
-                if (status != null) applyDownloadProgress(status)
+                if (status != null) {
+                    applyDownloadProgress(status)
+                } else if (previous != null && !previous.isCompleted && previous.errorMessage == null) {
+                    // Notification cancellation and service timeouts bypass the UI button.
+                    clearDownload(previous.modelId)
+                }
             }
         }
     }
@@ -264,6 +275,10 @@ internal class ModelPortfolioController(
             ?: targetModel.hfToken?.ifBlank { null }
             ?: currentSettings().hfToken.ifBlank { null }
 
+        // Only one transfer owns the progress card and its cancel action.
+        inProcessDownloadJob?.cancel()
+        inProcessDownloadJob = null
+        _activeDownloadStatus.value = null
         _models.value = _models.value.map {
             if (it.id == modelId) {
                 it.copy(
@@ -272,6 +287,8 @@ internal class ModelPortfolioController(
                     downloadProgress = 0f,
                     hfToken = effectiveToken ?: it.hfToken
                 )
+            } else if (it.isDownloading) {
+                it.copy(isDownloading = false, downloadStatus = "IDLE", downloadProgress = 0f)
             } else it
         }
 
@@ -285,9 +302,14 @@ internal class ModelPortfolioController(
     }
 
     fun cancelDownload(modelId: String) {
+        if (_models.value.none { it.id == modelId && it.isDownloading }) return
         inProcessDownloadJob?.cancel()
         inProcessDownloadJob = null
         runCatching { ModelDownloadService.cancelDownload(application, modelId) }
+        clearDownload(modelId)
+    }
+
+    private fun clearDownload(modelId: String) {
         _activeDownloadStatus.value = null
         _models.value = _models.value.map { m ->
             if (m.id == modelId) {
@@ -594,11 +616,16 @@ internal class ModelPortfolioController(
         inProcessDownloadJob?.cancel()
         inProcessDownloadJob = scope.launch {
             try {
+                _models.value = _models.value.map {
+                    if (it.id == model.id) it.copy(isDownloading = true, downloadStatus = "DOWNLOADING") else it
+                }
                 val modelsDir = File(application.filesDir, "models").apply { if (!exists()) mkdirs() }
                 ModelDownloader().downloadUnifiedBundle(model, modelsDir, hfToken).collect { status ->
                     _activeDownloadStatus.value = status
                     applyDownloadProgress(status)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.e("ModelPortfolioController", "In-process fallback download error", e)
                 _models.value = _models.value.map { m ->
