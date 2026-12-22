@@ -163,7 +163,7 @@ compose.desktop {
             modules("java.naming", "jdk.unsupported", "jdk.crypto.ec", "java.logging", "java.security.jgss")
             targetFormats(TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Msi)
             packageName = "OffconAI Desktop"
-            packageVersion = "2.5.1"
+            packageVersion = "2.5.2"
             appResourcesRootDir.set(bundledEnginesRoot)
             linux {
                 iconFile.set(project.file("assets/offcon.png"))
