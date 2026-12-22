@@ -148,7 +148,7 @@ fun ModelManagerScreen(
                     }
                 }
 
-                val downloadingModel = models.firstOrNull { it.isDownloading }
+                val downloadingModel = models.firstOrNull { it.isDownloading && it.id == activeDownloadStatus?.modelId }
                 if (downloadingModel != null && activeDownloadStatus != null) {
                     FdmActiveDownloadCard(
                         model = downloadingModel,
