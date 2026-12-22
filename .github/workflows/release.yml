@@ -11,16 +11,22 @@ on:
         description: 'Tag to release (e.g. v2.5.2)'
         required: false
         default: ''
+      offline_only:
+        description: 'Bundle existing installers and checksums without rebuilding'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.event.release.tag_name || github.ref_name || inputs.tag }}
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
   cancel-in-progress: false
 
 jobs:
   desktop-windows:
+    # Publishing an already packaged draft must preserve its verified files.
+    if: ${{ !inputs.offline_only && (github.event_name != 'release' || !contains(github.event.release.assets.*.name, 'app-universal-release.apk')) }}
     name: Build Windows Desktop (Compose Multiplatform)
     runs-on: windows-latest
     steps:
@@ -239,3 +245,26 @@ jobs:
               --title "$TAG" \
               --generate-notes
           fi
+
+  offline:
+    name: Verify and bundle Android, Linux and Windows installers
+    needs: release
+    if: ${{ !cancelled() && (needs.release.result == 'success' || inputs.offline_only) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Assemble offline ZIP and SHA-256 manifest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION=$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          [[ -n "$VERSION" && "$TAG" == "v$VERSION" ]]
+          ID=$(gh release view "$TAG" --json apiUrl --jq '.apiUrl | split("/") | last')
+          [[ "$ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$ID" > "$RUNNER_TEMP/release.json"
+          ASSETS="$RUNNER_TEMP/installers"
+          gh release download "$TAG" --dir "$ASSETS" -p 'app-*-release.apk' -p 'OffconAI-desktop-*'
+          bash tools/bundle_release.sh "$RUNNER_TEMP/release.json" "$ASSETS"
+          gh release upload "$TAG" "$ASSETS/OffconAI-$VERSION-offline.zip" "$ASSETS/OffconAI-$VERSION-SHA256SUMS.txt" --clobber
