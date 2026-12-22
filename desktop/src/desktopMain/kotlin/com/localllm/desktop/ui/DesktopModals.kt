@@ -344,10 +344,6 @@ private fun ApiAndP2pSettingsPane(
     DesktopSectionGroup(title = strings.localApiServer) {
         SettingsToggleRow(strings.localApiServer, strings.localApiWarning, state.apiServerRunning, onSetLocalApi)
         DesktopDivider()
-        SettingsToggleRow(strings.bindLan, strings.bindLanWarning, state.prefs.apiServerBindLan) { lan ->
-            onUpdatePrefs { it.copy(apiServerBindLan = lan) }
-        }
-        DesktopDivider()
         SettingsToggleRow(strings.systemTray, strings.systemTrayDesc, state.prefs.minimizeToTray) { tray ->
             onUpdatePrefs { it.copy(minimizeToTray = tray) }
         }

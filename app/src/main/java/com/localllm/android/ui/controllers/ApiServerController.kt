@@ -10,29 +10,19 @@ import android.util.Log
 import com.localllm.android.R
 import com.localllm.android.data.preferences.AppSettingsStore
 import com.localllm.android.i18n.LocalizedStringProvider
-import com.localllm.android.model.GenerationSettings
 import com.localllm.android.server.ApiServerService
 import com.localllm.android.server.OllamaApiServer
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import java.net.NetworkInterface
-import java.util.Collections
 
 /**
- * Manages the foreground [ApiServerService] binding, bearer key lifecycle,
- * LAN/loopback bind address toggle, and local IPv4 address discovery.
+ * Manages the foreground [ApiServerService] binding and bearer key lifecycle.
  */
 internal class ApiServerController(
     private val application: Application,
-    private val scope: CoroutineScope,
     private val settingsStore: AppSettingsStore,
     private val strings: LocalizedStringProvider,
-    private val currentSettings: () -> GenerationSettings,
-    private val updateSettingsState: (GenerationSettings) -> Unit,
     private val postStatus: (String) -> Unit
 ) {
     private val _isApiModeEnabled = MutableStateFlow(false)
@@ -46,9 +36,6 @@ internal class ApiServerController(
 
     private val _apiRequestCount = MutableStateFlow(0)
     val apiRequestCount: StateFlow<Int> = _apiRequestCount.asStateFlow()
-
-    private val _localIpAddress = MutableStateFlow("127.0.0.1")
-    val localIpAddress: StateFlow<String> = _localIpAddress.asStateFlow()
 
     private val _apiServerApiKey = MutableStateFlow(settingsStore.loadOrCreateApiKey())
     val apiServerApiKey: StateFlow<String> = _apiServerApiKey.asStateFlow()
@@ -70,7 +57,6 @@ internal class ApiServerController(
 
     fun startApiServer() {
         ApiServerService.start(application)
-        refreshLocalIp()
         bindApiServer()
     }
 
@@ -88,15 +74,6 @@ internal class ApiServerController(
         startApiServer()
     }
 
-    fun setExternalAccess(enabled: Boolean) {
-        val bindAddr = if (enabled) "0.0.0.0" else "127.0.0.1"
-        updateSettingsState(currentSettings().copy(apiServerBindAddress = bindAddr))
-        settingsStore.saveApiBindAddress(bindAddr)
-        if (_isApiModeEnabled.value) {
-            restartApiServer()
-        }
-    }
-
     fun regenerateApiKey() {
         val newKey = OllamaApiServer.generateSecureApiKey()
         settingsStore.saveApiKey(newKey)
@@ -105,27 +82,6 @@ internal class ApiServerController(
             apiBinder?.reloadApiKey()
         } catch (t: Throwable) {
             Log.w("ApiServerController", "API key reload failed: ${t.message}")
-        }
-    }
-
-    fun refreshLocalIp() {
-        scope.launch(Dispatchers.IO) {
-            try {
-                for (intf in Collections.list(NetworkInterface.getNetworkInterfaces())) {
-                    for (addr in Collections.list(intf.inetAddresses)) {
-                        if (!addr.isLoopbackAddress) {
-                            val host = addr.hostAddress ?: ""
-                            if (host.indexOf(':') < 0) {
-                                _localIpAddress.value = host
-                                return@launch
-                            }
-                        }
-                    }
-                }
-                _localIpAddress.value = "127.0.0.1"
-            } catch (_: Exception) {
-                _localIpAddress.value = "127.0.0.1"
-            }
         }
     }
 

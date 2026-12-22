@@ -175,11 +175,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         apiController = ApiServerController(
             application = application,
-            scope = viewModelScope,
             settingsStore = settingsStore,
             strings = strings,
-            currentSettings = { _settings.value },
-            updateSettingsState = { _settings.value = it },
             postStatus = { _engineStatusMessage.value = it }
         )
 
@@ -258,7 +255,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val apiServerPort: StateFlow<Int> get() = apiController.apiServerPort
     val apiServerStatusMessage: StateFlow<String?> get() = apiController.apiServerStatusMessage
     val apiRequestCount: StateFlow<Int> get() = apiController.apiRequestCount
-    val localIpAddress: StateFlow<String> get() = apiController.localIpAddress
     val apiServerApiKey: StateFlow<String> get() = apiController.apiServerApiKey
 
     // ---- Navigation & Updates ----
@@ -426,9 +422,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startApiServer() = apiController.startApiServer()
     fun stopApiServer() = apiController.stopApiServer()
     fun restartApiServer() = apiController.restartApiServer()
-    fun setApiServerExternalAccess(enabled: Boolean) = apiController.setExternalAccess(enabled)
     fun regenerateApiKey() = apiController.regenerateApiKey()
-    fun refreshLocalIp() = apiController.refreshLocalIp()
 
     // ---- Memory Guard actions ----
     private fun currentMemoryGuardUiState(): MemoryGuardUiState = MemoryGuardUiState(

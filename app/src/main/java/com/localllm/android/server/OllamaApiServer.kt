@@ -2,6 +2,8 @@ package com.localllm.android.server
 
 import android.content.Context
 import android.util.Log
+import com.localllm.shared.core.server.HttpAdmission
+import com.localllm.shared.core.server.HttpRequest
 import com.localllm.android.R
 import com.localllm.android.engine.LlmEngine
 import com.localllm.android.engine.McpToolProtocol
@@ -17,14 +19,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
-import java.io.EOFException
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.concurrent.Semaphore
@@ -45,56 +43,9 @@ class OllamaApiServer(
         const val DEFAULT_PORT = 11434
         private const val TAG = "OllamaApiServer"
         private const val MAX_REQUEST_BODY_BYTES = 16 * 1024 * 1024
-        private const val MAX_HEADER_COUNT = 100
-        private const val MAX_HEADER_PHASE_MS = 20_000L
-        private const val MAX_BODY_PHASE_MS = 60_000L
         private const val MAX_CONCURRENT_GENERATIONS = 1
-        private const val MAX_CONNECTIONS = 32
-        private const val MAX_PREAUTH_CONNECTIONS = 8
-
         internal fun isAllowedCorsOrigin(origin: String?): Boolean =
             HttpWireWriter.isAllowedCorsOrigin(origin)
-
-        internal fun readHttpLine(
-            input: InputStream,
-            deadlineNanos: Long = Long.MAX_VALUE
-        ): String? {
-            val bytes = ByteArrayOutputStream()
-            while (true) {
-                if (System.nanoTime() > deadlineNanos) {
-                    throw java.net.SocketTimeoutException("HTTP header phase timed out")
-                }
-                val next = input.read()
-                if (next == -1) {
-                    if (bytes.size() == 0) return null
-                    throw EOFException("Incomplete HTTP header")
-                }
-                if (next == '\n'.code) {
-                    return bytes.toString(StandardCharsets.US_ASCII.name()).removeSuffix("\r")
-                }
-                require(bytes.size() < 8192) { "HTTP header line too long" }
-                bytes.write(next)
-            }
-        }
-
-        internal fun readHttpBody(
-            input: InputStream,
-            contentLength: Int,
-            deadlineNanos: Long = Long.MAX_VALUE
-        ): String {
-            require(contentLength in 0..MAX_REQUEST_BODY_BYTES) { "Invalid body length" }
-            val bytes = ByteArray(contentLength)
-            var offset = 0
-            while (offset < contentLength) {
-                if (System.nanoTime() > deadlineNanos) {
-                    throw java.net.SocketTimeoutException("HTTP body phase timed out")
-                }
-                val read = input.read(bytes, offset, minOf(contentLength - offset, 64 * 1024))
-                if (read < 0) throw EOFException("Incomplete HTTP body")
-                offset += read
-            }
-            return String(bytes, StandardCharsets.UTF_8)
-        }
 
         fun generateSecureApiKey(): String {
             val random = SecureRandom()
@@ -132,11 +83,9 @@ class OllamaApiServer(
     @Volatile
     private var isRunning = false
     private var serverJob: Job? = null
+    private val admission = HttpAdmission()
     private val scope = CoroutineScope(Dispatchers.IO)
     private val generationSlots = Semaphore(MAX_CONCURRENT_GENERATIONS)
-    private val connectionSlots = Semaphore(MAX_CONNECTIONS)
-    private val preAuthSlots = Semaphore(MAX_PREAUTH_CONNECTIONS)
-
     @Volatile
     var currentApiKey: String = initialApiKey
         private set
@@ -145,8 +94,7 @@ class OllamaApiServer(
         if (key.isNotBlank()) currentApiKey = key
     }
 
-    var boundHost: String = "127.0.0.1"
-        private set
+    val boundHost = "127.0.0.1"
 
     private val requestCounter = java.util.concurrent.atomic.AtomicInteger(0)
     val requestCount: Int get() = requestCounter.get()
@@ -173,8 +121,6 @@ class OllamaApiServer(
         }
 
         try {
-            val settings = getSettings()
-            boundHost = settings.apiServerBindAddress.ifBlank { "127.0.0.1" }
             val bindAddress = InetAddress.getByName(boundHost)
 
             serverSocket = ServerSocket().apply {
@@ -183,29 +129,14 @@ class OllamaApiServer(
             }
             isRunning = true
 
-            val hostLabel = if (boundHost == "127.0.0.1") {
-                AppStrings.get(R.string.aps_loopback)
-            } else {
-                AppStrings.get(R.string.aps_alliface, boundHost)
-            }
+            val hostLabel = AppStrings.get(R.string.aps_loopback)
             onStatusChange(true, AppStrings.get(R.string.aps_started, hostLabel, DEFAULT_PORT))
 
             serverJob = scope.launch {
                 while (isRunning) {
                     try {
                         val clientSocket = serverSocket?.accept() ?: break
-                        if (!connectionSlots.tryAcquire()) {
-                            runCatching { clientSocket.close() }
-                            Log.w(TAG, "Connection cap ($MAX_CONNECTIONS) hit, socket closed")
-                            continue
-                        }
-                        launch {
-                            try {
-                                handleClientSocket(clientSocket)
-                            } finally {
-                                connectionSlots.release()
-                            }
-                        }
+                        admission.dispatch(this, clientSocket, ::handleClientSocket)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
                         if (!isRunning) break
@@ -236,106 +167,32 @@ class OllamaApiServer(
         }
     }
 
-    private suspend fun handleClientSocket(socket: Socket) {
-        if (!preAuthSlots.tryAcquire()) {
-            runCatching { socket.close() }
+    private suspend fun handleClientSocket(request: HttpRequest) {
+        val output = request.output
+        val method = request.method
+        val uri = request.path
+        val headers = request.headers
+        val clientOrigin = headers["origin"]
+        if (method == "OPTIONS") {
+            HttpWireWriter.sendCorsPreflight(output, clientOrigin)
             return
         }
-        var preAuthReleased = false
-        try {
-            socket.soTimeout = 30000
-            val input = socket.getInputStream().buffered()
-            val output = socket.getOutputStream()
-            val headerDeadline = System.nanoTime() + MAX_HEADER_PHASE_MS * 1_000_000L
 
-            val requestLine = readHttpLine(input, headerDeadline) ?: return
-            val parts = requestLine.split(" ")
-            if (parts.size < 2) return
+        if (getSettings().apiServerRequireAuth && uri != "/" && !checkAuthorization(headers, currentApiKey)) {
+            val message = JSONObject().put("error", "A valid Bearer or X-API-Key credential is required.").toString()
+            HttpWireWriter.sendResponse(output, 401, "Unauthorized", "application/json", message, clientOrigin)
+            return
+        }
 
-            val method = parts[0].uppercase()
-            val uri = parts[1]
-
-            var contentLength = 0
-            var contentLengthSeen = false
-            var badContentLength = false
-            val headers = mutableMapOf<String, String>()
-            var headerCount = 0
-            while (true) {
-                val line = readHttpLine(input, headerDeadline) ?: break
-                if (line.isEmpty()) break
-                headerCount++
-                if (headerCount > MAX_HEADER_COUNT) {
-                    HttpWireWriter.sendResponse(output, 431, "Request Header Fields Too Large", "application/json", "{\"error\":\"Too many headers\"}", headers["origin"])
-                    return
-                }
-                val colonIdx = line.indexOf(':')
-                if (colonIdx > 0) {
-                    val key = line.substring(0, colonIdx).trim().lowercase()
-                    val value = line.substring(colonIdx + 1).trim()
-                    headers[key] = value
-                    if (key == "content-length") {
-                        val parsed = value.toLongOrNull()
-                        when {
-                            parsed == null || parsed < 0 -> badContentLength = true
-                            contentLengthSeen && parsed != contentLength.toLong() -> badContentLength = true
-                            parsed > Int.MAX_VALUE -> {
-                                contentLength = MAX_REQUEST_BODY_BYTES + 1
-                                contentLengthSeen = true
-                            }
-                            else -> {
-                                contentLength = parsed.toInt()
-                                contentLengthSeen = true
-                            }
-                        }
-                    }
-                }
+        lastClientIp = request.peer.hostAddress
+        lastEndpoint = "$method $uri"
+        onRequestProcessed?.invoke(requestCounter.incrementAndGet())
+        if (method == "POST" && uri != "/") {
+            request.withBody(MAX_REQUEST_BODY_BYTES) { body ->
+                routeRequest(method, uri, body, output, clientOrigin)
             }
-
-            val clientOrigin = headers["origin"]
-            if (badContentLength) {
-                HttpWireWriter.sendResponse(output, 400, "Bad Request", "application/json", "{\"error\":\"Invalid Content-Length\"}", clientOrigin)
-                return
-            }
-            if (headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
-                HttpWireWriter.sendResponse(output, 411, "Length Required", "application/json", "{\"error\":\"Chunked request bodies are not supported\"}", clientOrigin)
-                return
-            }
-            if (method == "OPTIONS") {
-                HttpWireWriter.sendCorsPreflight(output, clientOrigin)
-                return
-            }
-
-            val settings = getSettings()
-            if (settings.apiServerRequireAuth && uri != "/") {
-                if (!checkAuthorization(headers, currentApiKey)) {
-                    val unauthorizedJson = JSONObject()
-                        .put("error", "Authentication failed: a valid API key is required. Send 'Authorization: Bearer <api_key>' or the 'X-API-Key' header.")
-                        .toString()
-                    HttpWireWriter.sendResponse(output, 401, "Unauthorized", "application/json", unauthorizedJson, clientOrigin)
-                    return
-                }
-            }
-
-            lastClientIp = socket.inetAddress?.hostAddress
-            lastEndpoint = "$method $uri"
-            onRequestProcessed?.invoke(requestCounter.incrementAndGet())
-
-            if (contentLength !in 0..MAX_REQUEST_BODY_BYTES) {
-                HttpWireWriter.sendResponse(output, 413, "Content Too Large", "application/json", "{\"error\":\"Request body too large\"}", clientOrigin)
-                return
-            }
-            val bodyDeadline = System.nanoTime() + MAX_BODY_PHASE_MS * 1_000_000L
-            val body = readHttpBody(input, contentLength, bodyDeadline)
-            preAuthSlots.release()
-            preAuthReleased = true
-
-            routeRequest(method, uri, body, output, clientOrigin)
-        } catch (e: Exception) {
-            if (e is CancellationException) throw e
-            Log.e(TAG, "Error handling client request", e)
-        } finally {
-            if (!preAuthReleased) preAuthSlots.release()
-            runCatching { socket.close() }
+        } else {
+            routeRequest(method, uri, "", output, clientOrigin)
         }
     }
 

@@ -356,8 +356,7 @@ class DesktopWorkspaceController(
     fun setLocalApiEnabled(enabled: Boolean) {
         updatePrefs { it.copy(apiServerEnabled = enabled) }
         if (enabled) {
-            val host = if (_state.value.prefs.apiServerBindLan) "0.0.0.0" else "127.0.0.1"
-            runCatching { apiServer.start(host = host, port = SharedOllamaApiServer.DEFAULT_PORT) }
+            runCatching { apiServer.start() }
         } else apiServer.stop()
         _state.update { it.copy(apiServerRunning = apiServer.isRunning) }
     }

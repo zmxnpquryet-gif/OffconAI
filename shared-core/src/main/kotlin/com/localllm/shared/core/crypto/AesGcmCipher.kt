@@ -44,6 +44,12 @@ object AesGcmCipher {
 
     fun decrypt(ciphertext: String, key: SecretKey): String {
         if (!ciphertext.startsWith(PREFIX)) return ciphertext
+        return decryptEnvelope(ciphertext, key)
+    }
+
+    /** Network envelopes never accept the legacy plaintext format used by local migrations. */
+    fun decryptEnvelope(ciphertext: String, key: SecretKey): String {
+        require(ciphertext.startsWith(PREFIX)) { "Encrypted envelope required" }
         val combined = Base64.getDecoder().decode(ciphertext.removePrefix(PREFIX))
         require(combined.size > IV_BYTES) { "Corrupt AES-GCM payload" }
         val iv = combined.copyOfRange(0, IV_BYTES)

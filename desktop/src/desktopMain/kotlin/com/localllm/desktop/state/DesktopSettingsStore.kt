@@ -39,7 +39,6 @@ data class DesktopPreferences(
     val remoteMcpUrl: String = "",
     val mcpBearerToken: String = "",
     val apiServerEnabled: Boolean = false,
-    val apiServerBindLan: Boolean = false,
     val minimizeToTray: Boolean = false,
     val lanP2pEnabled: Boolean = false,
     val firstRunCompleted: Boolean = false
@@ -103,7 +102,6 @@ class DesktopSettingsStore(
                 remoteMcpUrl = json.optString("remote_mcp_url", ""),
                 mcpBearerToken = decryptField(json.optString("mcp_token_enc", "")),
                 apiServerEnabled = json.optBoolean("api_server_enabled", false),
-                apiServerBindLan = json.optBoolean("api_server_bind_lan", false),
                 minimizeToTray = json.optBoolean("minimize_to_tray", false),
                 lanP2pEnabled = json.optBoolean("lan_p2p_enabled", false),
                 firstRunCompleted = json.optBoolean("first_run_completed", false)
@@ -153,7 +151,6 @@ class DesktopSettingsStore(
             .put("remote_mcp_url", prefs.remoteMcpUrl)
             .put("mcp_token_enc", encryptField(prefs.mcpBearerToken))
             .put("api_server_enabled", prefs.apiServerEnabled)
-            .put("api_server_bind_lan", prefs.apiServerBindLan)
             .put("minimize_to_tray", prefs.minimizeToTray)
             .put("lan_p2p_enabled", prefs.lanP2pEnabled)
             .put("first_run_completed", prefs.firstRunCompleted)

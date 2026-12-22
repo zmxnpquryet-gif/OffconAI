@@ -1,6 +1,5 @@
 package com.localllm.android.ui.api
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,19 +49,15 @@ fun ApiServerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val isApiModeEnabled by viewModel.isApiModeEnabled.collectAsStateWithLifecycle()
     val apiServerStatusMessage by viewModel.apiServerStatusMessage.collectAsStateWithLifecycle()
     val apiPort by viewModel.apiServerPort.collectAsStateWithLifecycle()
-    val localIpAddress by viewModel.localIpAddress.collectAsStateWithLifecycle()
     val activeModel by viewModel.activeModel.collectAsStateWithLifecycle()
     val requestCount by viewModel.apiRequestCount.collectAsStateWithLifecycle()
     val apiKey by viewModel.apiServerApiKey.collectAsStateWithLifecycle()
     var apiKeyRevealed by remember { mutableStateOf(false) }
 
-    val baseUrl = "http://$localIpAddress:$apiPort"
     val loopbackUrl = "http://127.0.0.1:$apiPort"
-    val effectiveUrl = if (settings.isApiExternalAccessEnabled) baseUrl else loopbackUrl
 
     GScaffold(
         topBar = {
@@ -85,14 +80,6 @@ fun ApiServerScreen(
                         )
                     }
                 },
-                actions = {
-                    GIconButton(onClick = viewModel::refreshLocalIp) {
-                        GIcon(
-                            imageVector = GIcons.Refresh,
-                            contentDescription = stringResource(R.string.api_refresh_ip_desc)
-                        )
-                    }
-                }
             )
         },
         modifier = modifier
@@ -165,57 +152,6 @@ fun ApiServerScreen(
 
                 GCard(cornerRadius = 14.dp, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                GIcon(
-                                    imageVector = GIcons.Lan,
-                                    contentDescription = null,
-                                    tint = GlassTheme.colors.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    GText(
-                                        text = stringResource(R.string.api_external_access_title),
-                                        style = GlassTheme.type.titleMedium,
-                                        color = GlassTheme.colors.onSurface
-                                    )
-                                    GText(
-                                        text = if (settings.isApiExternalAccessEnabled) stringResource(R.string.api_external_access_enabled)
-                                        else stringResource(R.string.api_external_access_disabled),
-                                        style = GlassTheme.type.bodySmall,
-                                        color = GlassTheme.colors.onSurfaceVariant
-                                    )
-                                }
-                            }
-                            GSwitch(
-                                checked = settings.isApiExternalAccessEnabled,
-                                onCheckedChange = viewModel::setApiServerExternalAccess
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-                        GText(
-                            text = if (settings.isApiExternalAccessEnabled) {
-                                stringResource(R.string.api_external_access_desc_on, localIpAddress, apiPort)
-                            } else {
-                                stringResource(R.string.api_external_access_desc_off)
-                            },
-                            style = GlassTheme.type.labelSmall,
-                            color = GlassTheme.colors.onSurfaceVariant
-                        )
-                    }
-                }
-
-                GCard(cornerRadius = 14.dp, modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
                         GText(
                             text = stringResource(R.string.api_address_info),
                             style = GlassTheme.type.titleSmall,
@@ -234,24 +170,11 @@ fun ApiServerScreen(
 
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        val networkCopiedMsg = stringResource(R.string.api_copied_network)
-                        val externalDisabledToast = stringResource(R.string.api_external_disabled_toast)
-                        AddressRow(
-                            label = stringResource(R.string.api_lan_label),
-                            url = if (settings.isApiExternalAccessEnabled) baseUrl
-                            else stringResource(R.string.api_url_external_disabled, baseUrl),
-                            isEnabled = settings.isApiExternalAccessEnabled,
-                            statusBadge = if (settings.isApiExternalAccessEnabled) stringResource(R.string.api_status_allowed)
-                            else stringResource(R.string.api_status_blocked),
-                            onCopy = {
-                                if (settings.isApiExternalAccessEnabled) {
-                                    copyToClipboard(context, baseUrl, networkCopiedMsg)
-                                } else {
-                                    Toast.makeText(context, externalDisabledToast, Toast.LENGTH_SHORT).show()
-                                }
-                            }
+                        GText(
+                            text = stringResource(R.string.api_external_access_desc_off),
+                            style = GlassTheme.type.labelSmall,
+                            color = GlassTheme.colors.onSurfaceVariant
                         )
-
                         Spacer(modifier = Modifier.height(10.dp))
 
                         val apiKeyCopiedMsg = stringResource(R.string.api_copied_key)
@@ -322,7 +245,7 @@ fun ApiServerScreen(
 
                 CurlExampleCard(
                     context = context,
-                    effectiveUrl = effectiveUrl,
+                    effectiveUrl = loopbackUrl,
                     apiKey = apiKey,
                     apiKeyRevealed = apiKeyRevealed
                 )

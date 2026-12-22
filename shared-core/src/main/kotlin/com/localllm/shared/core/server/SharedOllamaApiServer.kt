@@ -15,13 +15,10 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
-import java.net.Socket
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -40,6 +37,7 @@ class SharedOllamaApiServer(
     val apiKey: String = generateApiKey(),
     private val requireAuth: Boolean = true
 ) {
+    private val admission = HttpAdmission()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val running = AtomicBoolean(false)
     private val requestCounter = AtomicInteger(0)
@@ -54,6 +52,7 @@ class SharedOllamaApiServer(
         private set
 
     fun start(host: String = "127.0.0.1", port: Int = DEFAULT_PORT) {
+        require(host == "127.0.0.1") { "HTTP API requires loopback" }
         if (!running.compareAndSet(false, true)) return
         boundHost = host
         val sock = ServerSocket()
@@ -68,7 +67,7 @@ class SharedOllamaApiServer(
                 } catch (_: Throwable) {
                     break
                 }
-                launch { handleClient(client) }
+                admission.dispatch(this, client, ::handleClient)
             }
         }
     }
@@ -81,76 +80,59 @@ class SharedOllamaApiServer(
         acceptJob = null
     }
 
-    private suspend fun handleClient(socket: Socket) {
-        socket.use { sock ->
-            sock.soTimeout = 30_000
-            val input = sock.getInputStream()
-            val output = sock.getOutputStream()
-            val requestLine = readLine(input) ?: return
-            val parts = requestLine.split(' ')
-            if (parts.size < 2) return
-            val method = parts[0].uppercase()
-            val path = parts[1].substringBefore('?')
+    private suspend fun handleClient(request: HttpRequest) {
+        val output = request.output
+        val method = request.method
+        val path = request.path
+        val headers = request.headers
+        val origin = headers["origin"]
+        if (method == "OPTIONS") {
+            HttpWireWriter.sendCorsPreflight(output, origin)
+            return
+        }
 
-            val headers = mutableMapOf<String, String>()
-            while (true) {
-                val line = readLine(input) ?: break
-                if (line.isEmpty()) break
-                val colon = line.indexOf(':')
-                if (colon > 0) {
-                    headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
-                }
-            }
-            val origin = headers["origin"]
-            if (method == "OPTIONS") {
-                HttpWireWriter.sendCorsPreflight(output, origin)
+        if (requireAuth && path != "/health") {
+            val auth = headers["authorization"]?.removePrefix("Bearer ")?.trim().orEmpty()
+            if (!constantTimeEquals(auth, apiKey)) {
+                sendJson(output, 401, "Unauthorized", JSONObject().put("error", "Invalid or missing Bearer API key").toString(), origin)
                 return
             }
+        }
 
-            if (requireAuth && path != "/health") {
-                val auth = headers["authorization"]?.removePrefix("Bearer ")?.trim().orEmpty()
-                if (!constantTimeEquals(auth, apiKey)) {
-                    sendJson(output, 401, "Unauthorized", JSONObject().put("error", "Invalid or missing Bearer API key").toString(), origin)
-                    return
-                }
+        requestCounter.incrementAndGet()
+        when {
+            method == "GET" && path == "/health" -> {
+                val payload = JSONObject()
+                    .put("status", "ok")
+                    .put("model_loaded", engine.isModelLoaded)
+                    .put("model", engine.activeModel?.name ?: "")
+                    .toString()
+                sendJson(output, 200, "OK", payload, origin)
             }
-
-            requestCounter.incrementAndGet()
-            val contentLength = headers["content-length"]?.toIntOrNull()?.coerceIn(0, MAX_BODY_BYTES) ?: 0
-            val body = if (contentLength > 0) readExact(input, contentLength) else ""
-
-            when {
-                method == "GET" && path == "/health" -> {
-                    val payload = JSONObject()
-                        .put("status", "ok")
-                        .put("model_loaded", engine.isModelLoaded)
-                        .put("model", engine.activeModel?.name ?: "")
-                        .toString()
-                    sendJson(output, 200, "OK", payload, origin)
+            method == "GET" && (path == "/v1/models" || path == "/api/tags") -> {
+                val models = listModels()
+                val payload = if (path == "/v1/models") {
+                    JSONObject().put("object", "list").put("data", JSONArray().apply {
+                        models.forEach { m ->
+                            put(JSONObject().put("id", m.id).put("object", "model").put("owned_by", "offconai"))
+                        }
+                    }).toString()
+                } else {
+                    JSONObject().put("models", JSONArray().apply {
+                        models.forEach { m ->
+                            put(JSONObject().put("name", m.id).put("size", m.sizeBytes))
+                        }
+                    }).toString()
                 }
-                method == "GET" && (path == "/v1/models" || path == "/api/tags") -> {
-                    val models = listModels()
-                    val payload = if (path == "/v1/models") {
-                        JSONObject().put("object", "list").put("data", JSONArray().apply {
-                            models.forEach { m ->
-                                put(JSONObject().put("id", m.id).put("object", "model").put("owned_by", "offconai"))
-                            }
-                        }).toString()
-                    } else {
-                        JSONObject().put("models", JSONArray().apply {
-                            models.forEach { m ->
-                                put(JSONObject().put("name", m.id).put("size", m.sizeBytes))
-                            }
-                        }).toString()
-                    }
-                    sendJson(output, 200, "OK", payload, origin)
-                }
-                method == "POST" && (path == "/v1/chat/completions" || path == "/api/chat") -> {
+                sendJson(output, 200, "OK", payload, origin)
+            }
+            method == "POST" && (path == "/v1/chat/completions" || path == "/api/chat") -> {
+                request.withBody(MAX_BODY_BYTES) { body ->
                     handleChat(output, body, origin, isOpenAi = path.startsWith("/v1/"))
                 }
-                else -> {
-                    sendJson(output, 404, "Not Found", JSONObject().put("error", "Unknown endpoint: $path").toString(), origin)
-                }
+            }
+            else -> {
+                sendJson(output, 404, "Not Found", JSONObject().put("error", "Unknown endpoint: $path").toString(), origin)
             }
         }
     }
@@ -242,28 +224,6 @@ class SharedOllamaApiServer(
             }
             HttpWireWriter.endChunk(output)
         }
-    }
-
-    private fun readLine(input: InputStream): String? {
-        val out = ByteArrayOutputStream()
-        while (true) {
-            val b = input.read()
-            if (b == -1) return if (out.size() == 0) null else out.toString(StandardCharsets.UTF_8)
-            if (b == '\n'.code) break
-            if (b != '\r'.code) out.write(b)
-        }
-        return out.toString(StandardCharsets.UTF_8)
-    }
-
-    private fun readExact(input: InputStream, length: Int): String {
-        val buf = ByteArray(length)
-        var read = 0
-        while (read < length) {
-            val n = input.read(buf, read, length - read)
-            if (n <= 0) break
-            read += n
-        }
-        return String(buf, 0, read, StandardCharsets.UTF_8)
     }
 
     private fun constantTimeEquals(a: String, b: String): Boolean =
