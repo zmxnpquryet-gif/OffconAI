@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (e.g. v2.4.0)'
+        description: 'Tag to release (e.g. v2.5.2)'
         required: false
         default: ''
 
@@ -86,7 +86,7 @@ jobs:
           if (-not $iscc) { throw "Inno Setup 6 (ISCC.exe) not found" }
 
           $repoRoot = (Get-Location).Path
-          & $iscc "/DAppVersion=2.4.0" "/DRepoRoot=$repoRoot" "/DDistDir=$distDir" "/DOutputDir=$repoRoot" "desktop\installer\windows\offcon-desktop.iss"
+          & $iscc "/DRepoRoot=$repoRoot" "/DDistDir=$distDir" "/DOutputDir=$repoRoot" "desktop\installer\windows\offcon-desktop.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           Get-FileHash OffconAI-desktop-windows-x86_64-setup.exe, OffconAI-desktop-windows-x86_64.zip -Algorithm SHA256 | Format-List
 
@@ -134,29 +134,30 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > /tmp/official-release.jks
-            KEYSTORE_PATH=/tmp/official-release.jks \
-            STORE_PASSWORD="$STORE_PASSWORD" \
-            KEY_PASSWORD="$KEY_PASSWORD" \
-            KEY_ALIAS="${KEY_ALIAS:-upload}" \
-            ./gradlew assembleRelease -Poffcon.abiSplits=true --stacktrace
-          else
-            echo "::warning::Official keystore secret not found. Using throwaway key for build test."
-            keytool -genkeypair -v -keystore /tmp/ci-release.jks \
-              -storepass ci-release -alias upload -keypass ci-release \
-              -keyalg RSA -keysize 2048 -validity 30 \
-              -dname "CN=CI Throwaway,O=CI,C=US"
-            KEYSTORE_PATH=/tmp/ci-release.jks STORE_PASSWORD=ci-release KEY_PASSWORD=ci-release \
-              ./gradlew assembleRelease -Poffcon.abiSplits=true --stacktrace
-          fi
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?Missing release keystore}"
+          : "${STORE_PASSWORD:?Missing release store password}"
+          : "${KEY_PASSWORD:?Missing release key password}"
+          export KEYSTORE_PATH="$RUNNER_TEMP/official-release.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+          ./gradlew assembleRelease -Poffcon.abiSplits=true --stacktrace
 
       - name: Verify APK signatures and checksums
         run: |
+          set -euo pipefail
+          # Match the signer of the v2.5.1 Android release for in-place updates.
+          expected="791f2c263fdca4646c7946a5f689e19a779548d5f58f31e3b3a8356b0aa0f763"
           for APK_FILE in app/build/outputs/apk/release/*.apk; do
-            echo "=== APK SHA-256 ($APK_FILE) ==="
+            certs=$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$APK_FILE")
+            signer=$(awk -F ': ' '/^Signer #[0-9]+ certificate SHA-256 digest:/ {print $2}' <<< "$certs")
+            if [[ "$signer" != "$expected" ]]; then
+              echo "::error::Unexpected Android signing certificate for $APK_FILE"
+              exit 1
+            fi
             sha256sum "$APK_FILE"
-            $ANDROID_HOME/build-tools/36.0.0/apksigner verify --print-certs "$APK_FILE" || true
           done
 
       - name: Build Linux Compose Desktop & Bundled llama-server
@@ -177,6 +178,8 @@ jobs:
           install -m 0755 desktop/build/llama-cpp/bin/llama-server "$DIST_DIR/bin/llama-server"
           (cd "desktop/build/compose/binaries/main/app" && zip -r "$GITHUB_WORKSPACE/OffconAI-desktop-linux-x86_64.zip" "OffconAI Desktop")
 
+          VERSION=$(sed -nE 's/^[[:space:]]*packageVersion = "([^"]+)".*/\1/p' desktop/build.gradle.kts)
+          test -n "$VERSION"
           DEB_ROOT="$GITHUB_WORKSPACE/deb-pkg"
           mkdir -p "$DEB_ROOT/DEBIAN" \
             "$DEB_ROOT/opt/offconai-desktop" \
@@ -190,7 +193,7 @@ jobs:
           install -m 0644 desktop/assets/offcon.png "$DEB_ROOT/usr/share/icons/hicolor/256x256/apps/offconai-desktop.png"
           printf '%s\n' \
             "Package: offconai-desktop" \
-            "Version: 2.4.0" \
+            "Version: $VERSION" \
             "Section: utils" \
             "Priority: optional" \
             "Architecture: amd64" \
@@ -209,10 +212,13 @@ jobs:
       - name: Publish or Attach Assets to Release
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
         run: |
-          TAG="${{ github.event.release.tag_name || github.ref_name }}"
-          if [ -n "${{ inputs.tag }}" ]; then
-            TAG="${{ inputs.tag }}"
+          set -euo pipefail
+          VERSION=$(sed -nE 's/^[[:space:]]*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          if [[ "$TAG" != "v$VERSION" ]]; then
+            echo "::error::The release tag must match the app version"
+            exit 1
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" \
@@ -229,6 +235,7 @@ jobs:
               OffconAI-desktop-windows-x86_64.zip \
               OffconAI-desktop-linux-x86_64.deb \
               OffconAI-desktop-linux-x86_64.zip \
+              --target "$GITHUB_SHA" \
               --title "$TAG" \
               --generate-notes
           fi
