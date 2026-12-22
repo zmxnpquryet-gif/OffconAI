@@ -21,6 +21,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
@@ -79,15 +80,15 @@ internal class ChatTurnRunner(
         )
 
         val draft = conversations.capturePendingDraft(convId)
+        // A new chat opened while this save is in flight must get its own parent row.
+        if (draft != null) conversations.clearPendingDraft(convId)
+        val priorMessages = conversations.messages.value.takeLast(HISTORY_WINDOW)
         // Taken before the first suspension point: Stop and any newer send both
         // invalidate it, so this turn cannot start late and fight the newer one.
         val ticket = activeTurn.beginTurn()
         scope.launch {
             conversations.repository.saveConversationAndMessage(draft, userMessage)
-            if (draft != null) conversations.clearPendingDraft(convId)
-
-            val currentList = conversations.messages.value
-            if (currentList.isEmpty() || currentList.size <= 1) {
+            if (draft != null) {
                 val title = if (trimmed.length > 20) "${trimmed.take(20)}..." else trimmed
                 conversations.repository.renameConversation(
                     convId,
@@ -133,7 +134,13 @@ internal class ChatTurnRunner(
                 content = "",
                 isStreaming = true
             )
-            val history = McpToolProtocol.trimHistory(currentList.takeLast(HISTORY_WINDOW).map(::toHistoryPair))
+            // A send can beat the first Room emission after selecting a saved chat.
+            val previous = if (draft == null && priorMessages.isEmpty()) {
+                conversations.repository.getMessagesForConversation(convId).first()
+                    .takeWhile { it.id != userMessage.id }.takeLast(HISTORY_WINDOW)
+            } else priorMessages
+            if (activeTurn.isStale(ticket)) return@launch
+            val history = McpToolProtocol.trimHistory(previous.map(::toHistoryPair))
             val documentContext = conversations.buildDocumentContext(trimmed, currentSettings().contextWindow)
 
             val previousJob = currentStreamJob

@@ -216,6 +216,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val conversations: StateFlow<List<Conversation>> get() = conversationController.conversations
     val currentConversationId: StateFlow<String?> get() = conversationController.currentConversationId
     val messages: StateFlow<List<ChatMessage>> get() = conversationController.messages
+    val draftText: StateFlow<String> get() = conversationController.draftText
     val pendingAttachment: StateFlow<ChatAttachment?> get() = conversationController.pendingAttachment
     val documentStats: StateFlow<DocumentStats> get() = conversationController.documentStats
     val activeDocumentIds: StateFlow<Set<String>> get() = conversationController.activeDocumentIds
@@ -274,6 +275,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun deleteConversation(id: String) = conversationController.deleteConversation(id)
     fun clearAllHistory() = conversationController.clearAllHistory()
     fun renameConversation(id: String, newTitle: String) = conversationController.renameConversation(id, newTitle)
+    fun setDraftText(id: String?, text: String) = conversationController.setDraftText(id, text)
     fun setPendingAttachment(attachment: ChatAttachment?) = conversationController.setPendingAttachment(attachment)
     fun importDocument(uri: Uri, displayName: String) = conversationController.importDocument(uri, displayName)
     fun toggleDocumentSelection(documentId: String) = conversationController.toggleDocumentSelection(documentId)
