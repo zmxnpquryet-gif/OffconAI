@@ -80,7 +80,7 @@ class DesktopChatHistoryTest {
         }
     }
 
-    private class PausedEngine(private val cancelImmediately: Boolean = false) : SharedLlmEngine {
+    private open class PausedEngine(private val cancelImmediately: Boolean = false) : SharedLlmEngine {
         override val activeModel: LlmModel? = null
         override val isModelLoaded = true
         override suspend fun loadModel(model: LlmModel, settings: GenerationSettings) = "ready"
@@ -94,6 +94,65 @@ class DesktopChatHistoryTest {
             if (cancelImmediately) throw CancellationException()
             emit(GenerationChunk("b", false, "", "partial answer", 0f, 0f, 2, false))
             awaitCancellation()
+        }
+    }
+
+    private enum class Replay { FAIL, STOP, SUCCESS }
+
+    @Test fun failedRegenerationRetainsSavedAnswer() = verifyReplay(Replay.FAIL)
+    @Test fun interruptedRegenerationRetainsSavedAnswer() = verifyReplay(Replay.STOP)
+    @Test fun successfulRegenerationUsesEveryOriginalAttachment() = verifyReplay(Replay.SUCCESS)
+
+    private fun verifyReplay(mode: Replay) = runTest {
+        val dir = temp.newFolder()
+        val images = listOf("a.png", "b.png").map { ChatAttachment(it, "image/png", it, true) }
+        val state = MutableStateFlow(DesktopUiState(pendingAttachments = images))
+        val inputs = mutableListOf<List<String>>()
+        val engine = object : PausedEngine() {
+            override fun generateStream(
+                messages: List<EngineChatMessage>, settings: GenerationSettings,
+                imagePaths: List<String>, maxTokens: Int?
+            ) = flow {
+                inputs += imagePaths
+                if (inputs.size > 1) {
+                    emit(GenerationChunk("a", true, "thinking", "", 0f, 0f, 1))
+                    when (mode) {
+                        Replay.FAIL -> error("interrupted engine")
+                        Replay.STOP -> awaitCancellation()
+                        Replay.SUCCESS -> Unit
+                    }
+                }
+                val answer = if (inputs.size == 1) "original" else "replacement"
+                emit(GenerationChunk(answer, false, "", answer, 0f, 0f, 2, true))
+            }
+        }
+        EncryptedConversationStore(File(dir, "history.db"), AesGcmCipher.generateKey()).use { store ->
+            DesktopFolderRag(File(dir, "rag.db")).use { rag ->
+                DesktopMcpManager().use { mcp ->
+                    val chat = DesktopChatHistory(this, state, store, engine, rag, mcp) { null }
+                    chat.sendMessage("compare")
+                    testScheduler.runCurrent()
+                    val id = requireNotNull(state.value.activeConversationId)
+                    val saved = store.listMessages(id)
+                    assertEquals("original", saved.last().content)
+                    chat.regenerateLastAssistant()
+                    testScheduler.runCurrent()
+                    if (mode == Replay.STOP) {
+                        chat.newConversation()
+                        testScheduler.runCurrent()
+                        chat.selectConversation(id)
+                    }
+                    assertFalse(state.value.isGenerating)
+                    assertEquals(store.listMessages(id), state.value.messages)
+                    if (mode == Replay.SUCCESS) {
+                        assertEquals(inputs.first(), inputs.last())
+                        assertEquals("replacement", state.value.messages.last().content)
+                        assertEquals(saved.map { it.id }, state.value.messages.map { it.id })
+                    } else {
+                        assertEquals(saved, state.value.messages)
+                    }
+                }
+            }
         }
     }
 

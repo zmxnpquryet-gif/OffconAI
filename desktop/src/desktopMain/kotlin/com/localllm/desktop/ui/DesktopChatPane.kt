@@ -219,7 +219,7 @@ private fun DesktopMessageRow(
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                message.attachment?.let { att ->
+                message.attachments.forEach { att ->
                     if (att.isImage) {
                         LocalFileImage(
                             pathOrUri = att.uriString,
