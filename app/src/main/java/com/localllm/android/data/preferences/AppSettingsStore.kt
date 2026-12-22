@@ -42,6 +42,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
         topK = prefs.getInt("top_k", 40),
         contextWindow = prefs.getInt("context_window", 4096),
         repetitionPenalty = prefs.getFloat("repetition_penalty", 1.1f),
+        reasoningEffort = prefs.getFloat("reasoning_effort", GenerationSettings().reasoningEffort),
         enableMtp = prefs.getBoolean("enable_mtp", true),
         enableIndexingAcceleration = prefs.getBoolean("enable_indexing", true),
         enableGpuAcceleration = prefs.getBoolean("enable_gpu", true),
@@ -68,6 +69,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             putInt("top_k", newSettings.topK)
             putInt("context_window", newSettings.contextWindow)
             putFloat("repetition_penalty", newSettings.repetitionPenalty)
+            putFloat("reasoning_effort", newSettings.reasoningEffort)
             putBoolean("enable_mtp", newSettings.enableMtp)
             putBoolean("enable_indexing", newSettings.enableIndexingAcceleration)
             putBoolean("enable_gpu", newSettings.enableGpuAcceleration)

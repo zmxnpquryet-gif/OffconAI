@@ -65,6 +65,7 @@ class DesktopSettingsStore(
                 topP = json.optDouble("top_p", base.topP.toDouble()).toFloat(),
                 topK = json.optInt("top_k", base.topK),
                 repetitionPenalty = json.optDouble("repetition_penalty", base.repetitionPenalty.toDouble()).toFloat(),
+                reasoningEffort = json.optDouble("reasoning_effort", base.reasoningEffort.toDouble()).toFloat(),
                 gpuLayers = json.optInt("gpu_layers", base.gpuLayers),
                 enableGpuAcceleration = json.optBoolean("enable_gpu", base.enableGpuAcceleration),
                 enableMtp = json.optBoolean("enable_mtp", base.enableMtp),
@@ -118,6 +119,7 @@ class DesktopSettingsStore(
             .put("top_p", s.topP.toDouble())
             .put("top_k", s.topK)
             .put("repetition_penalty", s.repetitionPenalty.toDouble())
+            .put("reasoning_effort", s.reasoningEffort.toDouble())
             .put("gpu_layers", s.gpuLayers)
             .put("enable_gpu", s.enableGpuAcceleration)
             .put("enable_mtp", s.enableMtp)
