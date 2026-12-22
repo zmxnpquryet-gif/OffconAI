@@ -24,7 +24,6 @@ import com.localllm.desktop.p2p.LanP2pBridge
 import com.localllm.desktop.rag.DesktopFolderRag
 import com.localllm.shared.core.SharedI18n
 import com.localllm.shared.core.SharedLanguage
-import com.localllm.shared.core.crypto.AesGcmCipher
 import com.localllm.shared.core.data.EncryptedConversationStore
 import com.localllm.shared.core.engine.SharedModelDownloader
 import com.localllm.shared.core.server.SharedOllamaApiServer
@@ -49,10 +48,10 @@ import java.util.UUID
 class DesktopWorkspaceController(
     private val dataDir: File = DesktopSettingsStore.defaultConfigDir(),
     initialHardware: HardwareProfile? = null,
-    private val userHome: File = File(System.getProperty("user.home", "."))
+    private val userHome: File = File(System.getProperty("user.home", ".")),
+    key: javax.crypto.SecretKey = DesktopKeyVault.open(dataDir)
 ) : AutoCloseable {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val key = AesGcmCipher.loadOrCreateKeyFile(File(dataDir, "desktop.key"))
     private val settingsStore = DesktopSettingsStore(dataDir, key)
     private val conversationStore = EncryptedConversationStore(File(dataDir, "conversations.db"), key)
     private val mcpManager = DesktopMcpManager()

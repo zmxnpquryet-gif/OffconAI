@@ -142,7 +142,7 @@ class DesktopMtpAndMcpTest {
 
     @Test
     fun `settings store persists per-model drafter overrides and active drafter`() {
-        val store = DesktopSettingsStore(temp.root)
+        val store = DesktopSettingsStore(temp.root, AesGcmCipher.generateKey())
         val prefs = DesktopPreferences(
             activeDrafterPath = "/models/global-draft.gguf",
             modelDrafterOverrides = mapOf("/models/ext.gguf" to "/models/ext-draft.gguf")
@@ -225,7 +225,7 @@ class DesktopMtpAndMcpTest {
     @Test
     fun `turn runner injects mcp tools executes multi-round call and saves clean final answer`() = runBlocking {
         val dir = temp.newFolder("turn_mcp")
-        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        val key = AesGcmCipher.generateKey()
         EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
             DesktopFolderRag(File(dir, "rag.db")).use { rag ->
                 val conv = Conversation(id = "c-mcp", title = "MCP Test", modelId = "m")
@@ -289,7 +289,7 @@ class DesktopMtpAndMcpTest {
     fun `attachments persist in encrypted store and inject file contents into llm prompt`() = runBlocking {
         val dir = temp.newFolder("att_test")
         val noteFile = File(dir, "spec.md").apply { writeText("# Offcon Spec\nZero unsolicited network calls.") }
-        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        val key = AesGcmCipher.generateKey()
         EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
             DesktopFolderRag(File(dir, "rag.db")).use { rag ->
                 val conv = Conversation(id = "c-att", title = "Attach", modelId = "m")
@@ -343,7 +343,7 @@ class DesktopMtpAndMcpTest {
     @Test
     fun `turn runner preserves a single stable message id across all streaming updates and final save`() = runBlocking {
         val dir = temp.newFolder("stable_id_test")
-        val key = AesGcmCipher.loadOrCreateKeyFile(File(dir, "k"))
+        val key = AesGcmCipher.generateKey()
         EncryptedConversationStore(File(dir, "c.db"), key).use { store ->
             DesktopFolderRag(File(dir, "rag.db")).use { rag ->
                 val conv = Conversation(id = "c-stable", title = "Stable", modelId = "m")

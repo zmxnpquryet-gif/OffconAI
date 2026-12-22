@@ -32,10 +32,9 @@ class SharedCoreModulesTest {
     val tempFolder = TemporaryFolder()
 
     @Test
-    fun `aes gcm cipher roundtrips plaintext and persists key file`() {
-        val keyFile = File(tempFolder.root, "keys/desktop.key")
-        val key1 = AesGcmCipher.loadOrCreateKeyFile(keyFile)
-        val key2 = AesGcmCipher.loadOrCreateKeyFile(keyFile)
+    fun `aes gcm cipher roundtrips plaintext with reloaded key`() {
+        val key1 = AesGcmCipher.generateKey()
+        val key2 = AesGcmCipher.keyFromBytes(key1.encoded)
         assertEquals(key1.encoded.toList(), key2.encoded.toList())
 
         val secret = "안녕하세요 OffconAI 🔐 secret token"

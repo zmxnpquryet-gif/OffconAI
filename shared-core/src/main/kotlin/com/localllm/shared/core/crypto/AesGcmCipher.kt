@@ -1,6 +1,5 @@
 package com.localllm.shared.core.crypto
 
-import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.util.Base64
@@ -30,24 +29,6 @@ object AesGcmCipher {
     fun keyFromBytes(raw: ByteArray): SecretKey {
         require(raw.size == 32) { "AES-256 key must be 32 bytes, got ${raw.size}" }
         return SecretKeySpec(raw, "AES")
-    }
-
-    /** Loads an existing 32-byte local key file or creates one with owner-only permissions. */
-    fun loadOrCreateKeyFile(file: File): SecretKey {
-        if (file.isFile) {
-            val decoded = Base64.getDecoder().decode(file.readText(StandardCharsets.UTF_8).trim())
-            if (decoded.size == 32) return keyFromBytes(decoded)
-        }
-        file.parentFile?.mkdirs()
-        val key = generateKey()
-        val encoded = Base64.getEncoder().encodeToString(key.encoded)
-        file.writeText(encoded, StandardCharsets.UTF_8)
-        // Best-effort owner-only permissions on POSIX systems.
-        file.setReadable(false, false)
-        file.setReadable(true, true)
-        file.setWritable(false, false)
-        file.setWritable(true, true)
-        return key
     }
 
     fun encrypt(plaintext: String, key: SecretKey): String {

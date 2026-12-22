@@ -51,7 +51,7 @@ data class DesktopPreferences(
  */
 class DesktopSettingsStore(
     private val configDir: File = defaultConfigDir(),
-    private val key: SecretKey = AesGcmCipher.loadOrCreateKeyFile(File(configDir, "desktop.key"))
+    private val key: SecretKey = DesktopKeyVault.open(configDir)
 ) {
     private val file = File(configDir, "settings.json")
 
