@@ -6,6 +6,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.io.File
@@ -52,6 +54,7 @@ class DesktopFolderRag(
     private val connection: SQLiteConnection
     private val watchService: WatchService = FileSystems.getDefault().newWatchService()
     private val watchedDirs = LinkedHashSet<String>()
+    private val pendingIndexes = mutableMapOf<String, Any>()
     private var watchJob: Job? = null
 
     init {
@@ -128,8 +131,23 @@ class DesktopFolderRag(
     }
 
     suspend fun indexFile(folderPath: String, file: File) {
+        currentCoroutineContext().ensureActive()
+        if (!RagFileAccess.allowed(File(folderPath).toPath(), file.toPath())) return
+        // A watcher event can overtake the initial walk, even within one timestamp tick.
+        val attempt = Any()
+        synchronized(lock) { pendingIndexes[file.absolutePath] = attempt }
+        try {
+            indexCurrentFile(folderPath, file, attempt)
+        } finally {
+            synchronized(lock) { pendingIndexes.remove(file.absolutePath, attempt) }
+        }
+    }
+
+    private suspend fun indexCurrentFile(folderPath: String, file: File, attempt: Any) {
+        val context = currentCoroutineContext()
         val root = File(folderPath).toPath()
-        if (!RagFileAccess.allowed(root, file.toPath()) || !DesktopDocumentParsers.isSupported(file)) return
+        val empty = file.length() == 0L
+        if (!empty && !DesktopDocumentParsers.isSupported(file)) return
         val mtime = file.lastModified()
         val existingMtime = synchronized(lock) {
             connection.prepare("SELECT mtime FROM rag_chunks WHERE file_path = ? LIMIT 1").use { stmt ->
@@ -137,19 +155,24 @@ class DesktopFolderRag(
                 if (stmt.step()) stmt.getLong(0) else -1L
             }
         }
-        if (existingMtime == mtime) return
+        if (!empty && existingMtime == mtime) return
 
-        val text = RagFileAccess.extract(root, file).trim()
-        if (text.isEmpty()) return
+        val text = RagFileAccess.extract(root, file)?.trim() ?: return
+        // Empty documents must replace the previous index with zero chunks.
         val chunks = chunkWithLines(text, maxChars = 750, overlapLines = 2)
         val embedded = chunks.map { (startLine, endLine, content) ->
+            context.ensureActive()
             val neural = runCatching { neuralEmbedder(content) }.getOrNull()
+            context.ensureActive()
             val vec = neural ?: hashedEmbed(content)
             ChunkRecord(startLine, endLine, content, vec, neural != null)
         }
 
-        if (!RagFileAccess.allowed(root, file.toPath())) return
         synchronized(lock) {
+            context.ensureActive()
+            if (pendingIndexes[file.absolutePath] !== attempt) return
+            if (!RagFileAccess.allowed(root, file.toPath()) || file.lastModified() != mtime) return
+            if (empty && file.length() != 0L) return
             removeFileLocked(file.absolutePath)
             for (chunk in embedded) {
                 connection.prepare(
@@ -252,6 +275,7 @@ class DesktopFolderRag(
     fun removeFile(filePath: String) = synchronized(lock) { removeFileLocked(filePath) }
 
     private fun removeFileLocked(filePath: String) {
+        pendingIndexes.remove(filePath)
         val ids = mutableListOf<Long>()
         connection.prepare("SELECT id FROM rag_chunks WHERE file_path = ?").use { stmt ->
             stmt.bindText(1, filePath)

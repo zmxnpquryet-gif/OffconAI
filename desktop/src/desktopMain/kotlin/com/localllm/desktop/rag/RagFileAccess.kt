@@ -30,9 +30,10 @@ internal object RagFileAccess {
         false
     }
 
-    fun extract(root: Path, file: File): String {
+    // An empty file clears its index. A failed or interrupted read leaves it intact.
+    fun extract(root: Path, file: File): String? {
         val path = file.toPath()
-        if (!allowed(root, path)) return ""
+        if (!allowed(root, path)) return null
         return try {
             Files.newDirectoryStream(root).use { directory ->
                 // Relative, no-follow opens protect against renames during indexing on Unix.
@@ -42,12 +43,13 @@ internal object RagFileAccess {
                     Files.newByteChannel(path, READ, NOFOLLOW_LINKS)
                 }
                 channel.use {
-                    if (it.size() !in 1..DesktopDocumentParsers.MAX_FILE_BYTES.toLong() || !allowed(root, path)) return ""
+                    if (it.size() !in 0..DesktopDocumentParsers.MAX_FILE_BYTES.toLong() || !allowed(root, path)) return null
+                    if (it.size() == 0L) return ""
                     DesktopDocumentParsers.extractText(file, Channels.newInputStream(it))
                 }
             }
         } catch (_: Exception) {
-            "" // The file may have disappeared or failed the document limits.
+            null // The file may have disappeared or failed the document limits.
         }
     }
 
