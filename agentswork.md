@@ -1127,3 +1127,7 @@
 ## 2026-12-22 — Reasoning effort across restarts
 
 - Persisted reasoning effort in Android preferences and desktop settings JSON (both selectors updated the running session, but reopening reset Low to Medium). Missing values in older settings use the existing default. Updated all three READMEs. AppSettingsStoreTest and DesktopSettingsStoreTest each reproduced 0.2 returning as 0.5, then verified all four tiers after reopening, including preservation of the existing top-k value. Ran all 467 tests offline on JDK 21 (385 Android, 58 desktop, 24 shared) with zero skips and built an unsigned debug APK.
+
+## 2026-12-22 — Android spreadsheet imports
+
+- Kept columns aligned when XLSX omits empty cells (February values were indexed under January, and empty boolean cells became FALSE). Retained short gaps and used a cell address for gaps wider than eight columns. Read spreadsheet rows and strings by XML local name (a namespace prefix caused empty results). Updated the three READMEs with reimport guidance. Three temporary workbook tests failed before the fix. All seven OfficeTextParserTest cases and all 470 tests passed offline on JDK 21 (388 Android, 58 desktop, 24 shared) with zero skips. Inspected the desktop inspector snapshot and checked 16 KB alignment of the unsigned debug APK. No device tests were run.

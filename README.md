@@ -68,6 +68,7 @@ OffconAI keeps prompts, conversations, model files, and generation on the device
 
 - **One composer, clear actions.** Attach an image, dictate, enter voice mode, or send without leaving the conversation.
 - **Reasoning effort.** Android and desktop remember your selected level when you reopen the app.
+- **Excel on Android.** When you import an XLSX file, blank cells keep later values in their original columns. A cell address marks a wide gap. Reimport existing files to refresh their search index.
 - **Android drafts.** Each chat keeps its unsent text and image in memory. Tap New Chat to return to an unsent first message. If you switch chats during document indexing, the document is selected in the chat where you imported it.
 - **Theme-wide color changes.** Accent changes propagate to the logo, bubbles, focus rings, controls, and status states.
 - **Streaming-friendly rendering.** Markdown, highlighted code, tables, links, and readable math render without executing raw HTML; trailing listings collapse into copyable artifact cards.
