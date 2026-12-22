@@ -12,12 +12,13 @@
 class ReasoningStreamParser(startInReasoning: Boolean = false) {
 
     companion object {
+        private const val GEMMA_OPEN = "<|channel>thought"
         private val OPEN_TAGS = listOf(
             "<think>",
             "<thought>",
             "<thinking>",
-            "<|channel>thought\n",
-            "<|channel>thought"
+            "$GEMMA_OPEN\n",
+            GEMMA_OPEN
         )
         private val CLOSE_TAGS = listOf(
             "</think>",
@@ -43,6 +44,7 @@ class ReasoningStreamParser(startInReasoning: Boolean = false) {
     val contentBuffer = StringBuilder()
 
     private val pendingBuffer = StringBuilder()
+    private var leadingWhitespace = 0
 
     @Synchronized
     fun processChunk(chunk: String): Boolean {
@@ -51,36 +53,39 @@ class ReasoningStreamParser(startInReasoning: Boolean = false) {
         pendingBuffer.append(chunk)
 
         while (pendingBuffer.isNotEmpty()) {
-            val current = pendingBuffer.toString()
-
             if (!isInReasoningMode && contentBuffer.isEmpty() && reasoningBuffer.isEmpty()) {
-                val firstNonWhitespace = current.indexOfFirst { !it.isWhitespace() }
-                if (firstNonWhitespace >= 0) {
-                    val strayClose = CLOSE_TAGS.firstOrNull { current.startsWith(it, firstNonWhitespace) }
-                    if (strayClose != null) {
-                        pendingBuffer.delete(0, firstNonWhitespace + strayClose.length)
-                        continue
-                    }
+                // A prompt may have opened the channel before generation. Don't emit
+                // the leading whitespace or a partial closer until it is disambiguated.
+                while (leadingWhitespace < pendingBuffer.length && pendingBuffer[leadingWhitespace].isWhitespace()) {
+                    leadingWhitespace++
                 }
+                val available = pendingBuffer.length - leadingWhitespace
+                if (available == 0) break
+                val strayClose = CLOSE_TAGS.firstOrNull { tag ->
+                    pendingBuffer.regionMatches(leadingWhitespace, tag, 0, minOf(available, tag.length))
+                }
+                if (strayClose != null) {
+                    if (available < strayClose.length) break
+                    pendingBuffer.delete(0, leadingWhitespace + strayClose.length)
+                    leadingWhitespace = 0
+                    continue
+                }
+                leadingWhitespace = 0
             }
 
+            val current = pendingBuffer.toString()
             if (!isInReasoningMode) {
-                // Wait if "<|channel>thought" matched at the very end without trailing '\n',
-                // so "<|channel>thought\n" can consume the newline cleanly on the next chunk.
-                if (current.endsWith("<|channel>thought")) {
-                    val safeLen = current.length - "<|channel>thought".length
-                    if (safeLen > 0) {
-                        contentBuffer.append(current.substring(0, safeLen))
-                        pendingBuffer.delete(0, safeLen)
-                    }
-                    break
-                }
-
                 val openMatch = findEarliestMatch(current, OPEN_TAGS)
                 if (openMatch != null) {
                     val (openIdx, tag) = openMatch
                     if (openIdx > 0) {
                         contentBuffer.append(current.substring(0, openIdx))
+                    }
+                    // A final Gemma opener may consume a newline on the next chunk.
+                    // Defer only this tag, never an earlier complete reasoning block.
+                    if (tag == GEMMA_OPEN && openIdx + tag.length == current.length) {
+                        pendingBuffer.delete(0, openIdx)
+                        break
                     }
                     pendingBuffer.delete(0, openIdx + tag.length)
                     isInReasoningMode = true
@@ -144,9 +149,10 @@ class ReasoningStreamParser(startInReasoning: Boolean = false) {
 
     @Synchronized
     fun finish() {
+        leadingWhitespace = 0
         if (pendingBuffer.isNotEmpty()) {
             val remaining = pendingBuffer.toString()
-            if (!isInReasoningMode && remaining == "<|channel>thought") {
+            if (!isInReasoningMode && remaining == GEMMA_OPEN) {
                 isInReasoningMode = true
             } else if (isInReasoningMode) {
                 reasoningBuffer.append(remaining)
