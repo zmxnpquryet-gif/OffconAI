@@ -1,10 +1,9 @@
 package com.localllm.android.document
 
-import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
-import android.net.Uri
+import android.os.ParcelFileDescriptor
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.TextRecognizer
@@ -17,7 +16,7 @@ import com.localllm.android.i18n.AppStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import java.io.IOException
+import java.io.File
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -33,25 +32,25 @@ import kotlin.coroutines.resumeWithException
  * recognize, and a 300-page scan must not block the import for minutes. The extracted
  * text says so, so the model does not answer from a partial document unknowingly.
  */
-class PdfOcrExtractor(private val context: Context) {
+class PdfOcrExtractor {
 
     suspend fun extract(
-        uri: Uri,
+        file: File,
         languagePreference: String,
         totalPages: Int
     ): String = withContext(Dispatchers.IO) {
-        val descriptor = context.contentResolver.openFileDescriptor(uri, "r")
-            ?: throw IOException(AppStrings.get(R.string.doc_error_unreadable))
+        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
         descriptor.use { fileDescriptor ->
             val renderer = PdfRenderer(fileDescriptor)
             try {
+                if (renderer.pageCount !in 1..BoundedPdf.MAX_PAGES) throw BoundedPdf.TooManyPages()
                 val recognizer = TextRecognition.getClient(
                     optionsFor(
                         PdfOcrPolicy.scriptFor(languagePreference, Locale.getDefault().language)
                     )
                 )
                 try {
-                    val pageCount = minOf(totalPages, MAX_OCR_PAGES)
+                    val pageCount = minOf(totalPages, renderer.pageCount, MAX_OCR_PAGES)
                     val output = StringBuilder()
                     if (totalPages > pageCount) {
                         output.append(
@@ -64,6 +63,7 @@ class PdfOcrExtractor(private val context: Context) {
                             val bitmap = renderPage(page)
                             try {
                                 val text = recognizer.recognize(bitmap)
+                                if (text.length > 1_000_000 - output.length) throw BoundedPdf.LimitExceeded()
                                 if (text.isNotBlank()) {
                                     output.append("Page ").append(index + 1).append('\n')
                                         .append(text.trim()).append("\n\n")
@@ -88,7 +88,8 @@ class PdfOcrExtractor(private val context: Context) {
     private fun renderPage(page: PdfRenderer.Page): Bitmap {
         val scale = minOf(
             MAX_SCALE,
-            MAX_RENDER_WIDTH / page.width.toFloat().coerceAtLeast(1f)
+            MAX_RENDER_WIDTH / page.width.toFloat().coerceAtLeast(1f),
+            MAX_RENDER_HEIGHT / page.height.toFloat().coerceAtLeast(1f)
         )
         val width = (page.width * scale).toInt().coerceAtLeast(1)
         val height = (page.height * scale).toInt().coerceAtLeast(1)
@@ -117,5 +118,6 @@ class PdfOcrExtractor(private val context: Context) {
         private const val MAX_OCR_PAGES = 20
         private const val MAX_SCALE = 2f
         private const val MAX_RENDER_WIDTH = 1600f
+        private const val MAX_RENDER_HEIGHT = 2400f
     }
 }

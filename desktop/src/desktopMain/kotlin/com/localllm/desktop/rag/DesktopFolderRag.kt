@@ -12,6 +12,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.file.FileSystems
+import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardWatchEventKinds
 import java.nio.file.WatchService
@@ -85,23 +86,18 @@ class DesktopFolderRag(
         watchJob = scope.launch {
             while (isActive) {
                 val key = runCatching { watchService.poll(500, TimeUnit.MILLISECONDS) }.getOrNull() ?: continue
-                val dir = key.watchable() as? Path
-                var changed = false
+                val dir = key.watchable() as? Path ?: continue
                 for (event in key.pollEvents()) {
                     val rel = event.context() as? Path ?: continue
-                    val full = dir?.resolve(rel)?.toFile() ?: continue
-                    if (event.kind() == StandardWatchEventKinds.ENTRY_DELETE) {
-                        removeFile(full.absolutePath)
-                        changed = true
-                    } else if (DesktopDocumentParsers.isSupported(full)) {
-                        indexFile(dir.toFile().absolutePath, full)
-                        changed = true
+                    if (rel.isAbsolute || rel.nameCount != 1 || rel != rel.normalize()) continue
+                    val full = dir.resolve(rel)
+                    if (event.kind() == StandardWatchEventKinds.ENTRY_DELETE || !RagFileAccess.allowed(dir, full)) {
+                        removeFile(full.toString())
+                    } else {
+                        indexFile(dir.toString(), full.toFile())
                     }
                 }
                 key.reset()
-                if (changed) {
-                    // Incremental state is persisted directly to SQLite.
-                }
             }
         }
     }
@@ -124,15 +120,16 @@ class DesktopFolderRag(
             }
         }
         startWatching()
-        canonical.walkTopDown()
-            .maxDepth(4)
-            .filter { DesktopDocumentParsers.isSupported(it) }
-            .forEach { file -> indexFile(canonical.absolutePath, file) }
+        // Files.walk does not follow symlinked directories by default.
+        Files.walk(canonical.toPath(), RagFileAccess.MAX_DEPTH).use { paths ->
+            for (path in paths.iterator()) indexFile(canonical.absolutePath, path.toFile())
+        }
         return folderStatus(canonical.absolutePath)
     }
 
     suspend fun indexFile(folderPath: String, file: File) {
-        if (!DesktopDocumentParsers.isSupported(file)) return
+        val root = File(folderPath).toPath()
+        if (!RagFileAccess.allowed(root, file.toPath()) || !DesktopDocumentParsers.isSupported(file)) return
         val mtime = file.lastModified()
         val existingMtime = synchronized(lock) {
             connection.prepare("SELECT mtime FROM rag_chunks WHERE file_path = ? LIMIT 1").use { stmt ->
@@ -142,7 +139,7 @@ class DesktopFolderRag(
         }
         if (existingMtime == mtime) return
 
-        val text = DesktopDocumentParsers.extractText(file).trim()
+        val text = RagFileAccess.extract(root, file).trim()
         if (text.isEmpty()) return
         val chunks = chunkWithLines(text, maxChars = 750, overlapLines = 2)
         val embedded = chunks.map { (startLine, endLine, content) ->
@@ -151,6 +148,7 @@ class DesktopFolderRag(
             ChunkRecord(startLine, endLine, content, vec, neural != null)
         }
 
+        if (!RagFileAccess.allowed(root, file.toPath())) return
         synchronized(lock) {
             removeFileLocked(file.absolutePath)
             for (chunk in embedded) {
@@ -192,10 +190,11 @@ class DesktopFolderRag(
         val candidates = synchronized(lock) {
             val rows = mutableListOf<StoredCandidate>()
             connection.prepare(
-                "SELECT id, file_name, file_path, line_start, line_end, content, embedding, is_neural FROM rag_chunks LIMIT 500"
+                "SELECT id, file_name, file_path, line_start, line_end, content, embedding, is_neural, folder_path FROM rag_chunks LIMIT 500"
             ).use { stmt ->
                 while (stmt.step()) {
                     rows += StoredCandidate(
+                        folderPath = stmt.getText(8),
                         id = stmt.getLong(0),
                         fileName = stmt.getText(1),
                         filePath = stmt.getText(2),
@@ -211,7 +210,11 @@ class DesktopFolderRag(
         }
 
         val queryTokens = clean.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 2 }
-        return candidates.map { c ->
+        // Older indexes can contain rows for symlinks. Never include these in model context.
+        val readable = candidates.associateBy { it.filePath }.filterValues {
+            RagFileAccess.allowed(File(it.folderPath).toPath(), File(it.filePath).toPath())
+        }
+        return candidates.filter { it.filePath in readable }.map { c ->
             val vecSim = if (c.vector.size == queryVec.size) cosineSimilarity(queryVec, c.vector) else 0f
             val ftsBoost = if (c.id in ftsIds) 0.35f else 0f
             val lower = c.content.lowercase()
@@ -372,6 +375,7 @@ class DesktopFolderRag(
     )
 
     private data class StoredCandidate(
+        val folderPath: String,
         val id: Long,
         val fileName: String,
         val filePath: String,

@@ -5,6 +5,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -18,6 +19,8 @@ import com.localllm.android.model.ChatAttachment
 import com.localllm.desktop.state.DesktopWorkspaceController
 import com.localllm.desktop.tray.DesktopSystemTray
 import com.localllm.desktop.ui.DesktopWorkspaceScaffold
+import com.localllm.shared.ui.DesktopImagePreview
+import kotlinx.coroutines.launch
 import java.awt.Dimension
 import java.awt.datatransfer.DataFlavor
 import java.awt.dnd.DnDConstants
@@ -32,6 +35,19 @@ const val MIN_WINDOW_HEIGHT_DP = 760
 fun main() = application {
     val controller = remember { DesktopWorkspaceController() }
     val state by controller.state.collectAsState()
+    val attachmentScope = rememberCoroutineScope()
+    val attach: (ChatAttachment) -> Unit = { attachment ->
+        if (attachment.isImage) {
+            val conversation = controller.state.value.activeConversationId
+            attachmentScope.launch {
+                if (DesktopImagePreview.accepts(File(attachment.uriString)) &&
+                    controller.state.value.activeConversationId == conversation
+                ) controller.addAttachment(attachment)
+            }
+        } else {
+            controller.addAttachment(attachment)
+        }
+    }
     var windowVisible by remember { mutableStateOf(true) }
     val tray = remember {
         DesktopSystemTray(
@@ -96,7 +112,7 @@ fun main() = application {
                         files.orEmpty().filter { it.isFile }.forEach { f ->
                             val ext = f.extension.lowercase()
                             val isImg = ext in setOf("png", "jpg", "jpeg", "webp")
-                            controller.addAttachment(
+                            attach(
                                 ChatAttachment(f.absolutePath, if (isImg) "image/$ext" else "application/octet-stream", f.name, isImg)
                             )
                         }
@@ -117,7 +133,7 @@ fun main() = application {
             onSearchChange = controller::setSearchQuery,
             onSendMessage = controller::sendMessage,
             onStopGeneration = controller::stopGeneration,
-            onAttachFile = controller::addAttachment,
+            onAttachFile = attach,
             onRemoveAttachment = controller::removeAttachment,
             onRegenerate = controller::regenerateLastAssistant,
             onForkFrom = controller::forkConversationFrom,
