@@ -16,6 +16,22 @@ import java.io.File
 class DesktopFolderRagTest {
     @get:Rule val temp = TemporaryFolder()
 
+    @Test fun fullTextMatchOutsideVectorSampleIsReturned() = runBlocking {
+        val root = temp.newFolder().canonicalFile
+        val notes = File(root, "notes.md").apply {
+            writeText(("ordinary ".repeat(50) + "\n").repeat(501) + "telescopeinventory")
+        }
+        DesktopFolderRag(temp.newFile()).use { rag ->
+            rag.indexFile(root.path, notes)
+            assertTrue(rag.folderStatus(root.path).chunkCount > 500)
+            val hits = rag.hybridSearch("telescopeinventory", limit = 1)
+            assertEquals(1, hits.size)
+            assertEquals("L501–L502", hits.single().lineRange)
+            assertTrue(hits.single().snippet.length <= 360)
+            assertTrue(hits.single().snippet.contains("telescopeinventory"))
+        }
+    }
+
     @Test fun clearingDocumentRemovesItsSearchResultsAndAllowsReindexing() = runBlocking {
         val root = temp.newFolder().canonicalFile
         val notes = File(root, "notes.md")
