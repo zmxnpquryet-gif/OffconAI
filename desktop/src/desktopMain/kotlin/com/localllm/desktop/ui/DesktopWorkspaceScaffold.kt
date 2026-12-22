@@ -92,6 +92,7 @@ fun DesktopWorkspaceScaffold(
     onDeleteConversation: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onSendMessage: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onStopGeneration: () -> Unit,
     onAttachFile: (ChatAttachment) -> Unit,
     onRemoveAttachment: (String) -> Unit,
@@ -232,7 +233,7 @@ fun DesktopWorkspaceScaffold(
                                     onRemoveAttachment = onRemoveAttachment,
                                     onRegenerate = onRegenerate,
                                     onForkFrom = onForkFrom,
-                                    onEditMessage = {},
+                                    onDraftChange = onDraftChange,
                                     onOpenModels = { onNavigate(DesktopDestination.MODELS) },
                                     modifier = Modifier.fillMaxSize()
                                 )

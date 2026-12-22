@@ -37,6 +37,9 @@ internal class DesktopChatHistory(
     }
 
     private var active: Turn? = null
+    private data class Draft(val text: String, val files: List<ChatAttachment>)
+    // Unsent input is local to this window and is never written to chat history.
+    private val drafts = mutableMapOf<String, Draft>()
 
     private fun create(title: String): Conversation {
         val current = state.value
@@ -52,13 +55,23 @@ internal class DesktopChatHistory(
     private fun show(id: String?) {
         val history = id?.let(store::listMessages).orEmpty()
         val conversations = store.listConversations()
+        val current = state.value
+        val previousId = current.activeConversationId
+        val pending = Draft(current.composerDraft, current.pendingAttachments)
+        if (previousId != null && conversations.any { it.id == previousId } &&
+            (pending.text.isNotEmpty() || pending.files.isNotEmpty())
+        ) {
+            drafts[previousId] = pending
+        }
+        val draft = if (previousId == null) pending else id?.let(drafts::remove)
         state.update {
             it.copy(
                 destination = DesktopDestination.CHAT,
                 activeConversationId = id,
                 conversations = conversations,
                 messages = history,
-                pendingAttachments = emptyList(),
+                composerDraft = draft?.text.orEmpty(),
+                pendingAttachments = draft?.files.orEmpty(),
                 streamingMessage = null,
                 ragEvidence = emptyList(),
                 isGenerating = false
@@ -93,6 +106,7 @@ internal class DesktopChatHistory(
         val selected = id == state.value.activeConversationId
         if (selected) stopGeneration()
         store.deleteConversation(id)
+        drafts.remove(id)
         val remaining = store.listConversations()
         if (selected) show(remaining.firstOrNull()?.id)
         else state.update { it.copy(conversations = remaining) }
@@ -165,6 +179,7 @@ internal class DesktopChatHistory(
                 conversations = conversations,
                 activeConversationId = turn.conversationId,
                 messages = history,
+                composerDraft = if (replacing == null) "" else it.composerDraft,
                 pendingAttachments = if (replacing == null) emptyList() else it.pendingAttachments,
                 ragEvidence = emptyList(),
                 isGenerating = true,
