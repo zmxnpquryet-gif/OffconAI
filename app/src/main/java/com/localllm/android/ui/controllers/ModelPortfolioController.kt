@@ -295,6 +295,8 @@ internal class ModelPortfolioController(
         val updatedModel = _models.value.find { it.id == modelId } ?: targetModel
         try {
             ModelDownloadService.startDownload(application, updatedModel, effectiveToken)
+            // StateFlow may suppress an identical 0% status on an immediate same-model retry.
+            _activeDownloadStatus.value = ModelDownloadService.currentDownloadStatus.value
         } catch (e: Throwable) {
             Log.e("ModelPortfolioController", "Service start failed, using in-process fallback: ${e.message}", e)
             startInProcessDownloadFallback(updatedModel, effectiveToken)

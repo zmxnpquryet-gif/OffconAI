@@ -55,21 +55,33 @@ class ModelPortfolioDownloadTest {
     }
 
     @Test
-    fun `delayed cancellation cannot stop a retry of the same model`() = runBlocking {
-        val controller = controller(this)
-        val modelId = controller.models.value.first().id
+    fun `immediate retry ignores the delayed cancel and stays cancellable before progress`() {
+        val scope = CoroutineScope(Dispatchers.Unconfined + SupervisorJob())
         val service = Robolectric.buildService(ModelDownloadService::class.java).create()
         try {
+            val controller = controller(scope)
+            controller.restoreInitialModel()
+            val modelId = controller.models.value.first().id
             val application = shadowOf(app)
             controller.downloadModel(modelId)
+            assertEquals(modelId, controller.activeDownloadStatus.value?.modelId)
             application.nextStartedService
             controller.cancelDownload(modelId)
             val previousCancel = application.nextStartedService
             controller.downloadModel(modelId)
             service.get().onStartCommand(previousCancel, 0, 1)
             assertEquals(modelId, ModelDownloadService.activeDownloadingModel?.id)
+            assertEquals(modelId, controller.activeDownloadStatus.value?.modelId)
+
+            service.get().onStartCommand(null, 0, 2)
+            val notification = shadowOf(service.get()).lastForegroundNotification
+            val cancel = shadowOf(notification.actions.single().actionIntent).savedIntent
+            service.get().onStartCommand(cancel, 0, 3)
+            assertTrue(controller.models.value.none { it.isDownloading })
+            assertEquals(null, controller.activeDownloadStatus.value)
         } finally {
             service.destroy()
+            scope.cancel()
         }
     }
 
