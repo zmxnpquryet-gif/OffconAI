@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/LiteRT-LM-94A3B8" alt="LiteRT-LM" />
   <img src="https://img.shields.io/badge/telemetry-0-10B981" alt="텔레메트리 없음" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-687CFF" alt="Apache-2.0" /></a>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="Patreon으로 후원" /></a>
 </p>
 
 <h1 align="center">OffconAI — 곁에 머무는 AI.</h1>
@@ -166,6 +167,14 @@ docs/         아키텍처, 모델 카탈로그, UI 방향, GitHub Pages
 ## OffconAI에 별을
 
 OffconAI가 구독료를 아껴주거나 사적인 대화를 지켜준다면 [저장소에 별을 눌러 주세요](https://github.com/zmxnpquryet-gif/OffconAI/stargazers). 별은 더 많은 사람이 로컬 AI를 찾는 데 도움이 됩니다.
+
+## OffconAI 후원하기
+
+OffconAI는 무료이며 Apache-2.0입니다. 구독료를 아껴 주었다면, 혹은 로컬 우선 개발을 계속 응원하고 싶다면 [Patreon](https://www.patreon.com/zmxnpquryet)에서 지원해 주세요.
+
+<p>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="Patreon으로 OffconAI 후원" /></a>
+</p>
 
 ## 기여하기
 

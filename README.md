@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/LiteRT-LM-94A3B8" alt="LiteRT-LM" />
   <img src="https://img.shields.io/badge/telemetry-0-10B981" alt="Zero telemetry" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-687CFF" alt="Apache-2.0" /></a>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="Support on Patreon" /></a>
 </p>
 
 <h1 align="center">OffconAI — AI that stays with you.</h1>
@@ -185,6 +186,14 @@ The app is Apache-2.0. Models are downloaded separately and keep their own licen
 ## Star OffconAI
 
 If OffconAI saves you a subscription or keeps a private conversation private, [star the repository](https://github.com/zmxnpquryet-gif/OffconAI/stargazers). Stars help more people find a local alternative to cloud AI.
+
+## Support OffconAI
+
+OffconAI is free and Apache-2.0. If it saves you a subscription and you want to fund continued local-first development, you can support the project on [Patreon](https://www.patreon.com/zmxnpquryet).
+
+<p>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="Support OffconAI on Patreon" /></a>
+</p>
 
 ## Contributing
 

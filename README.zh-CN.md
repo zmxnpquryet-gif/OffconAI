@@ -12,6 +12,7 @@
   <img src="https://img.shields.io/badge/LiteRT-LM-94A3B8" alt="LiteRT-LM" />
   <img src="https://img.shields.io/badge/telemetry-0-10B981" alt="零遥测" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-687CFF" alt="Apache-2.0" /></a>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="在 Patreon 上支持" /></a>
 </p>
 
 <h1 align="center">OffconAI — 始终陪伴你的 AI。</h1>
@@ -166,6 +167,14 @@ docs/         架构、模型目录、界面方向与 GitHub Pages
 ## 为 OffconAI 加星
 
 如果 OffconAI 帮你省下订阅费或守住了私人对话，请[给仓库点个星](https://github.com/zmxnpquryet-gif/OffconAI/stargazers)。星标能帮助更多人发现本地 AI。
+
+## 支持 OffconAI
+
+OffconAI 免费且采用 Apache-2.0 许可。如果它帮你省下了订阅费，并希望支持本地优先的持续开发，可以在 [Patreon](https://www.patreon.com/zmxnpquryet) 上支持本项目。
+
+<p>
+  <a href="https://www.patreon.com/zmxnpquryet"><img src="https://img.shields.io/badge/Patreon-Support-F96854?style=flat&logo=patreon&logoColor=white" alt="在 Patreon 上支持 OffconAI" /></a>
+</p>
 
 ## 参与贡献
 
