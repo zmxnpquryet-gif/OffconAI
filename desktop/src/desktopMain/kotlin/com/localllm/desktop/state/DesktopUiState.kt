@@ -48,6 +48,7 @@ data class DesktopUiState(
     val streamingMessage: ChatMessage? = null,
     val isGenerating: Boolean = false,
     val searchQuery: String = "",
+    val composerDraft: String = "",
     val pendingAttachments: List<ChatAttachment> = emptyList(),
     val sidebarVisible: Boolean = true,
     val inspectorOpen: Boolean = false,

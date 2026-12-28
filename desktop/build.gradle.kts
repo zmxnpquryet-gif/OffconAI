@@ -28,6 +28,7 @@ kotlin {
                 implementation(libs.json)
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.androidx.sqlite.bundled)
+                implementation("com.github.javakeyring:java-keyring:1.0.4")
             }
         }
         val desktopTest by getting {
@@ -159,9 +160,10 @@ compose.desktop {
     application {
         mainClass = "com.localllm.desktop.MainKt"
         nativeDistributions {
+            modules("java.naming", "jdk.unsupported", "jdk.crypto.ec", "java.logging", "java.security.jgss")
             targetFormats(TargetFormat.Deb, TargetFormat.Exe, TargetFormat.Msi)
             packageName = "OffconAI Desktop"
-            packageVersion = "2.5.1"
+            packageVersion = "2.5.2"
             appResourcesRootDir.set(bundledEnginesRoot)
             linux {
                 iconFile.set(project.file("assets/offcon.png"))

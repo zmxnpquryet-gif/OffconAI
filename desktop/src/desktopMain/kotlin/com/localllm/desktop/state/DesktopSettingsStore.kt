@@ -39,7 +39,6 @@ data class DesktopPreferences(
     val remoteMcpUrl: String = "",
     val mcpBearerToken: String = "",
     val apiServerEnabled: Boolean = false,
-    val apiServerBindLan: Boolean = false,
     val minimizeToTray: Boolean = false,
     val lanP2pEnabled: Boolean = false,
     val firstRunCompleted: Boolean = false
@@ -51,7 +50,7 @@ data class DesktopPreferences(
  */
 class DesktopSettingsStore(
     private val configDir: File = defaultConfigDir(),
-    private val key: SecretKey = AesGcmCipher.loadOrCreateKeyFile(File(configDir, "desktop.key"))
+    private val key: SecretKey = DesktopKeyVault.open(configDir)
 ) {
     private val file = File(configDir, "settings.json")
 
@@ -66,6 +65,7 @@ class DesktopSettingsStore(
                 topP = json.optDouble("top_p", base.topP.toDouble()).toFloat(),
                 topK = json.optInt("top_k", base.topK),
                 repetitionPenalty = json.optDouble("repetition_penalty", base.repetitionPenalty.toDouble()).toFloat(),
+                reasoningEffort = json.optDouble("reasoning_effort", base.reasoningEffort.toDouble()).toFloat(),
                 gpuLayers = json.optInt("gpu_layers", base.gpuLayers),
                 enableGpuAcceleration = json.optBoolean("enable_gpu", base.enableGpuAcceleration),
                 enableMtp = json.optBoolean("enable_mtp", base.enableMtp),
@@ -103,7 +103,6 @@ class DesktopSettingsStore(
                 remoteMcpUrl = json.optString("remote_mcp_url", ""),
                 mcpBearerToken = decryptField(json.optString("mcp_token_enc", "")),
                 apiServerEnabled = json.optBoolean("api_server_enabled", false),
-                apiServerBindLan = json.optBoolean("api_server_bind_lan", false),
                 minimizeToTray = json.optBoolean("minimize_to_tray", false),
                 lanP2pEnabled = json.optBoolean("lan_p2p_enabled", false),
                 firstRunCompleted = json.optBoolean("first_run_completed", false)
@@ -120,6 +119,7 @@ class DesktopSettingsStore(
             .put("top_p", s.topP.toDouble())
             .put("top_k", s.topK)
             .put("repetition_penalty", s.repetitionPenalty.toDouble())
+            .put("reasoning_effort", s.reasoningEffort.toDouble())
             .put("gpu_layers", s.gpuLayers)
             .put("enable_gpu", s.enableGpuAcceleration)
             .put("enable_mtp", s.enableMtp)
@@ -153,7 +153,6 @@ class DesktopSettingsStore(
             .put("remote_mcp_url", prefs.remoteMcpUrl)
             .put("mcp_token_enc", encryptField(prefs.mcpBearerToken))
             .put("api_server_enabled", prefs.apiServerEnabled)
-            .put("api_server_bind_lan", prefs.apiServerBindLan)
             .put("minimize_to_tray", prefs.minimizeToTray)
             .put("lan_p2p_enabled", prefs.lanP2pEnabled)
             .put("first_run_completed", prefs.firstRunCompleted)

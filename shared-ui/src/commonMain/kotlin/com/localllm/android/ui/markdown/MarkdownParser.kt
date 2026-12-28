@@ -13,9 +13,27 @@ object MarkdownParser {
     private val unorderedItem = Regex("^(\\s*)([-+*])\\s+(.*)$")
     private val orderedItem = Regex("^(\\s*)(\\d+)[.)]\\s+(.*)$")
     private val tableSeparator = Regex("^:?-{3,}:?$")
-    private val horizontalRule = Regex("^\\s{0,3}((\\*\\s*){3,}|(-\\s*){3,}|(_\\s*){3,})$")
+    // A repeated capturing group would put one JVM stack frame per marker.
+    private fun isHorizontalRule(line: String): Boolean {
+        val start = line.indexOfFirst { !it.isWhitespace() }
+        if (start !in 0..3 || line[start] !in "*-_") return false
+        val marker = line[start]
+        var count = 0
+        for (c in line) {
+            if (c == marker) count++ else if (!c.isWhitespace()) return false
+        }
+        return count >= 3
+    }
 
-    fun parse(source: String): MarkdownDocument {
+    internal const val MAX_NESTING = 8
+
+    fun parse(source: String): MarkdownDocument = parse(source, 0)
+
+    private fun parse(source: String, depth: Int): MarkdownDocument {
+        // Keep the remainder visible without interpreting more markers.
+        if (depth >= MAX_NESTING) {
+            return MarkdownDocument(listOf(MarkdownBlock.Paragraph(listOf(MarkdownInline(source)))))
+        }
         if (source.isEmpty()) return MarkdownDocument(emptyList())
         val lines = source.replace("\r\n", "\n").replace('\r', '\n').split('\n')
         val blocks = mutableListOf<MarkdownBlock>()
@@ -25,7 +43,7 @@ object MarkdownParser {
             val t = line.trimStart()
             return t.isBlank() || t.startsWith("```") || t.startsWith("~~~") ||
                 t == "$$" || t == "\\[" || heading.matches(line) ||
-                t.startsWith(">") || horizontalRule.matches(line) ||
+                t.startsWith(">") || isHorizontalRule(line) ||
                 unorderedItem.matches(line) || orderedItem.matches(line) ||
                 (at + 1 < lines.size && isTable(lines, at))
         }
@@ -61,7 +79,7 @@ object MarkdownParser {
                 continue
             }
 
-            if (horizontalRule.matches(line)) {
+            if (isHorizontalRule(line)) {
                 blocks += MarkdownBlock.HorizontalRule
                 index++
                 continue
@@ -73,7 +91,7 @@ object MarkdownParser {
                     quote += lines[index].trimStart().removePrefix(">").removePrefix(" ")
                     index++
                 }
-                blocks += MarkdownBlock.Blockquote(parse(quote.joinToString("\n")).blocks)
+                blocks += MarkdownBlock.Blockquote(parse(quote.joinToString("\n"), depth + 1).blocks)
                 continue
             }
 
@@ -85,7 +103,7 @@ object MarkdownParser {
             }
 
             if (unorderedItem.matches(line) || orderedItem.matches(line)) {
-                val result = parseList(lines, index)
+                val result = parseList(lines, index, depth)
                 blocks += result.first
                 index = result.second
                 continue
@@ -139,7 +157,7 @@ object MarkdownParser {
         return MarkdownBlock.MathBlock(values.joinToString("\n"), closed) to index
     }
 
-    private fun parseList(lines: List<String>, start: Int): Pair<MarkdownBlock.ListBlock, Int> {
+    private fun parseList(lines: List<String>, start: Int, depth: Int): Pair<MarkdownBlock.ListBlock, Int> {
         val first = listMarker(lines[start]) ?: return MarkdownBlock.ListBlock(false, 1, emptyList()) to start + 1
         val baseIndent = first.indent
         val ordered = first.ordered
@@ -174,7 +192,7 @@ object MarkdownParser {
                 }
                 index++
             }
-            val children = if (childLines.isEmpty()) emptyList() else parse(childLines.joinToString("\n")).blocks
+            val children = if (childLines.isEmpty()) emptyList() else parse(childLines.joinToString("\n"), depth + 1).blocks
             items += MarkdownListItem(parseInline(contentLines.joinToString("\n")), children)
         }
         return MarkdownBlock.ListBlock(ordered, first.number, items) to index
@@ -245,7 +263,11 @@ object MarkdownParser {
     fun parseInline(text: String): List<MarkdownInline> {
         val output = mutableListOf<MarkdownInline>()
 
-        fun parseSegment(value: String, styles: Set<InlineStyle>, href: String? = null) {
+        fun parseSegment(value: String, styles: Set<InlineStyle>, href: String? = null, depth: Int = 0) {
+            if (depth >= MAX_NESTING) {
+                appendInline(output, MarkdownInline(value, styles, href))
+                return
+            }
             var i = 0
             val literal = StringBuilder()
             fun emit(valueText: String, newStyles: Set<InlineStyle> = styles, link: String? = href) {
@@ -275,7 +297,7 @@ object MarkdownParser {
                             emitLiteral()
                             val label = value.substring(i + 1, closeLabel)
                             val url = value.substring(closeLabel + 2, closeUrl).trim()
-                            if (url.isNotBlank()) parseSegment(label, styles, url) else emit(label)
+                            if (url.isNotBlank()) parseSegment(label, styles, url, depth + 1) else emit(label)
                             i = closeUrl + 1
                             continue
                         }
@@ -310,7 +332,7 @@ object MarkdownParser {
                             "~~" -> InlineStyle.STRIKETHROUGH
                             else -> InlineStyle.ITALIC
                         }
-                        parseSegment(value.substring(i + pair.length, end), styles + mark, href)
+                        parseSegment(value.substring(i + pair.length, end), styles + mark, href, depth + 1)
                         i = end + pair.length
                         continue
                     }

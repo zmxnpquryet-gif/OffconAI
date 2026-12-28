@@ -42,6 +42,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
         topK = prefs.getInt("top_k", 40),
         contextWindow = prefs.getInt("context_window", 4096),
         repetitionPenalty = prefs.getFloat("repetition_penalty", 1.1f),
+        reasoningEffort = prefs.getFloat("reasoning_effort", GenerationSettings().reasoningEffort),
         enableMtp = prefs.getBoolean("enable_mtp", true),
         enableIndexingAcceleration = prefs.getBoolean("enable_indexing", true),
         enableGpuAcceleration = prefs.getBoolean("enable_gpu", true),
@@ -49,7 +50,6 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
         kvCacheQuantization = KvCacheQuantization.fromId(prefs.getString("kv_cache_quantization", null)),
         ignoreMemoryLimits = prefs.getBoolean("ignore_memory_limits", false),
         showPerformanceMetrics = prefs.getBoolean("show_metrics", true),
-        apiServerBindAddress = prefs.getString("api_server_bind_address", "127.0.0.1") ?: "127.0.0.1",
         apiServerRequireAuth = prefs.getBoolean("api_server_require_auth", true),
         languagePreference = prefs.getString("language_preference", "system") ?: "system",
         hfSource = prefs.getString("hf_source", "official") ?: "official",
@@ -69,6 +69,7 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             putInt("top_k", newSettings.topK)
             putInt("context_window", newSettings.contextWindow)
             putFloat("repetition_penalty", newSettings.repetitionPenalty)
+            putFloat("reasoning_effort", newSettings.reasoningEffort)
             putBoolean("enable_mtp", newSettings.enableMtp)
             putBoolean("enable_indexing", newSettings.enableIndexingAcceleration)
             putBoolean("enable_gpu", newSettings.enableGpuAcceleration)
@@ -79,7 +80,6 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             putBoolean("show_metrics", newSettings.showPerformanceMetrics)
             putBoolean("tool_calls_enabled", newSettings.toolCallsEnabled)
             putBoolean("built_in_system_prompt_enabled", newSettings.builtInSystemPromptEnabled)
-            putString("api_server_bind_address", newSettings.apiServerBindAddress)
             putBoolean("api_server_require_auth", newSettings.apiServerRequireAuth)
             putString("language_preference", newSettings.languagePreference)
             putString("hf_source", newSettings.hfSource)
@@ -102,10 +102,6 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
 
     fun saveHfToken(token: String) {
         secrets.put(SecretPrefs.HF_TOKEN, token)
-    }
-
-    fun saveApiBindAddress(bindAddress: String) {
-        prefs.edit().putString("api_server_bind_address", bindAddress).apply()
     }
 
     fun saveMcpConnectionState(url: String, enabled: Boolean, lastHost: String? = null) {
@@ -166,11 +162,18 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             ModelRuntimeType.LLAMA_CPP
         }
 
+        @Synchronized
         fun loadOrCreateApiKey(prefs: SharedPreferences): String {
             val secrets = SecretPrefs(prefs)
-            secrets.get(SecretPrefs.API_SERVER_KEY)?.let { return it }
+            // A bearer key from a previously LAN-bound server may have travelled in cleartext.
+            val legacyBind = prefs.getString("api_server_bind_address", null)
+            if (legacyBind == null || legacyBind == "127.0.0.1") {
+                secrets.get(SecretPrefs.API_SERVER_KEY)?.let { return it }
+            }
             return OllamaApiServer.generateSecureApiKey().also {
-                secrets.put(SecretPrefs.API_SERVER_KEY, it)
+                if (secrets.put(SecretPrefs.API_SERVER_KEY, it)) {
+                    prefs.edit().remove("api_server_bind_address").apply()
+                }
             }
         }
 
@@ -180,7 +183,6 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
             temperature = prefs.getFloat("temperature", 0.7f),
             topP = prefs.getFloat("top_p", 0.9f),
             topK = prefs.getInt("top_k", 40),
-            apiServerBindAddress = prefs.getString("api_server_bind_address", "127.0.0.1") ?: "127.0.0.1",
             apiServerRequireAuth = prefs.getBoolean("api_server_require_auth", true),
             kvCacheQuantization = KvCacheQuantization.fromId(prefs.getString("kv_cache_quantization", null)),
             ignoreMemoryLimits = prefs.getBoolean("ignore_memory_limits", false),

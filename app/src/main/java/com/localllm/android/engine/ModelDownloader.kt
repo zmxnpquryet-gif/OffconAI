@@ -12,6 +12,10 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
@@ -83,6 +87,9 @@ class ModelDownloader(client: OkHttpClient? = null) {
 
     companion object {
         private val USER_AGENT = "Mozilla/5.0 (Android; Mobile) OffconAI/${com.localllm.android.BuildConfig.VERSION_NAME} FDM"
+        // Both the foreground service and the in-process fallback write the same
+        // range files. A replacement must wait for the cancelled producer to exit.
+        private val bundleWriter = Mutex()
         private const val DEFAULT_SEGMENTS = 4
         private const val MIN_SEGMENT_SIZE = 5 * 1024 * 1024L
         private const val BUFFER_SIZE = 256 * 1024
@@ -114,30 +121,12 @@ class ModelDownloader(client: OkHttpClient? = null) {
         }
 
         fun withHfAuth(builder: Request.Builder, requestUrl: String, token: String?): Request.Builder {
-            val trimmed = token?.trim()
-            if (trimmed.isNullOrBlank()) return builder
-            if (!isHuggingFaceApiHost(requestUrl)) return builder
-            builder.header("Authorization", "Bearer $trimmed")
-            return builder
+            // Check the original URL as well as the actual, possibly rewritten, target.
+            return HfSource.withAuth(builder, token.takeIf { isHuggingFaceApiHost(requestUrl) })
         }
 
-        internal fun isHuggingFaceApiHost(requestUrl: String): Boolean {
-            val httpUrl = try {
-                requestUrl.toHttpUrlOrNull()
-            } catch (_: Throwable) {
-                null
-            } ?: return false
-            if (!httpUrl.isHttps) return false
-            val host = httpUrl.host.lowercase()
-            val isHfInfra = host == "huggingface.co" ||
-                host.endsWith(".huggingface.co") ||
-                host == "hf.co" ||
-                host.endsWith(".hf.co")
-            if (!isHfInfra) return false
-            if (host.startsWith("cdn-") || ".cdn." in host) return false
-            if (host.endsWith(".cloudfront.net") || host.endsWith(".amazonaws.com")) return false
-            return true
-        }
+        internal fun isHuggingFaceApiHost(requestUrl: String): Boolean =
+            requestUrl.toHttpUrlOrNull()?.let(HfSource::acceptsToken) == true
     }
 
     private val dispatcher = Dispatcher().apply {
@@ -146,15 +135,14 @@ class ModelDownloader(client: OkHttpClient? = null) {
     }
     private val connectionPool = ConnectionPool(8, 3, TimeUnit.MINUTES)
 
-    private val httpClient: OkHttpClient = client ?: OkHttpClient.Builder()
+    private val httpClient: OkHttpClient = HfSource.guardedClient(client ?: OkHttpClient.Builder()
         .dispatcher(dispatcher)
         .connectionPool(connectionPool)
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)
-        .followSslRedirects(true)
         .retryOnConnectionFailure(true)
-        .build()
+        .build())
 
     private val transferWorker = SegmentedTransferWorker(
         httpClient = httpClient,
@@ -187,6 +175,14 @@ class ModelDownloader(client: OkHttpClient? = null) {
         model: LlmModel,
         modelsDir: File,
         hfTokenOverride: String? = null
+    ): Flow<DownloadStatus> = flow {
+        bundleWriter.withLock { emitAll(transferBundle(model, modelsDir, hfTokenOverride)) }
+    }
+
+    private fun transferBundle(
+        model: LlmModel,
+        modelsDir: File,
+        hfTokenOverride: String?
     ): Flow<DownloadStatus> = channelFlow {
         if (!modelsDir.exists()) modelsDir.mkdirs()
 
@@ -425,7 +421,7 @@ class ModelDownloader(client: OkHttpClient? = null) {
         return null
     }
 
-    private fun probeUrl(initialUrl: String, fallbackSize: Long, token: String? = null): ProbeResult {
+    private suspend fun probeUrl(initialUrl: String, fallbackSize: Long, token: String? = null): ProbeResult {
         var resolvedUrl = initialUrl
         var expectedSha256: String? = null
         var totalBytes = fallbackSize
@@ -443,7 +439,7 @@ class ModelDownloader(client: OkHttpClient? = null) {
                 token
             ).build()
 
-            httpClient.newCall(rangeReq).execute().use { resp ->
+            httpClient.newCall(rangeReq).useDownloadResponse { resp ->
                 resolvedUrl = resp.request.url.toString()
                 if (resp.code == 206 || resp.isSuccessful) expectedSha256 = linkedSha256(resp)
                 when {
@@ -473,6 +469,7 @@ class ModelDownloader(client: OkHttpClient? = null) {
                 }
             }
         } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
             Log.w(tag, "Range probe check failed: ${e.message}")
         }
 
@@ -487,7 +484,7 @@ class ModelDownloader(client: OkHttpClient? = null) {
                     token
                 ).build()
 
-                httpClient.newCall(headReq).execute().use { resp ->
+                httpClient.newCall(headReq).useDownloadResponse { resp ->
                     resolvedUrl = resp.request.url.toString()
                     if (expectedSha256 == null && resp.isSuccessful) expectedSha256 = linkedSha256(resp)
                     if (resp.code == 401 || resp.code == 403) {
@@ -502,6 +499,7 @@ class ModelDownloader(client: OkHttpClient? = null) {
                     }
                 }
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
                 Log.w(tag, "HEAD probe check failed: ${e.message}")
             }
         }

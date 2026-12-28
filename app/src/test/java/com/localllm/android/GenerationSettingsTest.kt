@@ -16,27 +16,8 @@ class GenerationSettingsTest {
     fun defaultSettings_hasLocalLoopbackBindAddress() {
         val settings = GenerationSettings()
         assertEquals("127.0.0.1", settings.apiServerBindAddress)
-        assertFalse(settings.isApiExternalAccessEnabled)
+        assertEquals("127.0.0.1", settings.copy(apiServerRequireAuth = false).apiServerBindAddress)
         assertFalse(settings.autoCheckUpdates)
-    }
-
-    @Test
-    fun externalAccessEnabled_whenBindAddressIsAllInterfaces() {
-        val settings = GenerationSettings(apiServerBindAddress = "0.0.0.0")
-        assertEquals("0.0.0.0", settings.apiServerBindAddress)
-        assertTrue(settings.isApiExternalAccessEnabled)
-    }
-
-    @Test
-    fun copySettings_togglesExternalAccessCorrectly() {
-        val initial = GenerationSettings()
-        assertFalse(initial.isApiExternalAccessEnabled)
-
-        val enabled = initial.copy(apiServerBindAddress = "0.0.0.0")
-        assertTrue(enabled.isApiExternalAccessEnabled)
-
-        val disabled = enabled.copy(apiServerBindAddress = "127.0.0.1")
-        assertFalse(disabled.isApiExternalAccessEnabled)
     }
 
     @Test

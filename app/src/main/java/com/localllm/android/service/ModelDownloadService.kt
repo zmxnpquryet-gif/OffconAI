@@ -54,14 +54,26 @@ class ModelDownloadService : Service() {
         private val _currentDownloadStatus = MutableStateFlow<DownloadStatus?>(null)
         val currentDownloadStatus: StateFlow<DownloadStatus?> = _currentDownloadStatus.asStateFlow()
 
+        // A retry of the same model must not inherit the previous cancel action.
+        private const val EXTRA_ATTEMPT = "extra_download_attempt"
+        private var activeAttempt: String? = null
+
         // Active target model reference
         var activeDownloadingModel: LlmModel? = null
             private set
 
         fun startDownload(context: Context, model: LlmModel, hfToken: String? = null) {
+            val attempt = java.util.UUID.randomUUID().toString()
+            activeAttempt = attempt
             activeDownloadingModel = model
+            // Publish a cancellable state even while the server is still probing headers.
+            _currentDownloadStatus.value = DownloadStatus(
+                modelId = model.id, progress = 0f, downloadedBytes = 0L,
+                totalBytes = model.sizeBytes, speedText = ""
+            )
             val intent = Intent(context, ModelDownloadService::class.java).apply {
                 action = ACTION_START_DOWNLOAD
+                putExtra(EXTRA_ATTEMPT, attempt)
                 putExtra(EXTRA_MODEL_ID, model.id)
                 if (!hfToken.isNullOrBlank()) {
                     putExtra(EXTRA_HF_TOKEN, hfToken)
@@ -78,15 +90,21 @@ class ModelDownloadService : Service() {
                 // Rethrow: the caller's in-process download fallback depends on
                 // seeing this failure. Swallowing it strands the model in
                 // "downloading" with no service and no fallback.
+                activeAttempt = null
                 activeDownloadingModel = null
+                _currentDownloadStatus.value = null
+                // Stop the superseded worker before the in-process fallback takes over.
+                runCatching { context.stopService(Intent(context, ModelDownloadService::class.java)) }
                 throw e
             }
         }
 
         fun cancelDownload(context: Context, modelId: String) {
+            if (activeDownloadingModel?.id != modelId) return
             val intent = Intent(context, ModelDownloadService::class.java).apply {
                 action = ACTION_CANCEL_DOWNLOAD
                 putExtra(EXTRA_MODEL_ID, modelId)
+                putExtra(EXTRA_ATTEMPT, activeAttempt)
             }
             try {
                 context.startService(intent)
@@ -96,7 +114,7 @@ class ModelDownloadService : Service() {
         }
     }
 
-    private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private val serviceScope = CoroutineScope(Dispatchers.Main.immediate + SupervisorJob())
     private var downloadJob: Job? = null
     private val modelDownloader = ModelDownloader()
     private var wakeLock: PowerManager.WakeLock? = null
@@ -126,6 +144,7 @@ class ModelDownloadService : Service() {
         } catch (_: Throwable) {
         }
         downloadJob = null
+        activeAttempt = null
         activeDownloadingModel = null
         try {
             _currentDownloadStatus.value = null
@@ -141,11 +160,19 @@ class ModelDownloadService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val model = activeDownloadingModel
+        val attempt = activeAttempt
+        if (intent != null && intent.getStringExtra(EXTRA_ATTEMPT) != attempt) {
+            // An earlier intent can arrive after the next model has been selected.
+            // If Android recreated us after process death there is no live attempt.
+            if (attempt == null) stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         val initialNotification = buildNotification(
             title = if (model != null) AppStrings.get(R.string.svc_start_title, model.name) else AppStrings.get(R.string.svc_dl_service),
             content = if (model != null) AppStrings.get(R.string.svc_start_content, model.name) else AppStrings.get(R.string.svc_ready),
             progress = 0,
-            isIndeterminate = true
+            isIndeterminate = true,
+            modelId = model?.id
         )
 
         try {
@@ -167,8 +194,8 @@ class ModelDownloadService : Service() {
         when (action) {
             ACTION_START_DOWNLOAD -> {
                 val token = intent.getStringExtra(EXTRA_HF_TOKEN) ?: model?.hfToken
-                if (model != null) {
-                    startForegroundDownload(model, token)
+                if (model != null && attempt != null) {
+                    startForegroundDownload(model, token, attempt)
                 } else {
                     try {
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -192,62 +219,68 @@ class ModelDownloadService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startForegroundDownload(model: LlmModel, hfToken: String? = null) {
+    private fun startForegroundDownload(model: LlmModel, hfToken: String?, attempt: String) {
         downloadJob?.cancel()
         downloadJob = serviceScope.launch {
-            try {
-                val modelsDir = File(filesDir, "models").apply { if (!exists()) mkdirs() }
+            collectDownload(model, hfToken, attempt)
+        }
+    }
 
-                modelDownloader.downloadUnifiedBundle(model, modelsDir, hfToken).collect { status ->
-                    _currentDownloadStatus.value = status
+    private suspend fun collectDownload(model: LlmModel, hfToken: String?, attempt: String) {
+        try {
+            val modelsDir = File(filesDir, "models").apply { if (!exists()) mkdirs() }
 
-                    val now = System.currentTimeMillis()
-                    if (now - lastNotificationUpdateTime >= 800L || status.isCompleted || status.errorMessage != null) {
-                        lastNotificationUpdateTime = now
-                        try {
-                            updateNotification(model, status)
-                        } catch (e: Throwable) {
-                            Log.w(TAG, "Notification update failed: ${e.message}")
-                        }
-                    }
+            modelDownloader.downloadUnifiedBundle(model, modelsDir, hfToken).collect { status ->
+                if (activeAttempt != attempt) return@collect
+                _currentDownloadStatus.value = status
 
-                    if (status.isCompleted) {
-                        Log.i(TAG, "Download completed for ${model.name}")
-                        releaseWakeLock()
-                        try {
-                            stopForeground(STOP_FOREGROUND_DETACH)
-                        } catch (_: Throwable) {}
-                        stopSelf()
-                    } else if (status.errorMessage != null) {
-                        Log.e(TAG, "Download failed: ${status.errorMessage}")
-                        releaseWakeLock()
-                        try {
-                            stopForeground(STOP_FOREGROUND_DETACH)
-                        } catch (_: Throwable) {}
-                        stopSelf()
+                val now = System.currentTimeMillis()
+                if (now - lastNotificationUpdateTime >= 800L || status.isCompleted || status.errorMessage != null) {
+                    lastNotificationUpdateTime = now
+                    try {
+                        updateNotification(model, status)
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Notification update failed: ${e.message}")
                     }
                 }
-            } catch (e: CancellationException) {
-                // Replacing or cancelling a download is not a failure. In particular,
-                // an older job must not stop the service after a newer download starts.
-                throw e
-            } catch (e: Throwable) {
-                Log.e(TAG, "Error during download stream: ${e.message}", e)
-                _currentDownloadStatus.value = DownloadStatus(
-                    modelId = model.id,
-                    progress = 0f,
-                    downloadedBytes = 0L,
-                    totalBytes = 0L,
-                    speedText = AppStrings.get(R.string.dl_error),
-                    errorMessage = e.localizedMessage ?: AppStrings.get(R.string.svc_dl_error),
-                    isCompleted = false
-                )
-                releaseWakeLock()
-                try {
-                    stopForeground(STOP_FOREGROUND_DETACH)
-                } catch (_: Throwable) {}
-                stopSelf()
+
+                if (status.isCompleted) {
+                    Log.i(TAG, "Download completed for ${model.name}")
+                    releaseWakeLock()
+                    try {
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                    } catch (_: Throwable) {}
+                    stopSelf()
+                } else if (status.errorMessage != null) {
+                    Log.e(TAG, "Download failed: ${status.errorMessage}")
+                    releaseWakeLock()
+                    try {
+                        stopForeground(STOP_FOREGROUND_DETACH)
+                    } catch (_: Throwable) {}
+                    stopSelf()
+                }
             }
+        } catch (e: CancellationException) {
+            // Replacing or cancelling a download is not a failure. In particular,
+            // an older job must not stop the service after a newer download starts.
+            throw e
+        } catch (e: Throwable) {
+            if (activeAttempt != attempt) return
+            Log.e(TAG, "Error during download stream: ${e.message}", e)
+            _currentDownloadStatus.value = DownloadStatus(
+                modelId = model.id,
+                progress = 0f,
+                downloadedBytes = 0L,
+                totalBytes = 0L,
+                speedText = AppStrings.get(R.string.dl_error),
+                errorMessage = e.localizedMessage ?: AppStrings.get(R.string.svc_dl_error),
+                isCompleted = false
+            )
+            releaseWakeLock()
+            try {
+                stopForeground(STOP_FOREGROUND_DETACH)
+            } catch (_: Throwable) {}
+            stopSelf()
         }
     }
 
@@ -255,6 +288,7 @@ class ModelDownloadService : Service() {
         Log.i(TAG, "Canceling download for model: $modelId")
         downloadJob?.cancel()
         downloadJob = null
+        activeAttempt = null
         activeDownloadingModel = null
         _currentDownloadStatus.value = null
         releaseWakeLock()
@@ -333,8 +367,10 @@ class ModelDownloadService : Service() {
         // Add Cancel Action if ongoing and modelId is provided
         if (isOngoing && modelId != null) {
             val cancelIntent = Intent(this, ModelDownloadService::class.java).apply {
+                data = android.net.Uri.fromParts("offcon-download", activeAttempt ?: modelId, null)
                 action = ACTION_CANCEL_DOWNLOAD
                 putExtra(EXTRA_MODEL_ID, modelId)
+                putExtra(EXTRA_ATTEMPT, activeAttempt)
             }
             val pendingCancel = PendingIntent.getService(
                 this,

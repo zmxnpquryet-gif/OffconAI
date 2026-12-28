@@ -72,6 +72,17 @@ class ApiServerServicePrefsTest {
     }
 
     @Test
+    fun `first loopback launch rotates a former LAN credential only once`() {
+        val prefs = prefs()
+        val old = ApiServerService.loadOrCreateApiKey(prefs)
+        prefs.edit().putString("api_server_bind_address", "0.0.0.0").apply()
+        val rotated = ApiServerService.loadOrCreateApiKey(prefs)
+        assertTrue(rotated != old)
+        assertEquals(rotated, ApiServerService.loadOrCreateApiKey(prefs))
+        assertNull(prefs.getString("api_server_bind_address", null))
+    }
+
+    @Test
     fun `serving settings default to loopback llama cpp`() {
         val s = ApiServerService.readServingSettings(prefs())
         assertEquals(ModelRuntimeType.LLAMA_CPP, s.runtime)
@@ -92,7 +103,7 @@ class ApiServerServicePrefsTest {
             .apply()
         val s = ApiServerService.readServingSettings(prefs)
         assertEquals(ModelRuntimeType.LLAMA_CPP, s.runtime)
-        assertEquals("0.0.0.0", s.apiServerBindAddress)
+        assertEquals("127.0.0.1", s.apiServerBindAddress)
         assertEquals(false, s.apiServerRequireAuth)
         assertEquals(2048, s.contextWindow)
         assertEquals(0.5f, s.temperature, 0f)

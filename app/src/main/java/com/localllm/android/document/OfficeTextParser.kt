@@ -23,6 +23,7 @@ object OfficeTextParser {
     private const val MAX_ENTRY_BYTES = 8 * 1024 * 1024
     private const val MAX_TOTAL_BYTES = 40 * 1024 * 1024
     private const val MAX_ENTRIES = 2000
+    private const val MAX_BLANK_COLUMNS = 8
 
     fun parseDocx(bytes: ByteArray): String {
         val entries = readEntries(bytes) { name ->
@@ -115,36 +116,62 @@ object OfficeTextParser {
     }
 
     private fun sharedStrings(bytes: ByteArray): List<String> {
-        val document = parse(bytes) ?: return emptyList()
-        val nodes = document.getElementsByTagName("si")
+        val document = parse(bytes, namespaceAware = true) ?: return emptyList()
+        val nodes = document.getElementsByTagNameNS("*", "si")
         return (0 until nodes.length).mapNotNull { i ->
             (nodes.item(i) as? Element)?.textContent?.replace(Regex("\\s+"), " ")?.trim()
         }
     }
 
     private fun sheetRows(bytes: ByteArray, shared: List<String>): List<String> {
-        val document = parse(bytes) ?: return emptyList()
-        val rowNodes = document.getElementsByTagName("row")
+        val document = parse(bytes, namespaceAware = true) ?: return emptyList()
+        val rowNodes = document.getElementsByTagNameNS("*", "row")
         val rows = mutableListOf<String>()
         for (rowIndex in 0 until rowNodes.length) {
             val row = rowNodes.item(rowIndex) as? Element ?: continue
-            val cellNodes = row.getElementsByTagName("c")
-            val values = mutableListOf<String>()
+            val cellNodes = row.getElementsByTagNameNS("*", "c")
+            val line = StringBuilder()
+            var column = 0
+            var lastWritten = 0
             for (cellIndex in 0 until cellNodes.length) {
                 val cell = cellNodes.item(cellIndex) as? Element ?: continue
+                val reference = cell.getAttribute("r")
+                column = columnNumber(reference) ?: (column + 1)
                 val type = cell.getAttribute("t")
-                val raw = cell.getElementsByTagName("v").item(0)?.textContent.orEmpty()
+                val raw = cell.getElementsByTagNameNS("*", "v").item(0)?.textContent.orEmpty().trim()
                 val value = when (type) {
                     "s" -> raw.toIntOrNull()?.let { shared.getOrNull(it) }.orEmpty()
-                    "inlineStr" -> cell.getElementsByTagName("is").item(0)?.textContent.orEmpty()
-                    "b" -> if (raw == "1") "TRUE" else "FALSE"
+                    "inlineStr" -> cell.getElementsByTagNameNS("*", "is").item(0)?.textContent.orEmpty()
+                    "b" -> when (raw) {
+                        "1", "true" -> "TRUE"
+                        "0", "false" -> "FALSE"
+                        else -> raw
+                    }
                     else -> raw
                 }.replace(Regex("\\s+"), " ").trim()
-                if (value.isNotEmpty()) values += value
+                if (value.isEmpty()) continue
+
+                // Empty cells are often absent from the XML. Label large jumps instead
+                // of spending an entire retrieval chunk on thousands of separators.
+                if (line.isNotEmpty()) line.append(" | ")
+                val gap = column - lastWritten - 1
+                if (gap in 0..MAX_BLANK_COLUMNS) {
+                    repeat(gap) { line.append("| ") }
+                } else {
+                    line.append("[").append(reference).append("] ")
+                }
+                line.append(value)
+                lastWritten = column
             }
-            if (values.isNotEmpty()) rows += values.joinToString(" | ")
+            if (line.isNotEmpty()) rows += line.toString()
         }
         return rows
+    }
+
+    private fun columnNumber(reference: String): Int? {
+        val letters = reference.takeWhile { it in 'A'..'Z' }
+        if (letters.length !in 1..3) return null
+        return letters.fold(0) { index, letter -> index * 26 + (letter - 'A') + 1 }
     }
 
     private fun slideTexts(bytes: ByteArray): List<String> {
@@ -156,17 +183,17 @@ object OfficeTextParser {
         }
     }
 
-    private fun parse(bytes: ByteArray): org.w3c.dom.Document? = try {
-        newBuilder().parse(ByteArrayInputStream(bytes))
+    private fun parse(bytes: ByteArray, namespaceAware: Boolean = false): org.w3c.dom.Document? = try {
+        newBuilder(namespaceAware).parse(ByteArrayInputStream(bytes))
     } catch (_: Exception) {
         // A malformed part must not abort the whole document: other sheets/slides
         // still carry useful text.
         null
     }
 
-    private fun newBuilder(): DocumentBuilder {
+    private fun newBuilder(namespaceAware: Boolean): DocumentBuilder {
         val factory = DocumentBuilderFactory.newInstance()
-        factory.isNamespaceAware = false
+        factory.isNamespaceAware = namespaceAware
         factory.isExpandEntityReferences = false
         runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
         runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }

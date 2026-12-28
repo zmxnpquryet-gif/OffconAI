@@ -53,6 +53,7 @@ class StdioMcpHost : AutoCloseable {
     @Volatile private var stdin: BufferedWriter? = null
     @Volatile private var cachedTools: List<McpTool> = emptyList()
 
+    internal val processId: Long? get() = process?.pid()
     val isRunning: Boolean get() = process?.isAlive == true
     val tools: List<McpTool> get() = cachedTools
 
@@ -77,7 +78,7 @@ class StdioMcpHost : AutoCloseable {
                 JSONObject()
                     .put("protocolVersion", "2024-11-05")
                     .put("capabilities", JSONObject())
-                    .put("clientInfo", JSONObject().put("name", "OffconAI-Desktop").put("version", "2.5.1"))
+                    .put("clientInfo", JSONObject().put("name", "OffconAI-Desktop").put("version", "2.5.2"))
             ) ?: return@withContext Result.failure(IllegalStateException("MCP stdio initialize timed out"))
             if (initResp.has("error")) {
                 return@withContext Result.failure(IllegalStateException(initResp.optJSONObject("error")?.optString("message") ?: "MCP init error"))

@@ -82,7 +82,7 @@
     <string name="api_external_access_enabled">외부 접속 가능 (0.0.0.0 바인딩)</string>
     <string name="api_external_access_disabled">보안 격리 모드 (127.0.0.1 로컬 전용)</string>
     <string name="api_external_access_desc_on">동일한 Wi-Fi 또는 로컬 네트워크(LAN)에 연결된 다른 PC나 기기에서 이 기기의 IP(%1$s:%2$d)로 API를 직접 호출할 수 있습니다.</string>
-    <string name="api_external_access_desc_off">보안을 위해 외부 기기의 API 접근이 차단되어 있습니다. 이 기기 내부(127.0.0.1)의 앱 및 프로세스에서만 접속할 수 있습니다.</string>
+    <string name="api_external_access_desc_off">HTTP는 이 기기(127.0.0.1)에서만 사용할 수 있습니다. 원격 접속에는 인증된 암호화 터널을 사용하세요.</string>
     <string name="api_address_info">접속 주소 정보</string>
     <string name="api_loopback_label">기기 내 로컬 접속 (Loopback)</string>
     <string name="api_lan_label">같은 Wi-Fi / 로컬 네트워크 접속</string>
@@ -290,7 +290,7 @@
     <string name="settings_theme_white">화이트 모드</string>
     <string name="settings_theme_palette">테마 컬러 팔레트 선택</string>
     <string name="settings_api_mode_section">API 전용 모드 (포트 11434)</string>
-    <string name="settings_api_mode_desc">기기를 독립적인 Ollama 호환 LLM 서버로 구동합니다. 로컬 네트워크의 다른 장치나 앱에서 HTTP API로 연결할 수 있습니다.</string>
+    <string name="settings_api_mode_desc">HTTP는 이 기기(127.0.0.1)에서만 사용할 수 있습니다. 원격 접속에는 인증된 암호화 터널을 사용하세요.</string>
     <string name="settings_api_server_on">API 서버 구동 중</string>
     <string name="settings_api_server_off">API 서버 꺼짐</string>
     <string name="settings_api_url_external">http://%1$s:%2$d (외부 허용)</string>

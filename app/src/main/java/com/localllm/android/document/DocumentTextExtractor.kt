@@ -2,12 +2,14 @@ package com.localllm.android.document
 
 import android.content.Context
 import android.net.Uri
+import android.provider.OpenableColumns
 import com.localllm.android.R
 import com.localllm.android.i18n.AppStrings
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
-import com.tom_roush.pdfbox.pdmodel.PDDocument
-import com.tom_roush.pdfbox.text.PDFTextStripper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.nio.ByteBuffer
@@ -25,7 +27,7 @@ import java.util.Locale
  */
 class DocumentTextExtractor(private val context: Context) {
 
-    private val pdfOcr = PdfOcrExtractor(context.applicationContext)
+    private val pdfOcr = PdfOcrExtractor()
 
     suspend fun extract(uri: Uri, displayName: String, languagePreference: String = "system"): String {
         val extension = displayName.substringAfterLast('.', "").lowercase(Locale.ROOT)
@@ -47,27 +49,45 @@ class DocumentTextExtractor(private val context: Context) {
     }
 
     private suspend fun extractPdf(uri: Uri, languagePreference: String): String {
-        PDFBoxResourceLoader.init(context.applicationContext)
-        var pageCount = 0
-        val digitalText = open(uri).use { stream ->
-            PDDocument.load(stream).use { document ->
-                if (document.numberOfPages > MAX_PDF_PAGES) {
-                    throw IOException(AppStrings.get(R.string.doc_error_pages, MAX_PDF_PAGES))
-                }
-                pageCount = document.numberOfPages
-                PDFTextStripper().apply {
-                    sortByPosition = true
-                    startPage = 1
-                    endPage = document.numberOfPages
-                }.getText(document).replace('\u000C', '\n')
+        val declaredSize = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+                if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
             }
+        }.getOrNull()
+        if (declaredSize != null && declaredSize > BoundedPdf.MAX_BYTES) throw tooLarge()
+        val file = File.createTempFile("pdf-", ".pdf", context.cacheDir)
+        try {
+            // A content provider can omit the size, lie about it, or return different
+            // bytes when reopened. Both parsers use the same bounded snapshot.
+            open(uri).use { source ->
+                file.outputStream().use { output -> BoundedPdf.copy(source, output) }
+            }
+            return extractPdfFile(file, languagePreference)
+        } catch (_: BoundedPdf.TooLarge) {
+            throw tooLarge()
+        } catch (_: BoundedPdf.TooManyPages) {
+            throw IOException(AppStrings.get(R.string.doc_error_pages, BoundedPdf.MAX_PAGES))
+        } catch (_: BoundedPdf.LimitExceeded) {
+            throw IOException(AppStrings.get(R.string.doc_error_unreadable))
+        } finally {
+            file.delete()
         }
+    }
 
+    private fun tooLarge() = IOException(
+        AppStrings.get(R.string.doc_error_too_large, BoundedPdf.MAX_BYTES / (1024 * 1024))
+    )
+
+    private suspend fun extractPdfFile(file: File, languagePreference: String): String {
+        PDFBoxResourceLoader.init(context.applicationContext)
+        val (digitalText, pageCount) = BoundedPdf.read(file)
         if (!PdfOcrPolicy.needsOcr(digitalText, pageCount)) return digitalText
 
         val ocrText = try {
-            pdfOcr.extract(uri, languagePreference, pageCount)
-        } catch (t: Throwable) {
+            withTimeoutOrNull(60_000L) { pdfOcr.extract(file, languagePreference, pageCount) }.orEmpty()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (t: Exception) {
             if (digitalText.isNotBlank()) return digitalText
             throw IOException(AppStrings.get(R.string.doc_error_no_text), t)
         }
@@ -100,7 +120,6 @@ class DocumentTextExtractor(private val context: Context) {
 
     companion object {
         private const val MAX_TEXT_BYTES = 12 * 1024 * 1024
-        private const val MAX_PDF_PAGES = 400
         private val LEGACY_OFFICE = setOf("xls", "ppt", "doc")
 
         /**

@@ -77,9 +77,14 @@ internal fun DesktopTopHeaderBar(
             .background(GlassTheme.colors.background)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Measure the action buttons first. Long chat and model names share the remaining width.
+        Row(
+            modifier = Modifier.weight(2f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             GhostHeaderButton(label = strings.sidebarLabel, active = state.sidebarVisible, onClick = onToggleSidebar)
             val title = when (state.destination) {
                 DesktopDestination.MODELS -> strings.modelsTitle
@@ -89,7 +94,11 @@ internal fun DesktopTopHeaderBar(
             GText(text = title, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = GlassTheme.colors.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.weight(3f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)
+        ) {
             // 1-click Engine / Endpoint Preset Switcher
             TopEngineSwitcher(
                 state = state,
@@ -154,11 +163,15 @@ internal fun DesktopTopHeaderBar(
                     GText(
                         q,
                         fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         color = if (isSeaGlass) modelPillTone.ink.copy(alpha = 0.72f) else GlassTheme.colors.onSurfaceVariant
                     )
                 }
             }
+        }
 
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (state.isModelLoaded) {
                 GhostHeaderButton(label = strings.unloadModel, active = false, onClick = onUnloadModel)
             }

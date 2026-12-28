@@ -30,5 +30,9 @@ data class ChatMessage(
     val promptSpeed: Float = 0f, // Prompt processing speed (t/s)
     val contextTokens: Int = 0,
     val attachment: ChatAttachment? = null,
-    val isStreaming: Boolean = false
-)
+    val isStreaming: Boolean = false,
+    val additionalAttachments: List<ChatAttachment> = emptyList()
+) {
+    val attachments: List<ChatAttachment>
+        get() = listOfNotNull(attachment) + additionalAttachments
+}

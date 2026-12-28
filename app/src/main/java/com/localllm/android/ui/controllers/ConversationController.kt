@@ -51,10 +51,16 @@ internal class ConversationController(
     private val _messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val messages: StateFlow<List<ChatMessage>> = _messages.asStateFlow()
 
+    private data class Draft(val text: String, val image: ChatAttachment?)
+    private val inactiveDrafts = mutableMapOf<String, Draft>()
+    private val _draftText = MutableStateFlow("")
+    val draftText: StateFlow<String> = _draftText.asStateFlow()
+
     private val _pendingAttachment = MutableStateFlow<ChatAttachment?>(null)
     val pendingAttachment: StateFlow<ChatAttachment?> = _pendingAttachment.asStateFlow()
 
     private val documentIndex = DocumentIndex(application)
+    private val documentImportOwners = mutableMapOf<Any, String>()
     private val documentSelectionPrefs = application.getSharedPreferences(
         "document_selection",
         Context.MODE_PRIVATE
@@ -98,13 +104,19 @@ internal class ConversationController(
 
     fun createNewConversation() {
         onStopGeneration()
-        setCurrentToPending(newPendingConversation())
+        showNewConversation()
     }
 
     fun ensureConversationId(): String {
         _currentConversationId.value?.let { return it }
-        val pending = newPendingConversation()
-        setCurrentToPending(pending)
+        return showNewConversation()
+    }
+
+    private fun showNewConversation(rememberCurrent: Boolean = true): String {
+        // A chat with no saved messages has no history row. New Chat reopens its draft.
+        val pending = pendingConversation ?: newPendingConversation()
+        pendingConversation = pending
+        showConversation(pending.id, rememberCurrent)
         return pending.id
     }
 
@@ -116,48 +128,38 @@ internal class ConversationController(
     }
 
     fun selectConversation(conversationId: String) {
-        pendingConversation?.let { pending ->
-            if (pending.id == conversationId) {
-                if (_currentConversationId.value == conversationId && messageCollectionJob != null) return
-                onStopGeneration()
-                setCurrentToPending(pending)
-                return
-            }
-            pendingConversation = null
-        }
         if (_currentConversationId.value == conversationId && messageCollectionJob != null) return
         onStopGeneration()
-        _currentConversationId.value = conversationId
-        _activeDocumentIds.value = loadDocumentSelection(conversationId)
-        messageCollectionJob?.cancel()
-        messageCollectionJob = scope.launch {
-            repository.getMessagesForConversation(conversationId).collect { msgList ->
-                _messages.value = msgList
-            }
-        }
+        showConversation(conversationId)
     }
 
     fun deleteConversation(id: String) {
-        onStopGeneration()
-        if (pendingConversation?.id == id) pendingConversation = null
+        if (_currentConversationId.value == id) onStopGeneration()
         scope.launch {
             repository.deleteConversation(id)
+            clearPendingDraft(id)
+            inactiveDrafts.remove(id)
+            documentImportOwners.values.removeAll { it == id }
+            documentSelectionPrefs.edit().remove(selectionKey(id)).apply()
             if (_currentConversationId.value == id) {
-                val remaining = conversations.value.filter { it.id != id }
-                if (remaining.isNotEmpty()) selectConversation(remaining.first().id)
-                else createNewConversation()
+                onStopGeneration()
+                val next = conversations.value.firstOrNull { it.id != id }
+                if (next != null) showConversation(next.id, rememberCurrent = false)
+                else showNewConversation(rememberCurrent = false)
             }
         }
     }
 
     fun clearAllHistory() {
         onStopGeneration()
-        pendingConversation = null
         scope.launch {
             repository.clearAll()
-            _messages.value = emptyList()
-            _currentConversationId.value = null
-            createNewConversation()
+            onStopGeneration()
+            pendingConversation = null
+            inactiveDrafts.clear()
+            documentImportOwners.clear()
+            documentSelectionPrefs.edit().clear().apply()
+            showNewConversation(rememberCurrent = false)
         }
     }
 
@@ -171,6 +173,11 @@ internal class ConversationController(
         scope.launch {
             repository.renameConversation(id, newTitle)
         }
+    }
+
+    fun setDraftText(conversationId: String?, text: String) {
+        // A dictation callback may arrive after switching to a different chat.
+        if (conversationId == _currentConversationId.value) _draftText.value = text
     }
 
     fun setPendingAttachment(attachment: ChatAttachment?) {
@@ -208,20 +215,24 @@ internal class ConversationController(
     }
 
     fun importDocument(uri: Uri, displayName: String) {
+        // Indexing can finish after navigation. Deleting its chat revokes just the selection.
+        val ticket = Any()
+        documentImportOwners[ticket] = ensureConversationId()
         scope.launch {
             postStatus(strings.get(R.string.vm_doc_indexing, displayName))
             val result = runCatching {
                 documentIndex.ingest(uri, displayName, languagePreference())
             }
-            _documentStats.value = documentIndex.stats()
-            _documentLibrary.value = documentIndex.documents()
+            val owner = documentImportOwners.remove(ticket)
             result.onSuccess { ingested ->
                 _documentChunksByDocId.value = _documentChunksByDocId.value - ingested.documentId
                 if (ingested.chunkCount > 0) {
-                    enableDocumentForCurrentChat(ingested.documentId)
+                    if (owner != null) enableDocument(owner, ingested.documentId)
                     loadDocumentChunks(ingested.documentId, forceRefresh = true)
                 }
             }
+            _documentStats.value = documentIndex.stats()
+            _documentLibrary.value = documentIndex.documents()
             postStatus(
                 result.fold(
                     onSuccess = { ingested ->
@@ -277,24 +288,32 @@ internal class ConversationController(
         modelId = activeModelId()
     )
 
-    private fun setCurrentToPending(pending: Conversation) {
-        pendingConversation = pending
-        _currentConversationId.value = pending.id
-        _activeDocumentIds.value = emptySet()
+    private fun showConversation(id: String, rememberCurrent: Boolean = true) {
+        val previous = _currentConversationId.value
+        if (rememberCurrent && previous != null && (_draftText.value.isNotEmpty() || _pendingAttachment.value != null)) {
+            inactiveDrafts[previous] = Draft(_draftText.value, _pendingAttachment.value)
+        }
         messageCollectionJob?.cancel()
         _messages.value = emptyList()
+        // Input can arrive before the initial Room query selects the first conversation.
+        if (previous != null || !rememberCurrent) {
+            val draft = inactiveDrafts.remove(id)
+            _draftText.value = draft?.text.orEmpty()
+            _pendingAttachment.value = draft?.image
+        }
+        _activeDocumentIds.value = loadDocumentSelection(id)
+        _currentConversationId.value = id
         messageCollectionJob = scope.launch {
-            repository.getMessagesForConversation(pending.id).collect { msgList ->
-                _messages.value = msgList
+            repository.getMessagesForConversation(id).collect { msgList ->
+                if (_currentConversationId.value == id) _messages.value = msgList
             }
         }
     }
 
-    private fun enableDocumentForCurrentChat(documentId: String) {
-        val conversationId = _currentConversationId.value ?: return
-        val updated = _activeDocumentIds.value + documentId
-        _activeDocumentIds.value = updated
+    private fun enableDocument(conversationId: String, documentId: String) {
+        val updated = loadDocumentSelection(conversationId) + documentId
         persistDocumentSelection(conversationId, updated)
+        if (_currentConversationId.value == conversationId) _activeDocumentIds.value = updated
     }
 
     private fun pruneDocumentFromSelections(documentId: String) {

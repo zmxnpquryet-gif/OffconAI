@@ -1,8 +1,11 @@
 package com.localllm.desktop.hardware
 
+import com.localllm.shared.core.SharedI18n
+import com.localllm.shared.core.SharedTextKey
 import com.localllm.android.engine.HfSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -23,17 +26,23 @@ data class RemoteGgufEntry(
  * Never invoked automatically on startup (preserves offline-first invariant).
  */
 class HuggingFaceModelResolver(
-    private val client: OkHttpClient = OkHttpClient.Builder()
+    client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
 ) {
+    private val client = HfSource.guardedClient(client)
+
     suspend fun resolve(input: String, hfToken: String? = null): Result<List<RemoteGgufEntry>> = withContext(Dispatchers.IO) {
         val raw = input.trim()
         if (raw.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Enter a Hugging Face repo (owner/model) or .gguf URL"))
 
         // Direct .gguf URL
         if ((raw.startsWith("https://") || raw.startsWith("http://")) && raw.substringBefore('?').endsWith(".gguf", ignoreCase = true)) {
+            val target = raw.toHttpUrlOrNull()
+            if (target == null || HfSource.hasUserInfo(target)) {
+                return@withContext Result.failure(IllegalArgumentException(SharedI18n.get(SharedTextKey.MODEL_URL_INVALID)))
+            }
             val fileName = raw.substringBefore('?').substringAfterLast('/').ifBlank { "custom-model.gguf" }
             return@withContext Result.success(
                 listOf(
@@ -58,10 +67,7 @@ class HuggingFaceModelResolver(
             .url(apiUrl)
             .header("Accept", "application/json")
             .header("User-Agent", "OffconAI-Desktop")
-        val token = hfToken?.trim()?.takeIf { it.isNotEmpty() }
-        if (token != null && apiUrl.startsWith(HfSource.OFFICIAL)) {
-            reqBuilder.header("Authorization", "Bearer $token")
-        }
+        HfSource.withAuth(reqBuilder, hfToken)
 
         runCatching {
             client.newCall(reqBuilder.build()).execute().use { resp ->

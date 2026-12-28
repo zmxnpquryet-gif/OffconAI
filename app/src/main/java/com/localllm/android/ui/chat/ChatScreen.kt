@@ -84,7 +84,10 @@ fun ChatScreen(
     val appUpdate by viewModel.appUpdate.collectAsStateWithLifecycle()
     val pendingTool by viewModel.pendingToolApproval.collectAsStateWithLifecycle()
 
-    var inputText by remember { mutableStateOf("") }
+    val inputText by viewModel.draftText.collectAsStateWithLifecycle()
+    val draftOwner = currentConvId
+    fun editDraft(text: String) = viewModel.setDraftText(draftOwner, text)
+
     var showStatusDetailDialog by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
@@ -172,7 +175,7 @@ fun ChatScreen(
     ) { isGranted ->
         if (isGranted) {
             viewModel.voiceManager.startListening(
-                onResult = { recognizedText -> inputText = recognizedText },
+                onResult = ::editDraft,
                 onError = { err -> Toast.makeText(context, err, Toast.LENGTH_SHORT).show() }
             )
         } else {
@@ -241,10 +244,11 @@ fun ChatScreen(
                     Box(modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp)) {
                         ChatInputBar(
                             inputText = inputText,
-                            onInputTextChanged = { inputText = it },
+                            onInputTextChanged = ::editDraft,
                             onSendMessage = {
-                                val text = inputText
-                                inputText = ""
+                                if (draftOwner != viewModel.currentConversationId.value) return@ChatInputBar
+                                val text = viewModel.draftText.value
+                                editDraft("")
                                 dispatchScrollEvent(ChatScrollEvent.PROMPT_SUBMITTED)
                                 viewModel.sendMessage(text)
                                 scope.launch { scrollTranscriptToEnd() }
@@ -266,7 +270,7 @@ fun ChatScreen(
                                     ) == PackageManager.PERMISSION_GRANTED
                                     if (hasMic) {
                                         viewModel.voiceManager.startListening(
-                                            onResult = { text -> inputText = text },
+                                            onResult = ::editDraft,
                                             onError = { err -> Toast.makeText(context, err, Toast.LENGTH_SHORT).show() }
                                         )
                                     } else {
@@ -331,9 +335,9 @@ fun ChatScreen(
                         onShowDetails = { showStatusDetailDialog = true }
                     )
 
-                    pendingTool?.let { call ->
+                    pendingTool?.let { request ->
                         McpToolApprovalDialog(
-                            call = call,
+                            request = request,
                             onResolve = viewModel::resolveToolApproval
                         )
                     }
